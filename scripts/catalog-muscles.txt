@@ -295,3 +295,34 @@ suitcase-carry: obliques forearm
 dragon-flag: abs
 l-sit: abs forearm
 back-raise-ab-low-back-machine: lowerBack abs view=back
+
+# Cardio ed elastici (6.6)
+treadmill: quadriceps hamstring calves
+exercise-bike: quadriceps gluteal hamstring
+spin-bike: quadriceps gluteal calves
+elliptical: quadriceps gluteal hamstring
+rowing-machine: upperBack quadriceps hamstring
+stair-climber: gluteal quadriceps calves
+ski-erg: upperBack triceps abs
+assault-bike: quadriceps gluteal calves
+jump-rope: calves quadriceps
+outdoor-run: quadriceps hamstring calves
+walk: quadriceps calves gluteal
+cycling: quadriceps gluteal calves
+band-chest-press: chest triceps
+band-chest-fly: chest
+band-pull-apart: upperBack trapezius view=back
+band-row: upperBack trapezius
+band-lat-pulldown: upperBack
+band-squat: quadriceps gluteal
+band-romanian-deadlift: hamstring gluteal lowerBack view=back
+band-lateral-walk: gluteal view=back
+band-glute-kickback: gluteal view=back
+band-shoulder-press: deltoids triceps
+band-lateral-raise: deltoids
+band-face-pull: deltoids trapezius view=back
+band-curl: biceps
+band-triceps-pushdown: triceps view=back
+band-overhead-triceps-extension: triceps view=back
+band-pallof-press: obliques abs
+band-woodchop: obliques abs
