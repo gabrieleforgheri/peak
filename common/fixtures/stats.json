@@ -1,0 +1,32 @@
+[
+ {
+  "name": "un solo muscolo: una serie intera",
+  "sets": [{ "muscles": ["chest"] }, { "muscles": ["chest"] }],
+  "expected": { "chest": 2 }
+ },
+ {
+  "name": "principale più due secondari: 1 e mezza a testa",
+  "sets": [{ "muscles": ["chest", "deltoids", "triceps"] }, { "muscles": ["chest", "deltoids", "triceps"] }, { "muscles": ["chest", "deltoids", "triceps"] }],
+  "expected": { "chest": 3, "deltoids": 1.5, "triceps": 1.5 }
+ },
+ {
+  "name": "lo stesso muscolo principale in un esercizio e secondario in un altro",
+  "sets": [{ "muscles": ["chest", "triceps"] }, { "muscles": ["triceps", "chest"] }],
+  "expected": { "chest": 1.5, "triceps": 1.5 }
+ },
+ {
+  "name": "nessun muscolo: nessun conteggio",
+  "sets": [{ "muscles": [] }],
+  "expected": {}
+ },
+ {
+  "name": "il riscaldamento non conta",
+  "sets": [{ "muscles": ["quadriceps", "gluteal"], "isWarmup": true }, { "muscles": ["quadriceps", "gluteal"] }],
+  "expected": { "quadriceps": 1, "gluteal": 0.5 }
+ },
+ {
+  "name": "un muscolo scritto due volte conta una volta, come principale",
+  "sets": [{ "muscles": ["biceps", "forearm", "biceps"] }],
+  "expected": { "biceps": 1, "forearm": 0.5 }
+ }
+]

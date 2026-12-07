@@ -1,5 +1,5 @@
 // Esegue i vettori di prova condivisi sulle regole Swift, senza simulatore né Xcode:
-// common/fixtures/records.json (record) e common/fixtures/progression.json (doppia progressione).
+// common/fixtures/records.json (record) e common/fixtures/progression.json (doppia progressione), common/fixtures/stats.json (serie per muscolo).
 // La compila e la lancia scripts/check_records.sh.
 import Foundation
 
@@ -79,4 +79,26 @@ for vector in progressionVectors {
     }
 }
 print(progressionFailed == 0 ? "\n\(progressionVectors.count) vettori di progressione passati." : "\n\(progressionFailed) vettori di progressione falliti.")
-exit(failed + progressionFailed == 0 ? 0 : 1)
+
+// Serie per muscolo: stesso file di common/domain.test.ts.
+struct StatsVector: Decodable {
+    struct Entry: Decodable { let muscles: [String]; let isWarmup: Bool? }
+    let name: String
+    let sets: [Entry]
+    let expected: [String: Double]
+}
+
+let statsPath = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "common/fixtures/stats.json"
+let statsVectors = try JSONDecoder().decode([StatsVector].self, from: Data(contentsOf: URL(fileURLWithPath: statsPath)))
+var statsFailed = 0
+for vector in statsVectors {
+    let got = MuscleSets.count(vector.sets.map { (muscles: $0.muscles, isWarmup: $0.isWarmup ?? false) })
+    if got == vector.expected {
+        print("  ok  serie per muscolo: \(vector.name)")
+    } else {
+        statsFailed += 1
+        print("FAIL  serie per muscolo: \(vector.name): attesi \(vector.expected), ottenuti \(got)")
+    }
+}
+print(statsFailed == 0 ? "\n\(statsVectors.count) vettori di serie per muscolo passati." : "\n\(statsFailed) vettori di serie per muscolo falliti.")
+exit(failed + progressionFailed + statsFailed == 0 ? 0 : 1)

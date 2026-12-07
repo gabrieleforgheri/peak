@@ -8,7 +8,7 @@ import { suggestedGlyph, SHAPES, GLYPH_TITLES, glyphSvg, glyphOf, isGlyph } from
 import { GLYPHS } from './docs.ts'
 import { readFileSync } from 'node:fs'
 import type { CatalogEntry } from './catalog.ts'
-import { workoutVolume, weeklyVolume, volumeByGroup, topMovers, tickIndices, weeklyStreak, weekStart, weeklyGoal } from './stats.ts'
+import { workoutVolume, weeklyVolume, volumeByGroup, topMovers, tickIndices, weeklyStreak, weekStart, weeklyGoal, setsByMuscle } from './stats.ts'
 import * as fmt from './format.ts'
 
 const CATALOG = JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url), 'utf8')) as CatalogEntry[]
@@ -83,6 +83,12 @@ test('doppia progressione (fixture condivisa con Swift)', () => {
   const vectors: { name: string; lastSession: { weight: number; reps: number }[]; step: number; range: [number, number]; expected: Suggestion | null }[] =
     JSON.parse(readFileSync(new URL('./fixtures/progression.json', import.meta.url), 'utf8'))
   for (const v of vectors) assert.deepEqual(nextLoad(v.lastSession, v.step, v.range), v.expected, v.name)
+})
+
+test('serie per muscolo: 1 al principale, mezza agli altri (fixture condivisa con Swift)', () => {
+  const vectors: { name: string; sets: { muscles: string[]; isWarmup?: boolean }[]; expected: Record<string, number> }[] =
+    JSON.parse(readFileSync(new URL('./fixtures/stats.json', import.meta.url), 'utf8'))
+  for (const v of vectors) assert.deepEqual(setsByMuscle(v.sets.map((s) => ({ muscles: s.muscles, isWarmup: s.isWarmup ?? false }))), v.expected, v.name)
 })
 
 test('progressione: solo l\'ultima sessione conclusa, senza riscaldamento', () => {

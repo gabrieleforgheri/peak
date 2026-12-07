@@ -51,6 +51,20 @@ export function volumeByGroup(
   return MUSCLE_GROUPS.filter((g) => (totals.get(g) ?? 0) > 0).map((g) => ({ group: g, volume: totals.get(g)! })).sort((a, b) => b.volume - a.volume)
 }
 
+/**
+ * Serie per muscolo: il primo muscolo dell'esercizio è il principale e prende 1 per serie, gli altri mezza ciascuno
+ * (un muscolo scritto due volte conta una volta, come principale). Il riscaldamento non conta, come nel volume.
+ * Fixture condivisa con Swift: fixtures/stats.json (Peak/Model/MuscleSets.swift).
+ */
+export function setsByMuscle(sets: { muscles: readonly string[]; isWarmup: boolean }[]): Record<string, number> {
+  const totals: Record<string, number> = {}
+  for (const s of sets) {
+    if (s.isWarmup) continue
+    for (const m of new Set(s.muscles)) totals[m] = (totals[m] ?? 0) + (m === s.muscles[0] ? 1 : 0.5)
+  }
+  return totals
+}
+
 export interface Mover { exercise: string; previous: number; current: number; deltaPercent: number }
 
 /** Migliore carico negli ultimi `days` contro il migliore precedente (0 = nuovo → +100%). */
