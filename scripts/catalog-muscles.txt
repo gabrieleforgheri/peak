@@ -326,3 +326,9 @@ band-triceps-pushdown: triceps view=back
 band-overhead-triceps-extension: triceps view=back
 band-pallof-press: obliques abs
 band-woodchop: obliques abs
+
+# A corpo libero, per il programma pronto (6.4)
+squat-bodyweight: quadriceps gluteal
+lunge-bodyweight: quadriceps gluteal
+calf-raise-bodyweight: calves
+pike-push-up: deltoids triceps
