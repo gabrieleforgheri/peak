@@ -26,6 +26,13 @@ test('sessionItems: piano, poi gli esercizi fuori piano; i macchinari spariti si
   assert.deepEqual(sessionItems(plan, sets, ex, 'done')[1], item('b'), 'senza serie resta l\'obiettivo')
 })
 
+test('la nota di oggi (today): resta nella lista di oggi, non va in una scheda né in un allenamento nuovo', () => {
+  const plan = [{ ...item('a'), note: 'scheda', today: 'solo oggi' }]
+  assert.equal(sessionItems(plan, [], all)[0].today, 'solo oggi')
+  for (const mode of ['targets', 'done'] as const) assert.ok(!('today' in sessionItems(plan, [set('a', 60, 8)], all, mode)[0]), mode)
+  assert.deepEqual(withNewRowIds(plan, () => 'x')[0], { ...item('a'), note: 'scheda' })
+})
+
 test('aggiungi, togli, sostituisci, sposta', () => {
   const l = [item('a'), item('b'), item('c')]
   assert.deepEqual(addItem(l, 'd').map((i) => i.exercise), ['a', 'b', 'c', 'd'])

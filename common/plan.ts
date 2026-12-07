@@ -5,6 +5,13 @@ import { newUuid, type PlanRow, type TemplateItem } from './docs.ts'
 
 export interface PlanSet { exercise: string | null; weight: number; reps: number; isWarmup: boolean }
 
+/** La nota di oggi vale solo per l'allenamento in corso: non entra in una scheda né in un allenamento nuovo. */
+export const withoutToday = (item: TemplateItem): TemplateItem => {
+  if (item.today === undefined) return item
+  const { today: _today, ...rest } = item
+  return rest
+}
+
 export const blankItem = (exercise: string): TemplateItem => ({ exercise, sets: 0, repsMin: 0, repsMax: 0, weight: null })
 
 /** Cosa si è fatto su un esercizio: serie di lavoro, ripetizioni min–max, peso più alto (kg). */
@@ -29,7 +36,7 @@ export function sessionItems(plan: TemplateItem[], sets: PlanSet[], exists: (id:
   for (const p of plan) {
     if (seen.has(p.exercise) || !exists(p.exercise)) continue
     seen.add(p.exercise)
-    out.push(mode === 'done' ? withDone(p, sets) : p)
+    out.push(mode === 'done' ? withoutToday(withDone(p, sets)) : mode === 'targets' ? withoutToday(p) : p)
   }
   for (const s of sets) {
     if (!s.exercise || seen.has(s.exercise) || !exists(s.exercise)) continue
@@ -81,9 +88,9 @@ export function expandItem(item: TemplateItem, ids: string[] = []): PlanRow[] {
   }))
 }
 
-/** Copia di un piano (da scheda ad allenamento): tutto uguale, ma le serie previste hanno id nuovi, presi da `newId` in ordine. */
+/** Copia di un piano (da scheda ad allenamento): tutto uguale, ma le serie previste hanno id nuovi, presi da `newId` in ordine, e la nota di oggi non passa. */
 export function withNewRowIds(items: TemplateItem[], newId: () => string = newUuid): TemplateItem[] {
-  return items.map((i) => (i.rows ? { ...i, rows: i.rows.map((r) => ({ ...r, id: newId() })) } : i))
+  return items.map(withoutToday).map((i) => (i.rows ? { ...i, rows: i.rows.map((r) => ({ ...r, id: newId() })) } : i))
 }
 
 export const addItem = (list: TemplateItem[], exercise: string): TemplateItem[] =>
