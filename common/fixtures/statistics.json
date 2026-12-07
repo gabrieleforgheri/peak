@@ -1,0 +1,112 @@
+{
+ "_": "Vettori delle statistiche (common/statistics.ts). Giorni e settimane sono locali nel fuso `timeZone`; gli istanti sono UTC. Gli esercizi danno muscoli (il principale per primo), gruppo e tipo di misura. `digests` è il riassunto atteso di ogni allenamento; progressMetric e recommendedBand si confrontano arrotondati a 2 decimali; i muscoli senza serie non compaiono.",
+ "timeZone": "Europe/Rome",
+ "now": "2026-04-02T08:00:00Z",
+ "exercises": {"bench":{"muscles":["chest","deltoids","triceps"],"group":"petto"},"squat":{"muscles":["quadriceps","gluteal","hamstring"],"group":"gambe"},"row":{"muscles":["upperBack","biceps"],"group":"schiena"},"plank":{"muscles":["abs"],"group":"core","measure":"duration"},"dips":{"muscles":["chest","triceps"],"group":"petto","measure":"assisted"},"press":{"muscles":["deltoids","triceps"],"group":"spalle"},"curl":{"muscles":["biceps"],"group":"braccia"},"deadlift":{"muscles":["lowerBack","gluteal","hamstring"],"group":"schiena"},"custom":{"muscles":[],"group":"spalle"}},
+ "workouts": [
+  {"id":"w8","at":"2026-01-20T09:00:00Z","seconds":3600,"sets":[{"exercise":"bench","weight":70,"reps":5},{"exercise":"squat","weight":100,"reps":5},{"exercise":"dips","weight":40,"reps":8},{"exercise":"row","weight":50,"reps":10},{"exercise":"press","weight":100,"reps":1}]},
+  {"id":"w7","at":"2026-02-10T09:00:00Z","seconds":3000,"sets":[{"exercise":"bench","weight":40,"reps":10,"isWarmup":true},{"exercise":"bench","weight":70,"reps":5},{"exercise":"squat","weight":100,"reps":5},{"exercise":"custom","weight":20,"reps":10},{"exercise":"plank","weight":0,"reps":1,"seconds":45},{"exercise":"curl","weight":50,"reps":1}]},
+  {"id":"w2","at":"2026-03-22T22:59:00Z","seconds":1800,"sets":[{"exercise":"row","weight":55,"reps":10},{"exercise":"row","weight":55,"reps":10}]},
+  {"id":"w1","at":"2026-03-22T23:30:00Z","seconds":2700,"sets":[{"exercise":"bench","weight":80,"reps":5},{"exercise":"bench","weight":80,"reps":5},{"exercise":"squat","weight":100,"reps":5}]},
+  {"id":"w3","at":"2026-03-28T22:30:00Z","seconds":3300,"sets":[{"exercise":"squat","weight":100,"reps":5},{"exercise":"squat","weight":100,"reps":5},{"exercise":"squat","weight":100,"reps":5},{"exercise":"plank","weight":0,"reps":1,"seconds":60},{"exercise":"press","weight":101,"reps":1}]},
+  {"id":"w4","at":"2026-03-29T00:30:00Z","seconds":1500,"sets":[{"exercise":"custom","weight":20,"reps":10},{"exercise":"custom","weight":20,"reps":10},{"exercise":"deadlift","weight":120,"reps":3}]},
+  {"id":"w5","at":"2026-03-29T22:30:00Z","seconds":2400,"sets":[{"exercise":"bench","weight":82.5,"reps":5},{"exercise":"dips","weight":30,"reps":8},{"exercise":"curl","weight":40,"reps":1}]},
+  {"id":"w6","at":"2026-04-01T16:00:00Z","seconds":0,"sets":[{"exercise":"row","weight":55,"reps":10},{"exercise":"bench","weight":20,"reps":12,"isWarmup":true}]},
+  {"id":"w9","at":"2026-04-10T10:00:00Z","seconds":3000,"sets":[{"exercise":"bench","weight":100,"reps":5}]}
+ ],
+ "digests": [
+  {"id":"w8","day":"2026-01-20","seconds":3600,"volume":1770,"reps":29,"sets":5,"muscles":{"chest":2,"deltoids":1.5,"triceps":1.5,"quadriceps":1,"gluteal":0.5,"hamstring":0.5,"upperBack":1,"biceps":0.5},"groups":{"petto":2,"spalle":1.5,"braccia":2,"gambe":2,"schiena":1},"exercises":{"bench":{"sets":1,"best":81.67},"squat":{"sets":1,"best":116.67},"dips":{"sets":1,"best":160},"row":{"sets":1,"best":66.67},"press":{"sets":1,"best":100}}},
+  {"id":"w7","day":"2026-02-10","seconds":3000,"volume":1100,"reps":22,"sets":5,"muscles":{"chest":1,"deltoids":0.5,"triceps":0.5,"quadriceps":1,"gluteal":0.5,"hamstring":0.5,"abs":1,"biceps":1},"groups":{"petto":1,"spalle":1.5,"braccia":1.5,"gambe":2,"core":1},"exercises":{"bench":{"sets":1,"best":81.67},"squat":{"sets":1,"best":116.67},"custom":{"sets":1,"best":26.67},"plank":{"sets":1,"best":45},"curl":{"sets":1,"best":50}}},
+  {"id":"w2","day":"2026-03-22","seconds":1800,"volume":1100,"reps":20,"sets":2,"muscles":{"upperBack":2,"biceps":1},"groups":{"schiena":2,"braccia":1},"exercises":{"row":{"sets":2,"best":73.33}}},
+  {"id":"w1","day":"2026-03-23","seconds":2700,"volume":1300,"reps":15,"sets":3,"muscles":{"chest":2,"deltoids":1,"triceps":1,"quadriceps":1,"gluteal":0.5,"hamstring":0.5},"groups":{"petto":2,"spalle":1,"braccia":1,"gambe":2},"exercises":{"bench":{"sets":2,"best":93.33},"squat":{"sets":1,"best":116.67}}},
+  {"id":"w3","day":"2026-03-28","seconds":3300,"volume":1601,"reps":17,"sets":5,"muscles":{"quadriceps":3,"gluteal":1.5,"hamstring":1.5,"abs":1,"deltoids":1,"triceps":0.5},"groups":{"gambe":6,"core":1,"spalle":1,"braccia":0.5},"exercises":{"squat":{"sets":3,"best":116.67},"plank":{"sets":1,"best":60},"press":{"sets":1,"best":101}}},
+  {"id":"w4","day":"2026-03-29","seconds":1500,"volume":760,"reps":23,"sets":3,"muscles":{"lowerBack":1,"gluteal":0.5,"hamstring":0.5},"groups":{"spalle":2,"schiena":1,"gambe":1},"exercises":{"custom":{"sets":2,"best":26.67},"deadlift":{"sets":1,"best":132}}},
+  {"id":"w5","day":"2026-03-30","seconds":2400,"volume":692.5,"reps":14,"sets":3,"muscles":{"chest":2,"deltoids":0.5,"triceps":1,"biceps":1},"groups":{"petto":2,"spalle":0.5,"braccia":2},"exercises":{"bench":{"sets":1,"best":96.25},"dips":{"sets":1,"best":170},"curl":{"sets":1,"best":40}}},
+  {"id":"w6","day":"2026-04-01","seconds":0,"volume":550,"reps":10,"sets":1,"muscles":{"upperBack":1,"biceps":0.5},"groups":{"schiena":1,"braccia":0.5},"exercises":{"row":{"sets":1,"best":73.33}}},
+  {"id":"w9","day":"2026-04-10","seconds":3000,"volume":500,"reps":5,"sets":1,"muscles":{"chest":1,"deltoids":0.5,"triceps":0.5},"groups":{"petto":1,"spalle":0.5,"braccia":0.5},"exercises":{"bench":{"sets":1,"best":116.67}}}
+ ],
+ "weeklyActivity": [
+  {"weeks":4,"expected":[{"week":"2026-03-09","workouts":0,"seconds":0,"volume":0,"reps":0},{"week":"2026-03-16","workouts":1,"seconds":1800,"volume":1100,"reps":20},{"week":"2026-03-23","workouts":3,"seconds":7500,"volume":3661,"reps":55},{"week":"2026-03-30","workouts":2,"seconds":2400,"volume":1242.5,"reps":24}]},
+  {"weeks":2,"expected":[{"week":"2026-03-23","workouts":3,"seconds":7500,"volume":3661,"reps":55},{"week":"2026-03-30","workouts":2,"seconds":2400,"volume":1242.5,"reps":24}]}
+ ],
+ "setsOverTime": [
+  {"bucket":"week","from":null,"expected":{"buckets":["2026-01-19","2026-01-26","2026-02-02","2026-02-09","2026-02-16","2026-02-23","2026-03-02","2026-03-09","2026-03-16","2026-03-23","2026-03-30"],"series":{"chest":[2,0,0,1,0,0,0,0,0,2,2],"deltoids":[1.5,0,0,0.5,0,0,0,0,0,2,0.5],"triceps":[1.5,0,0,0.5,0,0,0,0,0,1.5,1],"quadriceps":[1,0,0,1,0,0,0,0,0,4,0],"gluteal":[0.5,0,0,0.5,0,0,0,0,0,2.5,0],"hamstring":[0.5,0,0,0.5,0,0,0,0,0,2.5,0],"upperBack":[1,0,0,0,0,0,0,0,2,0,1],"biceps":[0.5,0,0,1,0,0,0,0,1,0,1.5],"abs":[0,0,0,1,0,0,0,0,0,1,0],"lowerBack":[0,0,0,0,0,0,0,0,0,1,0]},"totals":{"chest":7,"deltoids":4.5,"triceps":4.5,"quadriceps":6,"gluteal":3.5,"hamstring":3.5,"upperBack":4,"biceps":4,"abs":2,"lowerBack":1}}},
+  {"bucket":"month","from":"2026-01-01","expected":{"buckets":["2026-01-01","2026-02-01","2026-03-01","2026-04-01"],"series":{"chest":[2,1,4,1],"deltoids":[1.5,0.5,2.5,0.5],"triceps":[1.5,0.5,2.5,0.5],"quadriceps":[1,1,4,0],"gluteal":[0.5,0.5,2.5,0],"hamstring":[0.5,0.5,2.5,0],"upperBack":[1,0,2,1],"biceps":[0.5,1,2,0.5],"abs":[0,1,1,0],"lowerBack":[0,0,1,0]},"totals":{"chest":8,"deltoids":5,"triceps":5,"quadriceps":6,"gluteal":3.5,"hamstring":3.5,"upperBack":4,"biceps":4,"abs":2,"lowerBack":1}}},
+  {"bucket":"month","from":null,"expected":{"buckets":["2026-01-01","2026-02-01","2026-03-01","2026-04-01"],"series":{"chest":[2,1,4,1],"deltoids":[1.5,0.5,2.5,0.5],"triceps":[1.5,0.5,2.5,0.5],"quadriceps":[1,1,4,0],"gluteal":[0.5,0.5,2.5,0],"hamstring":[0.5,0.5,2.5,0],"upperBack":[1,0,2,1],"biceps":[0.5,1,2,0.5],"abs":[0,1,1,0],"lowerBack":[0,0,1,0]},"totals":{"chest":8,"deltoids":5,"triceps":5,"quadriceps":6,"gluteal":3.5,"hamstring":3.5,"upperBack":4,"biceps":4,"abs":2,"lowerBack":1}}},
+  {"bucket":"year","from":null,"expected":{"buckets":["2026-01-01"],"series":{"chest":[8],"deltoids":[5],"triceps":[5],"quadriceps":[6],"gluteal":[3.5],"hamstring":[3.5],"upperBack":[4],"biceps":[4],"abs":[2],"lowerBack":[1]},"totals":{"chest":8,"deltoids":5,"triceps":5,"quadriceps":6,"gluteal":3.5,"hamstring":3.5,"upperBack":4,"biceps":4,"abs":2,"lowerBack":1}}},
+  {"bucket":"week","from":"2026-03-25","expected":{"buckets":["2026-03-23","2026-03-30"],"series":{"chest":[2,2],"deltoids":[2,0.5],"triceps":[1.5,1],"quadriceps":[4,0],"gluteal":[2.5,0],"hamstring":[2.5,0],"abs":[1,0],"lowerBack":[1,0],"biceps":[0,1.5],"upperBack":[0,1]},"totals":{"chest":4,"deltoids":2.5,"triceps":2.5,"quadriceps":4,"gluteal":2.5,"hamstring":2.5,"abs":1,"lowerBack":1,"biceps":1.5,"upperBack":1}}}
+ ],
+ "recommendedBand": [
+  {"start":"2026-03-30","bucket":"week","expected":[10,20]},
+  {"start":"2026-02-01","bucket":"month","expected":[40,80]},
+  {"start":"2026-04-01","bucket":"month","expected":[42.86,85.71]},
+  {"start":"2024-02-01","bucket":"month","expected":[41.43,82.86]}
+ ],
+ "comparePeriods": [
+  {"days":7,"expected":{"current":{"workouts":4,"seconds":7200,"volume":3603.5,"sets":12,"groups":{"petto":2,"schiena":2,"gambe":7,"spalle":3.5,"braccia":3,"core":1}},"previous":{"workouts":2,"seconds":4500,"volume":2400,"sets":5,"groups":{"petto":2,"schiena":2,"gambe":2,"spalle":1,"braccia":2,"core":0}},"delta":{"workouts":2,"seconds":2700,"volume":1203.5,"sets":7}}},
+  {"days":30,"expected":{"current":{"workouts":6,"seconds":11700,"volume":6003.5,"sets":17,"groups":{"petto":4,"schiena":4,"gambe":9,"spalle":4.5,"braccia":5,"core":1}},"previous":{"workouts":1,"seconds":3000,"volume":1100,"sets":5,"groups":{"petto":1,"schiena":0,"gambe":2,"spalle":1.5,"braccia":1.5,"core":1}},"delta":{"workouts":5,"seconds":8700,"volume":4903.5,"sets":12}}},
+  {"days":90,"expected":{"current":{"workouts":8,"seconds":18300,"volume":8873.5,"sets":27,"groups":{"petto":7,"schiena":5,"gambe":13,"spalle":7.5,"braccia":8.5,"core":2}},"previous":{"workouts":0,"seconds":0,"volume":0,"sets":0,"groups":{"petto":0,"schiena":0,"gambe":0,"spalle":0,"braccia":0,"core":0}},"delta":{"workouts":8,"seconds":18300,"volume":8873.5,"sets":27}}}
+ ],
+ "lastDays": [
+  {"n":7,"expected":{"days":[{"day":"2026-03-27","workouts":0,"sets":0},{"day":"2026-03-28","workouts":1,"sets":5},{"day":"2026-03-29","workouts":1,"sets":3},{"day":"2026-03-30","workouts":1,"sets":3},{"day":"2026-03-31","workouts":0,"sets":0},{"day":"2026-04-01","workouts":1,"sets":1},{"day":"2026-04-02","workouts":0,"sets":0}],"muscles":{"quadriceps":3,"gluteal":2,"hamstring":2,"abs":1,"deltoids":1.5,"triceps":1.5,"lowerBack":1,"chest":2,"biceps":1.5,"upperBack":1}}},
+  {"n":3,"expected":{"days":[{"day":"2026-03-31","workouts":0,"sets":0},{"day":"2026-04-01","workouts":1,"sets":1},{"day":"2026-04-02","workouts":0,"sets":0}],"muscles":{"upperBack":1,"biceps":0.5}}}
+ ],
+ "weekMuscles": [
+  {"week":"2026-03-23","expected":{"chest":2,"deltoids":2,"triceps":1.5,"quadriceps":4,"gluteal":2.5,"hamstring":2.5,"abs":1,"lowerBack":1}},
+  {"week":"2026-03-30","expected":{"chest":2,"deltoids":0.5,"triceps":1,"biceps":1.5,"upperBack":1}},
+  {"week":"2026-04-06","expected":{"chest":1,"deltoids":0.5,"triceps":0.5}}
+ ],
+ "muscleIntensity": [
+  {"sets":0,"expected":0},
+  {"sets":10,"expected":0.625},
+  {"sets":20,"expected":1},
+  {"sets":30,"expected":1}
+ ],
+ "topExercises": [
+  {"days":30,"limit":3,"expected":[{"exercise":"squat","workouts":2,"sets":4},{"exercise":"bench","workouts":2,"sets":3},{"exercise":"row","workouts":2,"sets":3}]},
+  {"days":null,"limit":10,"expected":[{"exercise":"squat","workouts":4,"sets":6},{"exercise":"bench","workouts":4,"sets":5},{"exercise":"row","workouts":3,"sets":4},{"exercise":"custom","workouts":2,"sets":3},{"exercise":"curl","workouts":2,"sets":2},{"exercise":"dips","workouts":2,"sets":2},{"exercise":"plank","workouts":2,"sets":2},{"exercise":"press","workouts":2,"sets":2},{"exercise":"deadlift","workouts":1,"sets":1}]},
+  {"days":7,"limit":5,"expected":[{"exercise":"squat","workouts":1,"sets":3},{"exercise":"custom","workouts":1,"sets":2},{"exercise":"bench","workouts":1,"sets":1},{"exercise":"curl","workouts":1,"sets":1},{"exercise":"deadlift","workouts":1,"sets":1}]}
+ ],
+ "progressMetric": [
+  {"set":{"weight":80,"reps":5},"expected":93.33},
+  {"set":{"weight":100,"reps":1},"expected":100},
+  {"set":{"weight":0,"reps":8},"expected":0},
+  {"measure":"weighted","set":{"weight":20,"reps":10},"expected":26.67},
+  {"measure":"assisted","set":{"weight":30,"reps":8},"expected":170},
+  {"measure":"assisted","set":{"weight":30,"reps":0},"expected":0},
+  {"measure":"reps","set":{"weight":0,"reps":12},"expected":12},
+  {"measure":"duration","set":{"weight":0,"reps":1,"seconds":90},"expected":90},
+  {"measure":"durationWeight","set":{"weight":10,"reps":1,"seconds":30},"expected":300},
+  {"measure":"durationWeight","set":{"weight":0,"reps":1,"seconds":30},"expected":30},
+  {"measure":"distanceDuration","set":{"weight":0,"reps":1,"seconds":300,"distance":1000},"expected":3.33},
+  {"measure":"distanceDuration","set":{"weight":0,"reps":1,"distance":500},"expected":500},
+  {"measure":"weightDistance","set":{"weight":40,"reps":1,"distance":20},"expected":800},
+  {"measure":"weightDistance","set":{"weight":0,"reps":1,"distance":20},"expected":20}
+ ],
+ "exerciseProgress": [
+  {"expected":[{"exercise":"plank","label":"growing","recent":60,"previous":45,"points":[45,60]},{"exercise":"bench","label":"growing","recent":96.25,"previous":81.67,"points":[81.67,81.67,93.33,96.25]},{"exercise":"row","label":"growing","recent":73.33,"previous":66.67,"points":[66.67,73.33,73.33]},{"exercise":"dips","label":"growing","recent":170,"previous":160,"points":[160,170]},{"exercise":"squat","label":"steady","recent":116.67,"previous":116.67,"points":[116.67,116.67,116.67,116.67]},{"exercise":"curl","label":"steady","recent":40,"previous":50,"points":[50,40]},{"exercise":"custom","label":"steady","recent":26.67,"previous":26.67,"points":[26.67,26.67]},{"exercise":"press","label":"steady","recent":101,"previous":100,"points":[100,101]},{"exercise":"deadlift","label":null,"recent":132,"previous":0,"points":[132]}]}
+ ],
+ "restDays": [
+  {"now":"2026-04-02T08:00:00Z","expected":1},
+  {"now":"2026-04-09T08:00:00Z","expected":8},
+  {"now":"2026-04-10T10:00:00Z","expected":0},
+  {"now":"2026-01-20T10:00:00Z","expected":0},
+  {"now":"2026-04-02T08:00:00Z","noWorkouts":true,"expected":null}
+ ],
+ "workoutsByDay": [
+  {"expected":[["2026-01-20",["w8"]],["2026-02-10",["w7"]],["2026-03-22",["w2"]],["2026-03-23",["w1"]],["2026-03-28",["w3"]],["2026-03-29",["w4"]],["2026-03-30",["w5"]],["2026-04-01",["w6"]],["2026-04-10",["w9"]]]}
+ ],
+ "yearOverview": [
+  {"expected":[{"year":2026,"workouts":8,"trainedDays":8,"months":[1,1,5,1,0,0,0,0,0,0,0,0]}]}
+ ],
+ "monthGrid": [
+  {"first":"mon","year":2026,"month":3,"expected":{"rows":6,"firstDay":"2026-02-23","lastDay":"2026-04-05","inMonth":31,"firstInMonth":"2026-03-01"}},
+  {"first":"sun","year":2026,"month":3,"expected":{"rows":5,"firstDay":"2026-03-01","lastDay":"2026-04-04","inMonth":31,"firstInMonth":"2026-03-01"}},
+  {"first":"sat","year":2026,"month":3,"expected":{"rows":5,"firstDay":"2026-02-28","lastDay":"2026-04-03","inMonth":31,"firstInMonth":"2026-03-01"}},
+  {"first":"mon","year":2026,"month":2,"expected":{"rows":5,"firstDay":"2026-01-26","lastDay":"2026-03-01","inMonth":28,"firstInMonth":"2026-02-01"}},
+  {"first":"sun","year":2026,"month":2,"expected":{"rows":4,"firstDay":"2026-02-01","lastDay":"2026-02-28","inMonth":28,"firstInMonth":"2026-02-01"}},
+  {"first":"mon","year":2026,"month":10,"expected":{"rows":5,"firstDay":"2026-09-28","lastDay":"2026-11-01","inMonth":31,"firstInMonth":"2026-10-01"}},
+  {"first":"sun","year":2024,"month":2,"expected":{"rows":5,"firstDay":"2024-01-28","lastDay":"2024-03-02","inMonth":29,"firstInMonth":"2024-02-01"}}
+ ],
+ "days": {"startOfWeek":[{"day":"2026-03-29","first":"mon","expected":"2026-03-23"},{"day":"2026-03-30","first":"mon","expected":"2026-03-30"},{"day":"2026-03-29","first":"sun","expected":"2026-03-29"},{"day":"2026-03-28","first":"sun","expected":"2026-03-22"},{"day":"2026-03-28","first":"sat","expected":"2026-03-28"},{"day":"2026-03-27","first":"sat","expected":"2026-03-21"},{"day":"2026-01-01","first":"mon","expected":"2025-12-29"}],"addDays":[{"day":"2026-03-28","n":2,"expected":"2026-03-30"},{"day":"2026-03-30","n":-2,"expected":"2026-03-28"},{"day":"2026-10-24","n":2,"expected":"2026-10-26"},{"day":"2026-12-31","n":1,"expected":"2027-01-01"},{"day":"2024-02-28","n":1,"expected":"2024-02-29"}],"daysBetween":[{"a":"2026-03-28","b":"2026-03-30","expected":2},{"a":"2026-10-24","b":"2026-10-26","expected":2},{"a":"2026-04-02","b":"2026-03-27","expected":-6},{"a":"2025-12-31","b":"2026-01-01","expected":1}],"bucketStart":[{"day":"2026-03-29","bucket":"week","expected":"2026-03-23"},{"day":"2026-03-29","bucket":"month","expected":"2026-03-01"},{"day":"2026-03-29","bucket":"year","expected":"2026-01-01"}],"nextBucket":[{"start":"2026-03-30","bucket":"week","expected":"2026-04-06"},{"start":"2026-12-01","bucket":"month","expected":"2027-01-01"},{"start":"2026-02-01","bucket":"month","expected":"2026-03-01"},{"start":"2026-01-01","bucket":"year","expected":"2027-01-01"}]}
+}
