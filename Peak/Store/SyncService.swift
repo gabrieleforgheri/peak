@@ -63,6 +63,10 @@ final class SyncService {
         var cursor = 0
         var entries: [String: Entry] = [:]
         var uploadedPhotos: Set<String> = []
+        /// Il formato dei documenti con cui questo stato è stato allineato al server (`PeakAPI.formato`). Assente = scritto da
+        /// una versione di prima della fase 0. DEVE restare opzionale: un file vecchio senza la chiave deve ancora decodificarsi,
+        /// altrimenti lo stato ripartirebbe da zero e ogni documento risulterebbe da rimandare.
+        var format: Int?
     }
 
     private var store = SyncStore()
@@ -138,11 +142,23 @@ final class SyncService {
             if needsAnotherRound { needsAnotherRound = false; requestSync() }
         }
         do {
-            let snapshot = try await takeSnapshot()
+            var snapshot = try await takeSnapshot()
             // Nel frattempo è cambiato lo stato (sostituzione dei dati, scollegamento): l'istantanea è vecchia.
             guard state == .connected, epoch == generation else { needsAnotherRound = state == .connected; return }
             knownPhotos = snapshot.photoShas
             try detect(snapshot)
+            // Prima di spingere qualsiasi cosa con `formato: 2`: i campi nuovi che il server ha e qui mancano si recuperano.
+            if (store.format ?? 0) < PeakAPI.formato {
+                if try await refreshAfterUpdate(api) {
+                    // il push spedisce i byte dell'istantanea: dopo aver cambiato i documenti va rifatta
+                    snapshot = try await takeSnapshot()
+                    guard state == .connected, epoch == generation else { needsAnotherRound = state == .connected; return }
+                    knownPhotos = snapshot.photoShas
+                    try detect(snapshot)
+                }
+                store.format = PeakAPI.formato
+                persist()
+            }
             if permitted { allowMassDeletion = false }
             try await uploadPhotos(api, snapshot)
             try await push(api, snapshot)
@@ -218,6 +234,52 @@ final class SyncService {
     }
 
     private enum SyncGuardError: Error { case massDeletion }
+
+    /// LA PRIMA SINCRONIZZAZIONE DOPO L'AGGIORNAMENTO (stato salvato senza `format`, o con un numero più basso).
+    ///
+    /// L'app di prima non conosce i campi della fase 0 e, applicando un documento, li butta: ciò che il server ha (tipo di
+    /// serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset) qui manca, e spingere un
+    /// documento modificato con `formato: 2` lo azzererebbe anche sul server. Perciò, DOPO `detect` e PRIMA di `push`, si
+    /// scarica tutto dall'inizio (cursore 0, ma il cursore salvato non si tocca: il pull di sempre riprende da dov'era) e,
+    /// solo per i documenti del server che portano campi nuovi e che qui esistono:
+    /// - non modificati in locale (non sporchi, hash uguale a quello registrato): si applicano interi, anche se la `m` è
+    ///   uguale a quella locale, e restano puliti (commit registra l'hash di ciò che ha applicato);
+    /// - modificati in locale (sporchi, o cambiati dopo l'istantanea) con una `m` più nuova di quella del server: si prendono
+    ///   dal server i soli campi nuovi (`SyncDocs.mergeNewFields`) e le modifiche locali restano; il documento poi parte;
+    /// - ogni altro caso (il server è più nuovo) segue la regola di sempre: vince il server.
+    /// Documenti che localmente non ci sono, cancellati o senza genitore si lasciano al pull normale. Se la rete manca a metà
+    /// l'errore esce prima del push e `format` non si salva: si riprova al prossimo giro, e nel frattempo non parte nulla.
+    /// Ritorna `true` se ha cambiato qualcosa in locale (l'istantanea va rifatta).
+    private func refreshAfterUpdate(_ api: PeakAPI) async throws -> Bool {
+        let answer = try await api.pull(since: 0)
+        let candidates = answer.docs.filter(SyncDocs.hasNewFields)
+        guard !candidates.isEmpty else { return false }
+        let current = try encode()
+        var refresh: [WireDoc] = []
+        var keepLocal: [WireDoc] = []
+        for doc in candidates {
+            guard let entry = store.entries[doc.key], !entry.deleted, !entry.skipped, let data = current[doc.key] else { continue }
+            let modified = entry.dirty || SyncDocs.hash(data) != entry.h
+            if modified && entry.m > doc.m {
+                keepLocal.append(doc)
+                // cambiato dopo l'istantanea: ancora non sporco per lo stato, il giro dopo lo vede
+                if !entry.dirty { needsAnotherRound = true }
+            } else {
+                refresh.append(doc)
+            }
+        }
+        if !refresh.isEmpty {
+            let photos = try await downloadPhotos(for: refresh, api)
+            try commit(refresh, photos: photos)
+        }
+        if !keepLocal.isEmpty {
+            try SyncDocs.mergeNewFields(keepLocal, context: context)
+            try context.save()
+            RecordService.recomputeAll(context: context)
+        }
+        persist()
+        return !refresh.isEmpty || !keepLocal.isEmpty
+    }
 
     private func updatePending() {
         pendingCount = store.entries.values.filter(\.dirty).count
@@ -353,6 +415,7 @@ final class SyncService {
         self.credentials = credentials
         generation += 1
         store = SyncStore(sub: credentials.sub)
+        store.format = PeakAPI.formato
         state = .onboarding
         lastError = nil
     }
@@ -470,6 +533,8 @@ final class SyncService {
 
         try commit(answer.docs, photos: photos)
         store.cursor = answer.rev
+        // tutto scaricato e applicato da questa versione: niente da recuperare
+        store.format = PeakAPI.formato
         persist()
         updatePending()
         lastSync = Date()

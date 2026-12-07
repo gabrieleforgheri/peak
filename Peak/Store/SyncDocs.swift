@@ -120,6 +120,8 @@ enum SyncDocs {
             ]
             // solo se scelto: assente = di base, e un client vecchio non lo cancella (KEEP_IF_ABSENT)
             if let limbs = exercise.limbsRaw { out[key("exercise", exercise.uuid)]?["limbs"] = limbs }
+            // dalla fase 0, come `limbs`: assente = peso x ripetizioni. Non si scrive mai il valore di base: l'hash dei documenti di prima non cambia
+            if let measure = exercise.measure.stored { out[key("exercise", exercise.uuid)]?["measure"] = measure }
             // solo i massimali inseriti a mano: gli altri si ricalcolano dalle serie
             for record in exercise.recordList where !record.isEstimated {
                 out[key("record", record.uuid)] = [
@@ -156,6 +158,10 @@ enum SyncDocs {
                     "noRecord": set.excludedFromRecords,
                     "singleArm": set.singleArm
                 ]
+                // dalla fase 0, tutti assenti per una serie normale: lo stesso vale per i documenti di prima
+                if set.type != .normal { out[key("set", set.uuid)]?["type"] = set.type.rawValue }
+                if let seconds = set.seconds { out[key("set", set.uuid)]?["seconds"] = seconds }
+                if let distance = set.distance { out[key("set", set.uuid)]?["distance"] = distance }
             }
         }
 
@@ -203,6 +209,58 @@ enum SyncDocs {
 
     /// Hash del contenuto (sha256 di `bytes`): lo stesso contenuto dà sempre lo stesso hash.
     nonisolated static func hash(_ data: [String: Any]) -> String { PeakAPI.sha256(bytes(data)) }
+
+    // MARK: - Prima sincronizzazione dopo l'aggiornamento
+
+    /// Il documento del server porta dei campi della fase 0 (tipo, durata e distanza di una serie, tipo di esercizio, serie
+    /// previste, recupero, nota e superset di una riga)? Un documento senza non ha nulla da recuperare.
+    nonisolated static func hasNewFields(_ doc: WireDoc) -> Bool {
+        guard !doc.deleted, let d = doc.data else { return false }
+        switch doc.kind {
+        case "set": return d["type"] != nil || d["seconds"] != nil || d["distance"] != nil
+        case "exercise": return d["measure"] != nil
+        case "workout": return TemplateItems.hasNewFields(d["plan"])
+        case "template": return TemplateItems.hasNewFields(d["items"])
+        default: return false
+        }
+    }
+
+    /// Riprende dal server i soli campi nuovi, senza toccare il resto: per i documenti modificati qui dopo l'ultima
+    /// sincronizzazione, che l'app di prima non sapeva scrivere interi. Un campo già valorizzato in locale è una modifica
+    /// locale e resta. Non salva e non ricalcola i record.
+    static func mergeNewFields(_ docs: [WireDoc], context: ModelContext) throws {
+        func index<T: PersistentModel>(_ type: T.Type, _ uuid: KeyPath<T, UUID>) throws -> [UUID: T] {
+            Dictionary(try context.fetch(FetchDescriptor<T>()).map { ($0[keyPath: uuid], $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        let wanted = Set(docs.map(\.kind))
+        let exercises = wanted.contains("exercise") ? try index(Exercise.self, \.uuid) : [:]
+        let sets = wanted.contains("set") ? try index(WorkoutSet.self, \.uuid) : [:]
+        let workouts = wanted.contains("workout") ? try index(Workout.self, \.uuid) : [:]
+        let templates = wanted.contains("template") ? try index(WorkoutTemplate.self, \.uuid) : [:]
+        for doc in docs {
+            guard let uuid = UUID(uuidString: doc.uuid), let d = doc.data else { continue }
+            switch doc.kind {
+            case "exercise":
+                if let e = exercises[uuid], e.measureRaw == nil { e.measure = Measure(raw: d["measure"] as? String) }
+            case "set":
+                guard let s = sets[uuid] else { break }
+                if s.typeRaw.isEmpty { s.type = SetType(raw: d["type"] as? String ?? "") }
+                if s.seconds == nil { s.seconds = (d["seconds"] as? NSNumber)?.intValue }
+                if s.distance == nil { s.distance = (d["distance"] as? NSNumber)?.doubleValue }
+            case "workout":
+                if let w = workouts[uuid] {
+                    let merged = Plan.fillingNewFields(w.plan, from: TemplateItems.parse(d["plan"]))
+                    if merged != w.plan { w.plan = merged }
+                }
+            case "template":
+                if let t = templates[uuid] {
+                    let merged = Plan.fillingNewFields(t.items, from: TemplateItems.parse(d["items"]))
+                    if merged != t.items { t.items = merged }
+                }
+            default: break
+            }
+        }
+    }
 
     // MARK: - Applicazione
 
@@ -293,6 +351,8 @@ enum SyncDocs {
                 if let plate = d["plateLoaded"] as? Bool { exercise.plateLoaded = plate }
                 if let side = d["perSide"] as? Bool { exercise.perSide = side }
                 if let l = text(d, "limbs"), Limbs(rawValue: l) != nil { exercise.limbsRaw = l }
+                // un documento senza `measure` vuol dire peso x ripetizioni (il server di prima della fase 0 non lo conosce, ma si rilascia per primo)
+                exercise.measure = Measure(raw: text(d, "measure"))
                 let sha = text(d, "photo") ?? ""
                 if sha.isEmpty { exercise.photo = nil }
                 else if let bytes = photos[sha] { exercise.photo = bytes }
@@ -391,6 +451,10 @@ enum SyncDocs {
                 set.createdAt = created
                 set.excludedFromRecords = flag(d, "noRecord")
                 set.singleArm = flag(d, "singleArm")
+                // assenti = valore di base (serie normale, né durata né distanza)
+                set.type = SetType(raw: text(d, "type") ?? "")
+                set.seconds = integer(d, "seconds")
+                set.distance = number(d, "distance")
                 if set.workout !== workout { set.workout = workout }
                 let exercise = text(d, "exercise").flatMap(UUID.init(uuidString:)).flatMap { exercises[$0] }
                 if set.exercise !== exercise { set.exercise = exercise }

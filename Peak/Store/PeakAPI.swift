@@ -59,6 +59,11 @@ struct PeakAPI {
 
     static let base = URL(string: "https://peak.yrb4g.com")!
 
+    /// Il formato dei documenti che questa versione scrive. Con `formato` >= 2 il server sa che un campo della fase 0
+    /// assente (tipo di serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset) vuol dire
+    /// «valore di base» e lo cancella; senza, lo conserva. Vedi `SyncService.refreshAfterUpdate`.
+    static let formato = 2
+
     let token: String
 
     // MARK: - Richieste
@@ -126,7 +131,7 @@ struct PeakAPI {
     /// Spinge i documenti; restituisce quelli che il server ha rifiutato perché ne ha una versione
     /// più nuova (con quella del server dentro) e quanti ne ha scartati perché non validi.
     func push(_ docs: [WireDoc]) async throws -> (rejected: [WireDoc], discarded: [String]) {
-        let body = try JSONSerialization.data(withJSONObject: ["docs": docs.map(\.json)])
+        let body = try JSONSerialization.data(withJSONObject: ["docs": docs.map(\.json), "formato": Self.formato])
         let answer = try object(await send("api/sync", method: "POST", body: body, contentType: "application/json"))
         let rejected = (answer["rifiutati"] as? [Any] ?? []).compactMap(WireDoc.init(json:))
         let discarded = (answer["scartati"] as? [[String: Any]] ?? []).compactMap { item -> String? in
