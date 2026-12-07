@@ -10,7 +10,7 @@ import SwiftData
 /// lascia sempre i record giusti, anche per le serie successive.
 enum RecordService {
 
-    /// Registra una serie in coda all'allenamento e ricalcola i record del macchinario.
+    /// Registra una serie in coda all'allenamento (se è già chiuso, con la sua data di fine) e ricalcola i record del macchinario.
     /// Unico percorso sia per la sessione sull'iPhone sia per le serie dal Watch.
     /// Restituisce `true` se la serie è un nuovo massimale.
     @discardableResult
@@ -25,6 +25,8 @@ enum RecordService {
     ) -> Bool {
         let order = (workout.setList.map(\.order).max() ?? -1) + 1
         let set = WorkoutSet(weight: weight, reps: reps, isWarmup: isWarmup, singleArm: singleArm, order: order)
+        // una serie aggiunta a un allenamento già chiuso porta la data di quell'allenamento, non di oggi
+        if let ended = workout.endedAt { set.createdAt = ended }
         context.insert(set)
         set.exercise = exercise
         set.workout = workout

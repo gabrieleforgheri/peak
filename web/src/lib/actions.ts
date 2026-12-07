@@ -57,7 +57,7 @@ export function addSet(workout: string, exercise: string, weight: number, reps: 
 	const wk = getModel().wkById.get(workout)
 	const order = (wk?.sets.reduce((m, s) => Math.max(m, s.order), -1) ?? -1) + 1
 	const uuid = newUuid()
-	put('set', uuid, { workout, exercise, weight, reps, rpe: null, isWarmup, order, createdAt: now(), noRecord: false, singleArm })
+	put('set', uuid, { workout, exercise, weight, reps, rpe: null, isWarmup, order, createdAt: wk?.endedMs ? isoSec(wk.endedMs) : now(), noRecord: false, singleArm })
 	return { uuid, isPR: getModel().wkById.get(workout)?.sets.find((s) => s.uuid === uuid)?.isPR ?? false }
 }
 
