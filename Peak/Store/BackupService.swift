@@ -112,6 +112,7 @@ enum BackupService {
                     plateLoaded: exercise.plateLoaded ? true : nil,
                     perSide: exercise.perSide ? true : nil,
                     limbs: exercise.limbsRaw,
+                    measure: exercise.measure.stored,
                     records: exercise.recordList.map { record in
                         MaxRecordDTO(
                             uuid: record.uuid,
@@ -120,7 +121,9 @@ enum BackupService {
                             reps: record.reps,
                             isEstimated: record.isEstimated,
                             note: record.note,
-                            singleArm: record.singleArm ? true : nil
+                            singleArm: record.singleArm ? true : nil,
+                            seconds: record.seconds,
+                            distance: record.distance
                         )
                     }
                 )
@@ -147,7 +150,10 @@ enum BackupService {
                             createdAt: set.createdAt,
                             isPersonalRecord: set.isPersonalRecord,
                             excludedFromRecords: set.excludedFromRecords ? true : nil,
-                            singleArm: set.singleArm ? true : nil
+                            singleArm: set.singleArm ? true : nil,
+                            type: set.type == .normal ? nil : set.type.rawValue,
+                            seconds: set.seconds,
+                            distance: set.distance
                         )
                     }
                 )
@@ -287,6 +293,7 @@ enum BackupService {
             exercise.plateLoaded = dto.plateLoaded ?? false
             exercise.perSide = dto.perSide ?? false
             exercise.limbsRaw = dto.limbs.flatMap { Limbs(rawValue: $0) }?.rawValue
+            exercise.measure = Measure(raw: dto.measure)
             context.insert(exercise)
             exercisesByUUID[dto.uuid] = exercise
             addMissingRecords(from: dto, to: exercise, context: context)
@@ -319,6 +326,9 @@ enum BackupService {
                 set.uuid = setDTO.uuid
                 set.createdAt = setDTO.createdAt
                 set.excludedFromRecords = setDTO.excludedFromRecords ?? false
+                set.type = SetType(raw: setDTO.type ?? "")
+                set.seconds = setDTO.seconds
+                set.distance = setDTO.distance
                 context.insert(set)
                 set.exercise = setDTO.exerciseUUID.flatMap { exercisesByUUID[$0] }
                 set.workout = workout

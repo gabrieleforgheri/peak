@@ -50,6 +50,8 @@ struct ExerciseDTO: Codable {
     var perSide: Bool?
     /// Opzionale: come si fa il macchinario ("both", "one", "either"); assente = quello di base. Stessa chiave di server/backup.ts.
     var limbs: String?
+    /// Opzionale: come si misura una serie ("reps", "weighted", "assisted", "duration"…); assente = peso x ripetizioni. Stessa chiave di server/backup.ts.
+    var measure: String?
     var records: [MaxRecordDTO]
 }
 
@@ -62,6 +64,9 @@ struct MaxRecordDTO: Codable {
     var note: String
     /// Opzionale: assente = a due braccia (i backup di prima restano leggibili).
     var singleArm: Bool?
+    /// Opzionali, solo nei massimali "da allenamento" di un esercizio a tempo o a distanza (si ricalcolano: in importazione si ignorano).
+    var seconds: Int?
+    var distance: Double?
 }
 
 struct WorkoutDTO: Codable {
@@ -100,13 +105,38 @@ struct ProgramDTO: Codable {
     var useDays: Bool?
 }
 
-/// Una riga di scheda. `weight` assente = si mostra l'ultimo usato.
+/// Una serie prevista (stessi nomi del formato di sync); `weight` assente = si mostra l'ultimo usato.
+struct PlanRowDTO: Codable {
+    var id: UUID
+    var type: String
+    var weight: Double?
+    var repsMin: Int
+    var repsMax: Int
+    var seconds: Int?
+    var distance: Double?
+
+    init(_ row: PlanRow) {
+        id = row.id; type = row.type.rawValue; weight = row.weight; repsMin = row.repsMin; repsMax = row.repsMax
+        seconds = row.seconds; distance = row.distance
+    }
+
+    var row: PlanRow {
+        PlanRow(id: id, type: PlanRowType(rawValue: type) ?? .normal, weight: weight, repsMin: repsMin, repsMax: repsMax, seconds: seconds, distance: distance)
+    }
+}
+
+/// Una riga di scheda. `weight` assente = si mostra l'ultimo usato. `rows`, `rest`, `note`, `superset`: facoltativi, assenti = valore
+/// di base (i backup di prima restano leggibili e una riga senza di loro si scrive come prima).
 struct TemplateItemDTO: Codable {
     var exerciseUUID: UUID
     var sets: Int
     var repsMin: Int
     var repsMax: Int
     var weight: Double?
+    var rows: [PlanRowDTO]?
+    var rest: Int?
+    var note: String?
+    var superset: Int?
 
     init(_ item: TemplateItem) {
         exerciseUUID = item.exercise
@@ -114,10 +144,19 @@ struct TemplateItemDTO: Codable {
         repsMin = item.repsMin
         repsMax = item.repsMax
         weight = item.weight
+        rows = item.rows.flatMap { $0.isEmpty ? nil : $0.map(PlanRowDTO.init) }
+        rest = item.rest
+        note = item.note.flatMap { $0.isEmpty ? nil : $0 }
+        superset = item.superset
     }
 
     var item: TemplateItem {
-        TemplateItem(exercise: exerciseUUID, sets: sets, repsMin: repsMin, repsMax: repsMax, weight: weight)
+        var item = TemplateItem(exercise: exerciseUUID, sets: sets, repsMin: repsMin, repsMax: repsMax, weight: weight)
+        if let rows, !rows.isEmpty { item.rows = rows.map(\.row) }
+        item.rest = rest
+        if let note, !note.isEmpty { item.note = note }
+        item.superset = superset
+        return item
     }
 }
 
@@ -136,6 +175,10 @@ struct WorkoutSetDTO: Codable {
     var excludedFromRecords: Bool?
     /// Opzionale: assente = a due braccia.
     var singleArm: Bool?
+    /// Opzionali, assenti per una serie normale: tipo ("failure" o "drop"), durata in secondi, distanza in metri.
+    var type: String?
+    var seconds: Int?
+    var distance: Double?
 }
 
 struct BodyWeightDTO: Codable {
