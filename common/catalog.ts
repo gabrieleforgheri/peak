@@ -1,16 +1,13 @@
 // Il catalogo degli esercizi: `catalog.json` è la fonte (id stabili, mai cambiati né riusati). Qui solo i tipi e la ricerca,
 // così il client carica il JSON a parte e solo quando serve.
 import type { GlyphName, MuscleGroup } from './docs.ts'
+import type { Measure } from './domain.ts'
 import type { Muscle, View } from './muscle-info.ts'
 export { CATALOG_ID_RE } from './docs.ts'
 
 /** L'attrezzo di una voce: serve ai filtri della scelta degli esercizi e ai programmi pronti. 'cardio' = macchine e uscite di resistenza. */
 export const EQUIPMENT = ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'smith', 'plates', 'bodyweight', 'band', 'cardio', 'other'] as const
 export type Equipment = (typeof EQUIPMENT)[number]
-
-/** Come si misura una serie (stessi valori di `ExerciseDoc.measure`); assente = peso e ripetizioni. */
-export const MEASURES = ['reps', 'weighted', 'assisted', 'duration', 'durationWeight', 'distanceDuration', 'weightDistance'] as const
-export type Measure = (typeof MEASURES)[number]
 
 export interface CatalogEntry {
   /** Slug inglese, per sempre lo stesso: è ciò che fa combaciare gli esercizi di persone diverse. */

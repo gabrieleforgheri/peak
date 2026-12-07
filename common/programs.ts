@@ -5,7 +5,8 @@
 // Un programma non contiene pesi: li sceglie chi lo salva. Ogni riga è la forma di `PlanRow` (vedi docs.ts, scheda per
 // serie) senza id e senza peso; chi salva il programma assegna gli id.
 import type { TemplateIcon } from './docs.ts'
-import type { CatalogEntry, Measure } from './catalog.ts'
+import type { CatalogEntry } from './catalog.ts'
+import type { Measure } from './domain.ts'
 
 export const PROGRAM_LEVELS = ['beginner', 'intermediate', 'advanced'] as const
 export type ProgramLevel = (typeof PROGRAM_LEVELS)[number]

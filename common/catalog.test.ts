@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CATALOG_ID_RE, EQUIPMENT, MEASURES, matchByName, norm, searchCatalog, type CatalogEntry } from './catalog.ts'
+import { CATALOG_ID_RE, EQUIPMENT, matchByName, norm, searchCatalog, type CatalogEntry } from './catalog.ts'
+import { MEASURES } from './domain.ts'
 import { GLYPHS, MUSCLE_GROUPS } from './docs.ts'
 import { isMuscle } from './muscle-info.ts'
 
