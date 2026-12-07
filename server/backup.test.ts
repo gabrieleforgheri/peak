@@ -44,7 +44,7 @@ test('import → export: stessi dati, record automatici rigenerati dalle serie',
     const uid = s.upsertUser('sub-1', 'a@b.it', 'a', 'A').id
     const plan = planImport(parse(sample()), [], 'sostituisci')
     s.applyPlan(uid, plan)
-    assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0 })
+    assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0, misure: 0 })
     assert.equal(plan.orfani, 1, 'il record automatico senza serie è scartato e contato')
     const out = exportBackup(s.live(uid), photoOf(s, uid), Date.parse('2026-10-14T12:00:00Z'))
     const ex = out.exercises[0]
@@ -227,7 +227,7 @@ test('sostituisci: valori fuori scala e testi lunghi si riportano nei limiti, ne
   f.bodyWeights![0].weight = 5
   const plan = planImport(parse(f), [], 'sostituisci')
   assert.equal(plan.scartati, 0)
-  assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0 })
+  assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0, misure: 0 })
   const ex = plan.put.find((p) => p.kind === 'exercise')!.data as { name: string; notes: string; incrementStep: number; restSeconds: number }
   assert.deepEqual([ex.name.length, ex.notes.length, ex.incrementStep, ex.restSeconds], [80, 2000, 0.01, 3600])
 })

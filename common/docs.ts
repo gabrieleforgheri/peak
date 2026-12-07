@@ -19,8 +19,13 @@ export const GLYPHS = [
 ] as const
 export type GlyphName = (typeof GLYPHS)[number]
 
-export const KINDS = ['setting', 'exercise', 'record', 'workout', 'set', 'bodyweight', 'template', 'program'] as const
+export const KINDS = ['setting', 'exercise', 'record', 'workout', 'set', 'bodyweight', 'template', 'program', 'measurement'] as const
 export type Kind = (typeof KINDS)[number]
+/**
+ * Tipi nati dopo i client rilasciati: un client che non li conosce li metterebbe in IndexedDB (web, dove `split` li
+ * butta fra le impostazioni) o li salterebbe (iPhone). Il server li manda solo a chi dichiara `formato` >= 2.
+ */
+export const KINDS_FORMATO_2: readonly Kind[] = ['measurement']
 
 // ---- date e uuid -------------------------------------------------------------------------
 
@@ -133,11 +138,22 @@ export interface SetDoc {
   seconds?: number; distance?: number
 }
 export interface BodyWeightDoc { date: string; weight: number; fromHealth: boolean }
+/** Le misure in centimetri di una voce delle misure; a destra e a sinistra sono campi a parte. */
+export const LENGTH_FIELDS = [
+  'neck', 'shoulders', 'chest', 'waist', 'abdomen', 'hips', 'bicepsL', 'bicepsR', 'forearmL', 'forearmR', 'thighL', 'thighR', 'calfL', 'calfR',
+] as const
+export type LengthField = (typeof LENGTH_FIELDS)[number]
+/**
+ * Una voce delle misure: una per data, tutto facoltativo ma almeno un valore, una foto o una nota. Il peso resta in `bodyweight`.
+ * `bodyFat` in %, `leanMass` in kg, le lunghezze in cm (sempre, qualunque sia l'unità mostrata); i campi vuoti sono assenti.
+ * `photo`: sha256 della foto dei progressi, sul server solo se l'utente accende `photosOnAccount`.
+ */
+export type MeasurementDoc = { date: string; bodyFat?: number; leanMass?: number; note?: string; photo?: string } & { [K in LengthField]?: number }
 export interface SettingDoc { value: unknown }
 
 export interface DocDataMap {
   exercise: ExerciseDoc; record: RecordDoc; workout: WorkoutDoc; set: SetDoc
-  bodyweight: BodyWeightDoc; setting: SettingDoc; template: TemplateDoc; program: ProgramDoc
+  bodyweight: BodyWeightDoc; setting: SettingDoc; template: TemplateDoc; program: ProgramDoc; measurement: MeasurementDoc
 }
 
 // ---- impostazioni condivise ----------------------------------------------------------------
@@ -167,6 +183,10 @@ export const SETTING_DEFAULTS = {
   /** Solo per il livello di forza (fase 2.6): sesso ('' = non detto) e anno di nascita (0 = non detto). Privati: non escono mai verso gli amici. */
   sex: '',
   birthYear: 0,
+  /** Le foto dei progressi vanno anche sull'account (di base restano sul dispositivo). */
+  photosOnAccount: false,
+  /** Unità delle lunghezze mostrate; i dati restano in cm. */
+  lengthUnit: 'cm',
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -186,8 +206,9 @@ const str = (v: unknown, max: number, min = 0): string | null =>
 function cleanSetting(key: string, v: unknown): unknown {
   switch (key) {
     case 'unit': return v === 'kg' || v === 'lb' ? v : undefined
+    case 'lengthUnit': return v === 'cm' || v === 'in' ? v : undefined
     case 'accent': return (ACCENTS as readonly unknown[]).includes(v) ? v : undefined
-    case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen':
+    case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
       return typeof v === 'boolean' ? v : undefined
     case 'restSeconds': return int(v, 15, 600) ?? undefined
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
@@ -418,6 +439,32 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       if (createdAt === null) return fail('createdAt')
       return { data: { name, sortIndex, createdAt: isoSec(createdAt), useDays: o.useDays === true } }
     }
+    case 'measurement': {
+      const date = parseIso(o.date)
+      if (date === null) return fail('date')
+      const out: MeasurementDoc = { date: isoSec(date) }
+      let any = false
+      const bodyFat = o.bodyFat == null ? undefined : num(o.bodyFat, 0, 80)
+      if (bodyFat === null) return fail('bodyFat')
+      if (bodyFat !== undefined) { out.bodyFat = bodyFat; any = true }
+      const leanMass = o.leanMass == null ? undefined : num(o.leanMass, 1, 400)
+      if (leanMass === null) return fail('leanMass')
+      if (leanMass !== undefined) { out.leanMass = leanMass; any = true }
+      for (const f of LENGTH_FIELDS) {
+        if (o[f] == null) continue
+        const v = num(o[f], 5, 300)
+        if (v === null) return fail(f)
+        out[f] = v
+        any = true
+      }
+      if (o.note != null) { const v = str(o.note, 500); if (v === null) return fail('note'); if (v) { out.note = v; any = true } }
+      if (o.photo != null && o.photo !== '') {
+        if (!(typeof o.photo === 'string' && /^[0-9a-f]{64}$/.test(o.photo))) return fail('photo')
+        out.photo = o.photo
+        any = true
+      }
+      return any ? { data: out } : fail('empty')
+    }
     case 'bodyweight': {
       const date = parseIso(o.date)
       const weight = num(o.weight, 20, 400)
@@ -452,7 +499,7 @@ export function split(docs: Iterable<LiveDoc>) {
   const out = {
     exercises: [] as LiveDoc<'exercise'>[], records: [] as LiveDoc<'record'>[], workouts: [] as LiveDoc<'workout'>[],
     sets: [] as LiveDoc<'set'>[], bodyweights: [] as LiveDoc<'bodyweight'>[], settings: [] as LiveDoc<'setting'>[],
-    templates: [] as LiveDoc<'template'>[], programs: [] as LiveDoc<'program'>[],
+    templates: [] as LiveDoc<'template'>[], programs: [] as LiveDoc<'program'>[], measurements: [] as LiveDoc<'measurement'>[],
   }
   for (const d of docs) {
     if (d.kind === 'exercise') out.exercises.push(d as LiveDoc<'exercise'>)
@@ -462,7 +509,10 @@ export function split(docs: Iterable<LiveDoc>) {
     else if (d.kind === 'bodyweight') out.bodyweights.push(d as LiveDoc<'bodyweight'>)
     else if (d.kind === 'template') out.templates.push(d as LiveDoc<'template'>)
     else if (d.kind === 'program') out.programs.push(d as LiveDoc<'program'>)
-    else out.settings.push(d as LiveDoc<'setting'>)
+    else if (d.kind === 'measurement') out.measurements.push(d as LiveDoc<'measurement'>)
+    else if (d.kind === 'setting') out.settings.push(d as LiveDoc<'setting'>)
+    // un tipo sconosciuto (di un client più nuovo) non è un'impostazione: si ignora
+
   }
   return out
 }

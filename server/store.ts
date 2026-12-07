@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  KEEP_IF_ABSENT, KINDS, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc,
+  KEEP_IF_ABSENT, KINDS, KINDS_FORMATO_2, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc,
   type MuscleGroup,
 } from '../common/docs.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -54,6 +54,8 @@ export interface PushResult {
 }
 
 const DAY = 86_400_000
+/** `formato` viene dal client: conta solo un intero >= 2 (il client conosce i campi e i tipi della fase 0 e seguenti). */
+export const isFormato2 = (formato: unknown): boolean => Number.isInteger(formato) && (formato as number) >= 2
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
 /** Una m dal futuro bloccherebbe per sempre il documento: si rifiuta oltre due giorni. */
@@ -91,6 +93,8 @@ export function openStore(dataDir: string) {
     putDoc: db.prepare(`INSERT INTO docs (user_id, kind, uuid, data, m, rev, deleted) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id, kind, uuid) DO UPDATE SET data = excluded.data, m = excluded.m, rev = excluded.rev, deleted = excluded.deleted`),
     pull: db.prepare('SELECT kind, uuid, data, m, deleted FROM docs WHERE user_id = ? AND rev > ? ORDER BY rev'),
+    // per i client che non dichiarano `formato` >= 2: senza i tipi nati dopo di loro (vedi KINDS_FORMATO_2)
+    pullOld: db.prepare(`SELECT kind, uuid, data, m, deleted FROM docs WHERE user_id = ? AND rev > ? AND kind NOT IN (${KINDS_FORMATO_2.map((k) => `'${k}'`).join(', ')}) ORDER BY rev`),
     live: db.prepare('SELECT kind, uuid, data FROM docs WHERE user_id = ? AND deleted = 0'),
     hasData: db.prepare("SELECT 1 FROM docs WHERE user_id = ? AND deleted = 0 AND kind != 'setting' LIMIT 1"),
     insertPhoto: db.prepare('INSERT OR IGNORE INTO photos (user_id, sha, data, created_at) VALUES (?, ?, ?, ?)'),
@@ -287,8 +291,13 @@ export function openStore(dataDir: string) {
     },
 
     // ---- documenti ----
-    pull(userId: number, dopo: number): { rev: number; docs: WireDoc[] } {
-      return { rev, docs: (q.pull.all(userId, dopo) as Record<string, unknown>[]).map(toWire) }
+    /**
+     * `formato` (1 se manca): un client che non lo dichiara non riceve i tipi in KINDS_FORMATO_2. Il suo cursore salta
+     * comunque quelle revisioni: se poi si aggiorna deve rileggere tutto da 0 (lo fanno web e iPhone).
+     */
+    pull(userId: number, dopo: number, formato?: unknown): { rev: number; docs: WireDoc[] } {
+      const stmt = isFormato2(formato) ? q.pull : q.pullOld
+      return { rev, docs: (stmt.all(userId, dopo) as Record<string, unknown>[]).map(toWire) }
     },
 
     /**
@@ -297,8 +306,7 @@ export function openStore(dataDir: string) {
      * `formato`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
      */
     push(userId: number, docs: WireDoc[], now = Date.now(), formato?: unknown): PushResult {
-      // `formato` viene dal client: conta solo un intero >= 2 (il client conosce i campi della fase 0)
-      const nuovo = Number.isInteger(formato) && (formato as number) >= 2
+      const nuovo = isFormato2(formato)
       const out: PushResult = { rev: 0, rifiutati: [], scartati: [] }
       tx(() => {
         for (let d of docs) {
@@ -318,7 +326,8 @@ export function openStore(dataDir: string) {
             data = parsed.data
           }
           const row = q.getDoc.get(userId, d.kind, uuid) as Record<string, unknown> | undefined
-          if (row && d.m < Number(row.m)) { out.rifiutati.push(toWire(row)); continue }
+          // anche il rifiutato è una pull: un tipo che il client non conosce non gli si manda (resta scartato dal giro, il server tiene il suo)
+          if (row && d.m < Number(row.m)) { if (nuovo || !KINDS_FORMATO_2.includes(d.kind)) out.rifiutati.push(toWire(row)); continue }
           if (data) {
             const raw = d.data as Record<string, unknown>
             data = keepMissing(d.kind, raw, data as Record<string, unknown>, row)

@@ -4,8 +4,8 @@
 
 import { createHash } from 'node:crypto'
 import {
-  CATALOG_ID_RE, cleanFocus, isoSec, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
-  type DocDataMap, type ExerciseDoc, type Kind, type LiveDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
+  CATALOG_ID_RE, cleanFocus, isoSec, LENGTH_FIELDS, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
+  type DocDataMap, type ExerciseDoc, type Kind, type LengthField, type LiveDoc, type MeasurementDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
 import { deriveRecords, type RecManual, type RecSet } from '../common/records.ts'
 import { EPSILON, LIMBS, MEASURES, type Limbs, type Measure } from '../common/domain.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -45,9 +45,11 @@ export interface WorkoutDTO {
   template?: string; plan?: ItemDTO[]
 }
 export interface BodyWeightDTO { uuid: string; date: string; weight: number; fromHealth: boolean }
+/** Una voce delle misure (stessi nomi del formato di sync); lunghezze in cm, `photo` in base64 come quella degli esercizi. Assente nei backup vecchi. */
+export type MeasurementDTO = { uuid: string; date: string; bodyFat?: number; leanMass?: number; note?: string; photo?: string } & { [K in LengthField]?: number }
 export interface BackupFile {
   version: number; exportedAt: string; exercises: ExerciseDTO[]; workouts: WorkoutDTO[]; bodyWeights?: BodyWeightDTO[]
-  templates?: TemplateDTO[]; programs?: ProgramDTO[]
+  templates?: TemplateDTO[]; programs?: ProgramDTO[]; measurements?: MeasurementDTO[]
 }
 
 // ---- esportazione ---------------------------------------------------------------------------------------
@@ -163,7 +165,14 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
     .sort((a, b) => a.data.sortIndex - b.data.sortIndex || cmp(a.data.createdAt, b.data.createdAt) || cmp(a.uuid, b.uuid))
     .map(({ uuid, data: p }) => ({ uuid, name: p.name, sortIndex: p.sortIndex, createdAt: p.createdAt, ...(p.useDays ? { useDays: true } : {}) }))
 
-  return { version: BACKUP_VERSION, exportedAt: isoSec(now), exercises, workouts, bodyWeights, templates, ...(programs.length ? { programs } : {}) }
+  const measurements: MeasurementDTO[] = [...d.measurements]
+    .sort((a, b) => cmp(a.data.date, b.data.date) || cmp(a.uuid, b.uuid))
+    .map(({ uuid, data: { photo: sha, ...rest } }) => {
+      const bytes = sha ? photo(sha) : null
+      return { uuid, ...rest, ...(bytes ? { photo: Buffer.from(bytes).toString('base64') } : {}) }
+    })
+
+  return { version: BACKUP_VERSION, exportedAt: isoSec(now), exercises, workouts, bodyWeights, templates, ...(programs.length ? { programs } : {}), ...(measurements.length ? { measurements } : {}) }
 }
 
 /** JSON a chiavi ordinate e indentato, come lo scrive l'app. */
@@ -304,8 +313,21 @@ export function parseBackup(raw: unknown): ParseResult {
     if (!uuid || typeof p.name !== 'string' || createdAt === null) return bad
     programs.push({ uuid, name: p.name, sortIndex: typeof p.sortIndex === 'number' ? p.sortIndex : 0, createdAt: isoSec(createdAt), useDays: p.useDays === true ? true : undefined })
   }
+  if (raw.measurements !== undefined && !Array.isArray(raw.measurements)) return bad
+  const measurements: MeasurementDTO[] = []
+  for (const x of (raw.measurements as unknown[] | undefined) ?? []) {
+    if (!isObj(x)) return bad
+    const uuid = normUuid(x.uuid)
+    const date = parseIso(x.date)
+    if (!uuid || date === null) return bad
+    const m: MeasurementDTO = { uuid, date: isoSec(date) }
+    for (const k of ['bodyFat', 'leanMass', ...LENGTH_FIELDS] as const) if (typeof x[k] === 'number') m[k] = x[k] as number
+    if (typeof x.note === 'string') m.note = x.note
+    if (typeof x.photo === 'string') m.photo = x.photo
+    measurements.push(m)
+  }
   const exportedAt = parseIso(raw.exportedAt)
-  return { file: { version: raw.version, exportedAt: isoSec(exportedAt ?? 0), exercises, workouts, bodyWeights, templates, programs } }
+  return { file: { version: raw.version, exportedAt: isoSec(exportedAt ?? 0), exercises, workouts, bodyWeights, templates, programs, ...(measurements.length ? { measurements } : {}) } }
 }
 
 // ---- importazione -------------------------------------------------------------------------------------------
@@ -315,7 +337,7 @@ export interface ImportPlan {
   del: { kind: Kind; uuid: string }[]
   /** Foto nuove da salvare, per sha256. */
   photos: Map<string, Uint8Array>
-  conteggi: { esercizi: number; allenamenti: number; serie: number; record: number; pesate: number; schede: number }
+  conteggi: { esercizi: number; allenamenti: number; serie: number; record: number; pesate: number; schede: number; misure: number }
   /** Record automatici senza una serie che li spieghi: scartati. */
   orfani: number
   /** Documenti che non hanno passato la validazione. */
@@ -343,7 +365,7 @@ function decodePhoto(b64: string | undefined): { sha: string; bytes: Uint8Array 
 export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'unisci' | 'sostituisci'): ImportPlan {
   const l = split(live)
   const plan: ImportPlan = {
-    put: [], del: [], photos: new Map(), conteggi: { esercizi: 0, allenamenti: 0, serie: 0, record: 0, pesate: 0, schede: 0 }, orfani: 0, scartati: 0,
+    put: [], del: [], photos: new Map(), conteggi: { esercizi: 0, allenamenti: 0, serie: 0, record: 0, pesate: 0, schede: 0, misure: 0 }, orfani: 0, scartati: 0,
   }
   const putKeys = new Set<string>()
   const add = (kind: Kind, uuid: string, data: unknown, count?: keyof ImportPlan['conteggi']) => {
@@ -368,6 +390,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
   const liveRecIds = new Set(l.records.map((r) => r.uuid))
   const liveWk = new Set(l.workouts.map((w) => w.uuid))
   const liveBw = new Set(l.bodyweights.map((b) => b.uuid))
+  const liveMeas = new Set(l.measurements.map((x) => x.uuid))
   const liveTpl = new Set(l.templates.map((t) => t.uuid))
   const liveProg = new Set(l.programs.map((p) => p.uuid))
   const fileProg = new Set((file.programs ?? []).map((p) => p.uuid))
@@ -481,6 +504,19 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
     add('bodyweight', b.uuid, { date: b.date, weight: clamp(b.weight, 20, 400), fromHealth: b.fromHealth }, 'pesate')
   }
 
+  for (const x of file.measurements ?? []) {
+    if (merge && liveMeas.has(x.uuid)) continue
+    const { uuid, photo: b64, note, ...rest } = x
+    const photo = decodePhoto(b64)
+    const doc: Record<string, unknown> = { date: rest.date }
+    if (rest.bodyFat !== undefined) doc.bodyFat = clamp(rest.bodyFat, 0, 80)
+    if (rest.leanMass !== undefined) doc.leanMass = clamp(rest.leanMass, 1, 400)
+    for (const f of LENGTH_FIELDS) if (rest[f] !== undefined) doc[f] = clamp(rest[f]!, 5, 300)
+    if (note) doc.note = cut(note, 500)
+    if (photo) doc.photo = photo.sha
+    if (add('measurement', uuid, doc satisfies Partial<MeasurementDoc> as MeasurementDoc, 'misure') && photo) plan.photos.set(photo.sha, photo.bytes)
+  }
+
   for (const p of file.programs ?? []) {
     if (merge && liveProg.has(p.uuid)) continue
     add('program', p.uuid, { name: cut(p.name.trim(), 80) || 'Senza nome', sortIndex: clampInt(p.sortIndex, -1e6, 1e6), createdAt: p.createdAt, useDays: p.useDays === true })
@@ -494,7 +530,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
   }
 
   if (!merge) {
-    for (const d of [...l.exercises, ...l.records, ...l.workouts, ...l.sets, ...l.bodyweights, ...l.templates, ...l.programs]) {
+    for (const d of [...l.exercises, ...l.records, ...l.workouts, ...l.sets, ...l.bodyweights, ...l.templates, ...l.programs, ...l.measurements]) {
       if (!putKeys.has(`${d.kind}:${d.uuid}`)) plan.del.push({ kind: d.kind, uuid: d.uuid })
     }
   }
