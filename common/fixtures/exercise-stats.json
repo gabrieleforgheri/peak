@@ -1,0 +1,338 @@
+{
+ "nota": "Vettori di common/exercise-stats.ts (gemella Swift: Peak/Model/ExerciseStats.swift). Serie: createdAt assente = workoutDate, order assente = 0, isWarmup/noRecord assenti = false, measure assente = peso x ripetizioni. Numeri a virgola: confronto con tolleranza 1e-6. Le soglie di 'strength' sono quelle di common/strength.json.",
+ "series": [
+  {
+   "name": "peso massimo: un punto per allenamento, dal più vecchio; riscaldamento ed escluse non contano; un allenamento senza serie valide non ha punto",
+   "metric": "maxWeight",
+   "sets": [
+    { "uuid": "d", "workout": "W2", "workoutDate": 2000, "weight": 105, "reps": 3 },
+    { "uuid": "e", "workout": "W2", "workoutDate": 2000, "weight": 100, "reps": 8 },
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 60, "reps": 10, "isWarmup": true },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "weight": 110, "reps": 3, "noRecord": true },
+    { "uuid": "f", "workout": "W3", "workoutDate": 3000, "weight": 50, "reps": 10, "isWarmup": true }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 100 }, { "workout": "W2", "date": 2000, "value": 105 }]
+  },
+  {
+   "name": "1RM stimato: la serie migliore dell'allenamento",
+   "metric": "oneRm",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 90, "reps": 10 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 120 }]
+  },
+  {
+   "name": "miglior serie per volume",
+   "metric": "bestSetVolume",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 80, "reps": 8 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 640 }]
+  },
+  {
+   "name": "volume dell'allenamento: somma, senza riscaldamento",
+   "metric": "sessionVolume",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 80, "reps": 8 },
+    { "uuid": "w", "workout": "W1", "workoutDate": 1000, "weight": 40, "reps": 10, "isWarmup": true }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 1140 }]
+  },
+  {
+   "name": "ripetizioni totali (peso x ripetizioni)",
+   "metric": "totalReps",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 80, "reps": 8 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 13 }]
+  },
+  {
+   "name": "zavorra: il peso massimo può essere 0",
+   "measure": "weighted",
+   "metric": "maxWeight",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 12 },
+    { "uuid": "b", "workout": "W2", "workoutDate": 2000, "weight": 10, "reps": 8 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 0 }, { "workout": "W2", "date": 2000, "value": 10 }]
+  },
+  {
+   "name": "corpo libero: ripetizioni massime in una serie",
+   "measure": "reps",
+   "metric": "maxReps",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 10 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 12 },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 8 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 12 }]
+  },
+  {
+   "name": "corpo libero: ripetizioni totali",
+   "measure": "reps",
+   "metric": "totalReps",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 10 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 12 },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 8 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 30 }]
+  },
+  {
+   "name": "assistito: meno aiuto è meglio, anche 0",
+   "measure": "assisted",
+   "metric": "minAssist",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 30, "reps": 8 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 25, "reps": 6 },
+    { "uuid": "c", "workout": "W2", "workoutDate": 2000, "weight": 0, "reps": 3 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 25 }, { "workout": "W2", "date": 2000, "value": 0 }]
+  },
+  {
+   "name": "durata: la serie più lunga e il totale",
+   "measure": "duration",
+   "metric": "maxSeconds",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 60 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 90 },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 0 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 90 }]
+  },
+  {
+   "name": "durata: tempo totale",
+   "measure": "duration",
+   "metric": "totalSeconds",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 60 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 90 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 150 }]
+  },
+  {
+   "name": "cardio: velocità migliore in km/h; senza tempo non c'è velocità",
+   "measure": "distanceDuration",
+   "metric": "bestSpeed",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "distance": 1000, "seconds": 300 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "distance": 5000, "seconds": 1800 },
+    { "uuid": "c", "workout": "W2", "workoutDate": 2000, "weight": 0, "reps": 0, "distance": 400 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 12 }]
+  },
+  {
+   "name": "cardio: distanza totale",
+   "measure": "distanceDuration",
+   "metric": "totalDistance",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "distance": 1000, "seconds": 300 },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "distance": 400 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 1400 }]
+  },
+  {
+   "name": "peso e distanza: peso massimo",
+   "measure": "weightDistance",
+   "metric": "maxWeight",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 50, "reps": 0, "distance": 20 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 60, "reps": 0, "distance": 10 }
+   ],
+   "expected": [{ "workout": "W1", "date": 1000, "value": 60 }]
+  }
+ ],
+ "records": [
+  {
+   "name": "peso x ripetizioni: massimale, 1RM, miglior serie e miglior allenamento, ognuno con serie e allenamento",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "s2", "workout": "W1", "workoutDate": 1000, "order": 1, "weight": 80, "reps": 10 },
+    { "uuid": "s3", "workout": "W1", "workoutDate": 1000, "order": 2, "weight": 140, "reps": 1, "isWarmup": true },
+    { "uuid": "s4", "workout": "W2", "workoutDate": 2000, "weight": 100, "reps": 6 },
+    { "uuid": "s5", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 90, "reps": 8 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 100, "date": 2000, "set": "s4", "workout": "W2", "weight": 100, "reps": 6 },
+    { "kind": "oneRm", "value": 120, "date": 2000, "set": "s4", "workout": "W2", "weight": 100, "reps": 6 },
+    { "kind": "bestSetVolume", "value": 800, "date": 1000, "set": "s2", "workout": "W1", "weight": 80, "reps": 10 },
+    { "kind": "sessionVolume", "value": 1320, "date": 2000, "set": null, "workout": "W2", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "un massimale scritto a mano più alto è il massimale di sempre, senza serie né allenamento; gli altri record restano delle serie",
+   "manual": [{ "uuid": "m1", "date": 5000, "weight": 105, "reps": 1 }],
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "s4", "workout": "W2", "workoutDate": 2000, "weight": 100, "reps": 6 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 105, "date": 5000, "set": null, "workout": null, "weight": 105, "reps": 1 },
+    { "kind": "oneRm", "value": 120, "date": 2000, "set": "s4", "workout": "W2", "weight": 100, "reps": 6 },
+    { "kind": "bestSetVolume", "value": 600, "date": 2000, "set": "s4", "workout": "W2", "weight": 100, "reps": 6 },
+    { "kind": "sessionVolume", "value": 600, "date": 2000, "set": null, "workout": "W2", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "a parità vince chi c'è arrivato per primo",
+   "sets": [
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 100, "reps": 5 },
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 100, "date": 1000, "set": "s1", "workout": "W1", "weight": 100, "reps": 5 },
+    { "kind": "oneRm", "value": 116.66666666666667, "date": 1000, "set": "s1", "workout": "W1", "weight": 100, "reps": 5 },
+    { "kind": "bestSetVolume", "value": 500, "date": 1000, "set": "s1", "workout": "W1", "weight": 100, "reps": 5 },
+    { "kind": "sessionVolume", "value": 500, "date": 1000, "set": null, "workout": "W1", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "nessuna serie valida: nessun record",
+   "sets": [
+    { "uuid": "w", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5, "isWarmup": true },
+    { "uuid": "x", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5, "noRecord": true }
+   ],
+   "expected": []
+  },
+  {
+   "name": "corpo libero: più ripetizioni in una serie, e più ripetizioni in un allenamento",
+   "measure": "reps",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 10 },
+    { "uuid": "s2", "workout": "W1", "workoutDate": 1000, "order": 1, "weight": 0, "reps": 8 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "weight": 0, "reps": 12 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 12, "date": 2000, "set": "s3", "workout": "W2", "weight": 0, "reps": 12 },
+    { "kind": "totalReps", "value": 18, "date": 1000, "set": null, "workout": "W1", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "assistito: meno aiuto, poi più ripetizioni; e la serie con più ripetizioni",
+   "measure": "assisted",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 30, "reps": 8 },
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 25, "reps": 6 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 25, "reps": 9 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 25, "date": 2000, "set": "s3", "workout": "W2", "weight": 25, "reps": 9 },
+    { "kind": "maxReps", "value": 9, "date": 2000, "set": "s3", "workout": "W2", "weight": 25, "reps": 9 }
+   ]
+  },
+  {
+   "name": "durata: la serie più lunga e l'allenamento col tempo totale più alto",
+   "measure": "duration",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "seconds": 60 },
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 0, "reps": 0, "seconds": 90 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 0, "reps": 0, "seconds": 40 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 90, "date": 2000, "set": "s2", "workout": "W2", "weight": 0, "reps": 0, "seconds": 90 },
+    { "kind": "totalSeconds", "value": 130, "date": 2000, "set": null, "workout": "W2", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "cardio: più distanza e a parità meno tempo; velocità migliore; distanza totale",
+   "measure": "distanceDuration",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 0, "distance": 5000, "seconds": 1800 },
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 0, "reps": 0, "distance": 5000, "seconds": 1700 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 0, "reps": 0, "distance": 3000, "seconds": 600 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 5000, "date": 2000, "set": "s2", "workout": "W2", "weight": 0, "reps": 0, "seconds": 1700, "distance": 5000 },
+    { "kind": "bestSpeed", "value": 18, "date": 2000, "set": "s3", "workout": "W2", "weight": 0, "reps": 0, "seconds": 600, "distance": 3000 },
+    { "kind": "totalDistance", "value": 8000, "date": 2000, "set": null, "workout": "W2", "weight": 0, "reps": 0 }
+   ]
+  },
+  {
+   "name": "peso e distanza: il peso più alto; la distanza più lunga",
+   "measure": "weightDistance",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 50, "reps": 0, "distance": 20 },
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 50, "reps": 0, "distance": 40 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 60, "reps": 0, "distance": 10 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 60, "date": 2000, "set": "s3", "workout": "W2", "weight": 60, "reps": 0, "distance": 10 },
+    { "kind": "maxDistance", "value": 40, "date": 2000, "set": "s2", "workout": "W2", "weight": 50, "reps": 0, "distance": 40 }
+   ]
+  },
+  {
+   "name": "peso e durata: peso più alto, poi più tempo; la serie più lunga",
+   "measure": "durationWeight",
+   "sets": [
+    { "uuid": "s1", "workout": "W1", "workoutDate": 1000, "weight": 20, "reps": 0, "seconds": 30 },
+    { "uuid": "s2", "workout": "W2", "workoutDate": 2000, "weight": 20, "reps": 0, "seconds": 45 },
+    { "uuid": "s3", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 10, "reps": 0, "seconds": 60 }
+   ],
+   "expected": [
+    { "kind": "best", "value": 20, "date": 2000, "set": "s2", "workout": "W2", "weight": 20, "reps": 0, "seconds": 45 },
+    { "kind": "maxSeconds", "value": 60, "date": 2000, "set": "s3", "workout": "W2", "weight": 10, "reps": 0, "seconds": 60 }
+   ]
+  }
+ ],
+ "reps": [
+  {
+   "name": "il peso migliore per esattamente N ripetizioni; riscaldamento ed escluse non contano; a parità la serie più vecchia",
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 100, "reps": 5 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "order": 1, "weight": 110, "reps": 3 },
+    { "uuid": "c", "workout": "W1", "workoutDate": 1000, "order": 2, "weight": 80, "reps": 10 },
+    { "uuid": "d", "workout": "W2", "workoutDate": 2000, "weight": 105, "reps": 5 },
+    { "uuid": "e", "workout": "W2", "workoutDate": 2000, "order": 1, "weight": 100, "reps": 3 },
+    { "uuid": "f", "workout": "W2", "workoutDate": 2000, "order": 2, "weight": 110, "reps": 3 },
+    { "uuid": "g", "workout": "W2", "workoutDate": 2000, "order": 3, "weight": 150, "reps": 1, "isWarmup": true },
+    { "uuid": "h", "workout": "W2", "workoutDate": 2000, "order": 4, "weight": 120, "reps": 1, "noRecord": true }
+   ],
+   "expected": [
+    { "reps": 3, "weight": 110, "set": "b", "workout": "W1", "date": 1000 },
+    { "reps": 5, "weight": 105, "set": "d", "workout": "W2", "date": 2000 },
+    { "reps": 10, "weight": 80, "set": "c", "workout": "W1", "date": 1000 }
+   ]
+  },
+  {
+   "name": "zavorra: anche 0 kg ha la sua riga",
+   "measure": "weighted",
+   "sets": [{ "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 8 }],
+   "expected": [{ "reps": 8, "weight": 0, "set": "a", "workout": "W1", "date": 1000 }]
+  },
+  {
+   "name": "corpo libero: nessuna tabella",
+   "measure": "reps",
+   "sets": [{ "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 8 }],
+   "expected": []
+  }
+ ],
+ "oneRm": [
+  {
+   "name": "il migliore fra serie valide e massimali a mano",
+   "manual": [{ "uuid": "m", "date": 1, "weight": 100, "reps": 1 }],
+   "sets": [
+    { "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 90, "reps": 10 },
+    { "uuid": "b", "workout": "W1", "workoutDate": 1000, "weight": 200, "reps": 1, "isWarmup": true }
+   ],
+   "expected": 120
+  },
+  { "name": "corpo libero: nessuna stima", "measure": "reps", "sets": [{ "uuid": "a", "workout": "W1", "workoutDate": 1000, "weight": 0, "reps": 10 }], "expected": 0 }
+ ],
+ "strength": [
+  { "name": "panca, uomo di 36 anni, 80 kg, 1RM 100: intermedio, per l'avanzato servono 120", "lift": "bench-press-barbell", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 100, "expected": { "level": "intermediate", "ratio": 1.25, "next": { "level": "advanced", "kg": 120 } } },
+  { "name": "sotto la prima soglia: principiante", "lift": "bench-press-barbell", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 60, "expected": { "level": "beginner", "ratio": 0.75, "next": { "level": "intermediate", "kg": 80 } } },
+  { "name": "élite: nessun livello dopo", "lift": "bench-press-barbell", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 168, "expected": { "level": "elite", "ratio": 2.1, "next": null } },
+  { "name": "la fascia d'età cambia le soglie (51 anni: 0,85 / 1,3 / 1,7)", "lift": "bench-press-barbell", "sex": "m", "birthYear": 1975, "year": 2026, "bodyKg": 80, "oneRm": 100, "expected": { "level": "intermediate", "ratio": 1.25, "next": { "level": "advanced", "kg": 104 } } },
+  { "name": "squat, donna di 31 anni, 60 kg, 1RM 90: avanzato", "lift": "squat-barbell", "sex": "f", "birthYear": 1995, "year": 2026, "bodyKg": 60, "oneRm": 90, "expected": { "level": "advanced", "ratio": 1.5, "next": { "level": "elite", "kg": 108 } } },
+  { "name": "stacco: la soglia esatta è già il livello", "lift": "deadlift-barbell", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 120, "expected": { "level": "intermediate", "ratio": 1.5, "next": { "level": "advanced", "kg": 160 } } },
+  { "name": "senza sesso: niente livello", "lift": "bench-press-barbell", "sex": "", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 100, "expected": null },
+  { "name": "senza anno di nascita: niente livello", "lift": "bench-press-barbell", "sex": "m", "birthYear": 0, "year": 2026, "bodyKg": 80, "oneRm": 100, "expected": null },
+  { "name": "senza peso corporeo: niente livello", "lift": "bench-press-barbell", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 0, "oneRm": 100, "expected": null },
+  { "name": "alzata che non è fra le tre: niente livello", "lift": "biceps-curl", "sex": "m", "birthYear": 1990, "year": 2026, "bodyKg": 80, "oneRm": 40, "expected": null }
+ ]
+}

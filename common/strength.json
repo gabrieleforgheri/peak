@@ -1,0 +1,53 @@
+{
+ "nota": "Soglie nostre e approssimative dell'1RM in multipli del peso corporeo, solo indicative: non vengono da nessuna tabella altrui. Per ogni alzata e sesso, una riga per fascia d'età (ageBands = età minima della fascia): [intermedio, avanzato, élite]. Sotto la prima soglia si è principianti.",
+ "ageBands": [
+  0,
+  40,
+  50,
+  60
+ ],
+ "lifts": {
+  "bench-press-barbell": {
+   "m": [
+    [1, 1.5, 2],
+    [0.95, 1.4, 1.9],
+    [0.85, 1.3, 1.7],
+    [0.75, 1.15, 1.5]
+   ],
+   "f": [
+    [0.5, 0.85, 1.2],
+    [0.5, 0.8, 1.15],
+    [0.45, 0.7, 1],
+    [0.4, 0.65, 0.9]
+   ]
+  },
+  "squat-barbell": {
+   "m": [
+    [1.25, 1.75, 2.25],
+    [1.2, 1.65, 2.15],
+    [1.05, 1.5, 1.9],
+    [0.95, 1.3, 1.7]
+   ],
+   "f": [
+    [0.9, 1.4, 1.8],
+    [0.85, 1.35, 1.7],
+    [0.75, 1.2, 1.55],
+    [0.7, 1.05, 1.35]
+   ]
+  },
+  "deadlift-barbell": {
+   "m": [
+    [1.5, 2, 2.5],
+    [1.4, 1.9, 2.4],
+    [1.3, 1.7, 2.15],
+    [1.15, 1.5, 1.9]
+   ],
+   "f": [
+    [1.1, 1.6, 2.1],
+    [1.05, 1.5, 2],
+    [0.95, 1.35, 1.8],
+    [0.85, 1.2, 1.6]
+   ]
+  }
+ }
+}
