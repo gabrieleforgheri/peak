@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CATALOG_ID_RE, matchByName, norm, searchCatalog, type CatalogEntry } from './catalog.ts'
+import { CATALOG_ID_RE, EQUIPMENT, MEASURES, matchByName, norm, searchCatalog, type CatalogEntry } from './catalog.ts'
 import { GLYPHS, MUSCLE_GROUPS } from './docs.ts'
 import { isMuscle } from './muscle-info.ts'
 
@@ -19,8 +19,28 @@ test('catalogo: id unici e ben formati, campi validi', () => {
     assert.ok(Array.isArray(e.alias) && typeof e.notes === 'string', e.id)
     assert.ok(Array.isArray(e.muscles) && e.muscles.length > 0 && e.muscles.every(isMuscle), e.id)
     assert.ok(e.view === '' || e.view === 'front' || e.view === 'back', e.id)
+    assert.ok((EQUIPMENT as readonly string[]).includes(e.equipment as string), `${e.id}: attrezzo ${e.equipment}`)
+    assert.ok(e.measure === undefined || (MEASURES as readonly string[]).includes(e.measure), `${e.id}: misura ${e.measure}`)
   }
   assert.ok(CATALOG.length >= 250)
+})
+
+test('catalogo: attrezzo e misura coerenti con il pittogramma e i nomi', () => {
+  const by = (id: string) => CATALOG.find((e) => e.id === id)!
+  // le macchine con assistenza sono le uniche «assisted»; il manubrio non è un bilanciere, lo Smith ha il suo attrezzo
+  for (const e of CATALOG) {
+    if (e.measure === 'assisted') assert.equal(e.glyph, 'assistMachine', e.id)
+    if (e.glyph === 'smithMachine') assert.equal(e.equipment, 'smith', e.id)
+    if (e.glyph === 'kettlebell') assert.equal(e.equipment, 'kettlebell', e.id)
+    if (/^Dumbbell /.test(e.en)) assert.equal(e.equipment, 'dumbbell', e.id)
+    if (/^Barbell /.test(e.en)) assert.equal(e.equipment, 'barbell', e.id)
+    if (/^Cable /.test(e.en)) assert.equal(e.equipment, 'cable', e.id)
+    if (e.equipment === 'band') assert.ok(/^Band /.test(e.en), e.id)
+  }
+  assert.equal(by('landmine-press').equipment, 'barbell')
+  assert.equal(by('plank').measure, 'duration')
+  assert.equal(by('pull-up').measure, 'weighted')
+  assert.equal(by('bench-press-barbell').measure, undefined)
 })
 
 test('catalogo: nessun nome (it, en, sinonimo) appartiene a due voci', () => {

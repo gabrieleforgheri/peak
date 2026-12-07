@@ -12,6 +12,11 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
     let step: Double
     let glyph: String
     let notes: String
+    /// L'attrezzo (barbell, dumbbell, kettlebell, machine, cable, smith, plates, bodyweight, band, cardio, other). Assente nelle copie vecchie del catalogo.
+    let equipment: String?
+    /// Il tipo di misura DI PARTENZA per gli esercizi creati dal catalogo da ora in poi (stessi valori di `Exercise.measureRaw`).
+    /// Non si applica mai a un esercizio che esiste già: quelli degli utenti restano come sono. Assente = peso e ripetizioni.
+    let measure: String?
     /// I muscoli principali (id di `MuscleId`) e la vista forzata, "" = automatica. Assenti nelle copie vecchie del catalogo.
     let muscles: [String]
     let view: String
@@ -28,6 +33,8 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
         step = try c.decode(Double.self, forKey: .step)
         glyph = try c.decode(String.self, forKey: .glyph)
         notes = try c.decode(String.self, forKey: .notes)
+        equipment = try c.decodeIfPresent(String.self, forKey: .equipment)
+        measure = try c.decodeIfPresent(String.self, forKey: .measure)
         muscles = try c.decodeIfPresent([String].self, forKey: .muscles) ?? []
         view = try c.decodeIfPresent(String.self, forKey: .view) ?? ""
     }
