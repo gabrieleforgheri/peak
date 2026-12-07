@@ -56,6 +56,10 @@ test('esercizio: id del catalogo e nascosto', () => {
 test('obiettivo settimanale: intero da 0 a 7', () => {
   assert.deepEqual(parseDoc('setting', 'weeklyGoal', { value: 4 }), { data: { value: 4 } })
   assert.equal(SETTING_DEFAULTS.weeklyGoal, 0)
+  // primo giorno della settimana nel calendario (4.5): chiave nuova, assente = lunedì
+  assert.equal(SETTING_DEFAULTS.weekStart, 'mon')
+  for (const ok of ['mon', 'sun', 'sat']) assert.deepEqual(parseDoc('setting', 'weekStart', { value: ok }), { data: { value: ok } })
+  for (const bad of ['', 'tue', 1, null]) assert.deepEqual(parseDoc('setting', 'weekStart', { value: bad }), { error: 'value' })
   for (const bad of [-1, 8, 2.5, '3', null]) assert.deepEqual(parseDoc('setting', 'weeklyGoal', { value: bad }), { error: 'value' })
 })
 

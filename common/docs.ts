@@ -162,6 +162,8 @@ export const SETTING_DEFAULTS = {
   language: '',
   /** La scheda in uso ('' = la prima). */
   activeProgram: '',
+  /** Da che giorno parte la settimana nel calendario: 'mon' | 'sun' | 'sat'. Solo calendario: serie di settimane, obiettivo e statistiche restano da lunedì. */
+  weekStart: 'mon',
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -188,6 +190,7 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
     case 'activeProgram': return v === '' || (typeof v === 'string' && normUuid(v) !== null) ? v : undefined
     case 'language': return v === '' || v === 'it' || v === 'en' ? v : undefined
+    case 'weekStart': return v === 'mon' || v === 'sun' || v === 'sat' ? v : undefined
     case 'weeklyGoal': return int(v, 0, 7) ?? undefined
     case 'tourSeen': return int(v, 1, 10) ?? undefined
     case 'repRangeMin': case 'repRangeMax': return int(v, 1, 30) ?? undefined

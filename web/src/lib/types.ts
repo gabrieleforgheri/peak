@@ -45,7 +45,7 @@ export interface Bw { uuid: string; dateMs: number; weight: number; fromHealth: 
 export interface Settings {
 	unit: 'kg' | 'lb'; accent: (typeof ACCENTS)[number]
 	restTimerEnabled: boolean; restSeconds: number; warmupRestPercent: number; progressionEnabled: boolean; repRangeMin: number; repRangeMax: number
-	plateCalculatorEnabled: boolean; availablePlates: number[]; tutorialDone: boolean; tourSeen: number; machineTipsSeen: boolean; weeklyGoal: number; language: '' | 'it' | 'en'; activeProgram: string
+	plateCalculatorEnabled: boolean; availablePlates: number[]; tutorialDone: boolean; tourSeen: number; machineTipsSeen: boolean; weeklyGoal: number; language: '' | 'it' | 'en'; activeProgram: string; weekStart: 'mon' | 'sun' | 'sat'
 }
 export interface Model {
 	exercises: Ex[]
