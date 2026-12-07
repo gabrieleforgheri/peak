@@ -97,7 +97,7 @@ export function openStore(dataDir: string) {
     getPhoto: db.prepare('SELECT data FROM photos WHERE user_id = ? AND sha = ?'),
     countPhotos: db.prepare('SELECT COUNT(*) AS n FROM photos WHERE user_id = ?'),
     sweepPhotos: db.prepare(`DELETE FROM photos WHERE created_at < ? AND NOT EXISTS (
-      SELECT 1 FROM docs d WHERE d.user_id = photos.user_id AND d.kind = 'exercise' AND d.deleted = 0
+      SELECT 1 FROM docs d WHERE d.user_id = photos.user_id AND d.deleted = 0
       AND json_extract(d.data, '$.photo') = photos.sha)`),
     allUsers: db.prepare('SELECT * FROM users'),
     delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),

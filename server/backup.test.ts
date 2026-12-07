@@ -231,3 +231,24 @@ test('sostituisci: valori fuori scala e testi lunghi si riportano nei limiti, ne
   const ex = plan.put.find((p) => p.kind === 'exercise')!.data as { name: string; notes: string; incrementStep: number; restSeconds: number }
   assert.deepEqual([ex.name.length, ex.notes.length, ex.incrementStep, ex.restSeconds], [80, 2000, 0.01, 3600])
 })
+
+test('sweepPhotos: tiene la foto richiamata da un documento vivo di qualsiasi tipo, toglie le altre vecchie', () => {
+  const { s, done } = store()
+  try {
+    const uid = s.upsertUser('s', 'a@b.it', 'a', 'A').id
+    const old = Date.now() - 3 * 24 * 3600 * 1000
+    const sha = (c: string) => c.repeat(64)
+    const bytes = new Uint8Array([1, 2, 3])
+    const photos = new Map([[sha('a'), bytes], [sha('b'), bytes], [sha('c'), bytes], [sha('d'), bytes]])
+    // la foto è nel campo `photo` di un documento che non è un esercizio (inserito diretto: parseDoc lo toglierebbe)
+    const put = [
+      { kind: 'template', uuid: U(1), data: { photo: sha('a') } },
+      { kind: 'exercise', uuid: U(2), data: { photo: sha('c') } },
+    ] as unknown as Parameters<typeof s.applyPlan>[1]['put']
+    s.applyPlan(uid, { photos, del: [], put }, old)
+    s.applyPlan(uid, { photos: new Map(), put: [], del: [{ kind: 'exercise', uuid: U(2) }] }, old)
+    assert.equal(s.sweepPhotos(), 3, 'b (nessuno la richiama), c (solo un documento eliminato) e d')
+    assert.ok(s.getPhoto(uid, sha('a')), 'richiamata da un documento vivo non esercizio: resta')
+    for (const c of ['b', 'c', 'd']) assert.equal(s.getPhoto(uid, sha(c)), null)
+  } finally { done() }
+})
