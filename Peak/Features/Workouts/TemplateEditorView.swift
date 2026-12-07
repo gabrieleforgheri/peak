@@ -22,7 +22,10 @@ struct TemplateEditorView: View {
         var repsMin = ""
         var repsMax = ""
         var weight = ""
+        /// Il testo di partenza (`signature` appena riempita): se non cambia, la riga di partenza resta com'è.
+        var original = ""
         var id: UUID { exercise }
+        var signature: String { "\(sets)|\(repsMin)|\(repsMax)|\(weight)" }
     }
 
     @State private var name: String
@@ -44,8 +47,10 @@ struct TemplateEditorView: View {
         _programRaw = State(initialValue: template?.programRaw ?? "")
         _weekday = State(initialValue: template?.weekday ?? -1)
         // i pesi si scrivono nell'unità scelta: la conversione in `rowsFor` serve ai kg salvati
-        _rows = State(initialValue: (template?.items ?? initialItems).map { Row(exercise: $0.exercise) })
-        pendingItems = template?.items ?? initialItems
+        // una scheda nata da un allenamento ha serie previste con id propri: quelle dell'allenamento non si riusano
+        let start = template?.items ?? Plan.withNewRowIds(initialItems)
+        _rows = State(initialValue: start.map { Row(exercise: $0.exercise) })
+        pendingItems = start
     }
 
     /// Le righe di partenza in kg: si trasformano in testo appena c'è `settings` (onAppear).
@@ -327,13 +332,15 @@ struct TemplateEditorView: View {
     private func fillRows() {
         guard rows.allSatisfy({ $0.sets.isEmpty && $0.repsMin.isEmpty && $0.repsMax.isEmpty && $0.weight.isEmpty }) else { return }
         rows = pendingItems.map { item in
-            Row(
+            var row = Row(
                 exercise: item.exercise,
                 sets: item.sets > 0 ? String(item.sets) : "",
                 repsMin: item.repsMin > 0 ? String(item.repsMin) : "",
                 repsMax: item.repsMax > 0 ? String(item.repsMax) : "",
                 weight: item.weight.map { Self.number(settings.unit.fromKilograms($0)) } ?? ""
             )
+            row.original = row.signature
+            return row
         }
     }
 
@@ -342,8 +349,12 @@ struct TemplateEditorView: View {
         return rounded == rounded.rounded() ? String(Int(rounded)) : String(rounded)
     }
 
+    /// Parte dalla riga com'era (serie previste, recupero, nota, superset) e cambia solo ciò che si è scritto: se serie, ripetizioni
+    /// o peso sono cambiati le serie previste sarebbero vecchie e cadono (`Plan.withTargets`), il resto resta.
     private func items() -> [TemplateItem] {
         rows.filter { byUUID[$0.exercise] != nil }.map { row in
+            let base = pendingItems.first { $0.exercise == row.exercise }
+            if let base, row.signature == row.original { return base }
             func int(_ text: String, _ max: Int) -> Int { min(max, Swift.max(0, Int(text.trimmingCharacters(in: .whitespaces)) ?? 0)) }
             var low = int(row.repsMin, 100)
             var high = int(row.repsMax, 100)
@@ -351,7 +362,8 @@ struct TemplateEditorView: View {
             if high < low { high = low }
             let typed = Double(row.weight.replacingOccurrences(of: ",", with: "."))
             let weight = typed.flatMap { $0 >= 0 ? min(2000, settings.unit.toKilograms($0)) : nil }
-            return TemplateItem(exercise: row.exercise, sets: int(row.sets, 20), repsMin: low, repsMax: high, weight: weight)
+            let targets = Plan.Targets(sets: int(row.sets, 20), repsMin: low, repsMax: high, weight: weight)
+            return Plan.withTargets(base ?? TemplateItem(exercise: row.exercise), targets)
         }
     }
 

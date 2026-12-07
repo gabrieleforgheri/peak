@@ -303,7 +303,8 @@ struct WorkoutsListView: View {
         let workout = Workout()
         workout.name = template.name
         workout.templateRaw = template.uuid.uuidString
-        workout.plan = items
+        // serie previste con id nuovi: due allenamenti dalla stessa scheda non devono creare serie con lo stesso uuid
+        workout.plan = Plan.withNewRowIds(items)
         workout.focus = Set(items.compactMap { known[$0.exercise]?.muscleGroup })
         begin(workout)
     }
