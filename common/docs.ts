@@ -164,6 +164,9 @@ export const SETTING_DEFAULTS = {
   activeProgram: '',
   /** Da che giorno parte la settimana nel calendario: 'mon' | 'sun' | 'sat'. Solo calendario: serie di settimane, obiettivo e statistiche restano da lunedì. */
   weekStart: 'mon',
+  /** Solo per il livello di forza (fase 2.6): sesso ('' = non detto) e anno di nascita (0 = non detto). Privati: non escono mai verso gli amici. */
+  sex: '',
+  birthYear: 0,
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -192,6 +195,8 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'language': return v === '' || v === 'it' || v === 'en' ? v : undefined
     case 'weekStart': return v === 'mon' || v === 'sun' || v === 'sat' ? v : undefined
     case 'weeklyGoal': return int(v, 0, 7) ?? undefined
+    case 'sex': return v === '' || v === 'm' || v === 'f' ? v : undefined
+    case 'birthYear': return v === 0 || int(v, 1900, 2025) !== null ? v : undefined
     case 'tourSeen': return int(v, 1, 10) ?? undefined
     case 'repRangeMin': case 'repRangeMax': return int(v, 1, 30) ?? undefined
     case 'availablePlates':

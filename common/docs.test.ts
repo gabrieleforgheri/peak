@@ -63,6 +63,14 @@ test('obiettivo settimanale: intero da 0 a 7', () => {
   for (const bad of [-1, 8, 2.5, '3', null]) assert.deepEqual(parseDoc('setting', 'weeklyGoal', { value: bad }), { error: 'value' })
 })
 
+test('sesso e anno di nascita (livello di forza): facoltativi, vuoto e 0 = non detti', () => {
+  assert.equal(SETTING_DEFAULTS.sex, ''); assert.equal(SETTING_DEFAULTS.birthYear, 0)
+  for (const ok of ['', 'm', 'f']) assert.deepEqual(parseDoc('setting', 'sex', { value: ok }), { data: { value: ok } })
+  for (const bad of ['M', 'x', 1, null]) assert.deepEqual(parseDoc('setting', 'sex', { value: bad }), { error: 'value' })
+  for (const ok of [0, 1900, 1990, 2025]) assert.deepEqual(parseDoc('setting', 'birthYear', { value: ok }), { data: { value: ok } })
+  for (const bad of [-1, 1899, 2026, 1990.5, '1990', null]) assert.deepEqual(parseDoc('setting', 'birthYear', { value: bad }), { error: 'value' })
+})
+
 test('recupero dopo il riscaldamento: intero da 0 a 100, predefinito 50', () => {
   assert.equal(SETTING_DEFAULTS.warmupRestPercent, 50)
   for (const ok of [0, 25, 100]) assert.deepEqual(parseDoc('setting', 'warmupRestPercent', { value: ok }), { data: { value: ok } })

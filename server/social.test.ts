@@ -245,3 +245,17 @@ test('amico: della scheda vede solo esercizio, serie e ripetizioni; nota, recupe
   assert.deepEqual(view.templates[0].rows, [{ catalog: 'bench-press-barbell', name: 'Panca', sets: 2, repsMin: 8, repsMax: 10 }])
   assert.ok(!JSON.stringify(view).includes('privata') && !JSON.stringify(view).includes('segreto'))
 })
+
+test('sesso e anno di nascita (livello di forza) non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {
+  const uma = login('uma'), vic = login('vic')
+  befriend(uma, vic)
+  await train(vic, 40, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 5, 2)
+  await train(uma, 41, { name: 'Panca', catalog: 'bench-press-barbell' }, 90, 5, 2)
+  const t = Date.now()
+  const settings = [['sex', 'f'], ['birthYear', 1987]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
+  assert.deepEqual(((await (await call('/api/sync', vic.h, { body: { docs: settings, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
+  for (const path of [`/api/amici/${vic.user.id}`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell']) {
+    const body = await (await call(path, uma.h)).text()
+    assert.ok(!/sex|birthYear|1987/.test(body), `${path} non deve contenere sesso o anno di nascita`)
+  }
+})
