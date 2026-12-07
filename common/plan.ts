@@ -1,7 +1,7 @@
 // La lista degli esercizi di un allenamento (il "piano") e il suo rapporto con la scheda di partenza.
 // Funzioni pure: le usa il web; l'iPhone fa gli stessi conti in Swift (Peak/Model/WorkoutTemplate.swift).
 
-import type { TemplateItem } from './docs.ts'
+import { newUuid, type PlanRow, type TemplateItem } from './docs.ts'
 
 export interface PlanSet { exercise: string | null; weight: number; reps: number; isWarmup: boolean }
 
@@ -41,7 +41,49 @@ export function sessionItems(plan: TemplateItem[], sets: PlanSet[], exists: (id:
 
 const withDone = (p: TemplateItem, sets: PlanSet[]): TemplateItem => {
   const done = itemFromSets(p.exercise, sets)
-  return done.sets ? done : p
+  return done.sets ? withTargets(p, done) : p
+}
+
+type Targets = Pick<TemplateItem, 'sets' | 'repsMin' | 'repsMax' | 'weight'>
+
+/**
+ * L'obiettivo di una riga cambiato dall'editor di oggi (serie, ripetizioni, peso): le righe `rows` sarebbero vecchie e
+ * cadono, mentre recupero, nota e superset restano. Se l'obiettivo è lo stesso la riga non si tocca.
+ */
+export function withTargets(item: TemplateItem, t: Targets): TemplateItem {
+  const same = item.sets === t.sets && item.repsMin === t.repsMin && item.repsMax === t.repsMax && item.weight === t.weight
+  if (same) return item
+  const { rows: _stale, ...rest } = item
+  return { ...rest, sets: t.sets, repsMin: t.repsMin, repsMax: t.repsMax, weight: t.weight }
+}
+
+/**
+ * I campi di una volta ricavati dalle serie previste, per i client vecchi e il Watch: `sets` = serie non di riscaldamento
+ * (al massimo 20), `repsMin` = la più piccola `repsMin` diversa da 0 e `repsMax` = la più grande `repsMax` (al massimo 100,
+ * 0 se non ce n'è), `weight` = il peso più alto fra le righe non di riscaldamento, altrimenti null.
+ */
+export function summarizeRows(rows: PlanRow[]): Targets {
+  const work = rows.filter((r) => r.type !== 'warmup')
+  const mins = work.map((r) => r.repsMin).filter((n) => n > 0)
+  const weights = work.flatMap((r) => (r.weight === null ? [] : [r.weight]))
+  return {
+    sets: Math.min(20, work.length),
+    repsMin: mins.length ? Math.min(100, ...mins) : 0,
+    repsMax: Math.min(100, Math.max(0, ...work.map((r) => r.repsMax))),
+    weight: weights.length ? Math.min(2000, Math.max(...weights)) : null,
+  }
+}
+
+/** Una riga senza `rows` letta come `sets` serie uguali. `ids`: gli id da dare, in ordine; quelli che mancano si generano. */
+export function expandItem(item: TemplateItem, ids: string[] = []): PlanRow[] {
+  return Array.from({ length: item.sets }, (_, k) => ({
+    id: ids[k] ?? newUuid(), type: 'normal' as const, weight: item.weight, repsMin: item.repsMin, repsMax: item.repsMax,
+  }))
+}
+
+/** Copia di un piano (da scheda ad allenamento): tutto uguale, ma le serie previste hanno id nuovi, presi da `newId` in ordine. */
+export function withNewRowIds(items: TemplateItem[], newId: () => string = newUuid): TemplateItem[] {
+  return items.map((i) => (i.rows ? { ...i, rows: i.rows.map((r) => ({ ...r, id: newId() })) } : i))
 }
 
 export const addItem = (list: TemplateItem[], exercise: string): TemplateItem[] =>
@@ -49,9 +91,10 @@ export const addItem = (list: TemplateItem[], exercise: string): TemplateItem[] 
 
 export const removeItem = (list: TemplateItem[], exercise: string): TemplateItem[] => list.filter((i) => i.exercise !== exercise)
 
-/** Al posto di `from` mette `to`: stesse serie e ripetizioni, il peso torna "ultimo usato" (era per l'altro macchinario). */
+/** Al posto di `from` mette `to`: stesse serie e ripetizioni, il peso torna "ultimo usato" (era per l'altro macchinario), anche nelle serie previste. */
 export const replaceItem = (list: TemplateItem[], from: string, to: string): TemplateItem[] =>
-  list.some((i) => i.exercise === to) ? list : list.map((i) => (i.exercise === from ? { ...i, exercise: to, weight: null } : i))
+  list.some((i) => i.exercise === to) ? list
+    : list.map((i) => (i.exercise === from ? { ...i, exercise: to, weight: null, ...(i.rows ? { rows: i.rows.map((r) => ({ ...r, weight: null })) } : {}) } : i))
 
 export function moveItem(list: TemplateItem[], exercise: string, dir: -1 | 1): TemplateItem[] {
   const i = list.findIndex((x) => x.exercise === exercise)

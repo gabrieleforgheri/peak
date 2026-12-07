@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { MUSCLE_GROUPS, type TemplateIcon, type TemplateItem } from '@common/docs.ts'
 	import { suggestTemplateIcon } from '@common/template-icon.ts'
+	import { withTargets } from '@common/plan.ts'
 	import { deleteTemplate, saveTemplate } from '../lib/actions.ts'
 	import { activeProgram } from '../lib/derive.ts'
 	import { fromUnit, toUnit, unit, weekdayName } from '../lib/fmt.ts'
@@ -22,8 +23,9 @@
 	} = $props()
 	const m = getModel()
 
-	interface Row { exercise: string; sets: number | null; repsMin: number | null; repsMax: number | null; weight: number | null }
-	const toRow = (i: TemplateItem): Row => ({ exercise: i.exercise, sets: i.sets || null, repsMin: i.repsMin || null, repsMax: i.repsMax || null, weight: i.weight === null ? null : toUnit(i.weight) })
+	/** `item`: la riga com'era, con serie previste, recupero, nota e superset: l'editor cambia solo serie, ripetizioni e peso. */
+	interface Row { exercise: string; sets: number | null; repsMin: number | null; repsMax: number | null; weight: number | null; item?: TemplateItem }
+	const toRow = (i: TemplateItem): Row => ({ exercise: i.exercise, sets: i.sets || null, repsMin: i.repsMin || null, repsMax: i.repsMax || null, weight: i.weight === null ? null : toUnit(i.weight), item: i })
 	const source = tpl ?? initial
 	let name = $state(source?.name ?? '')
 	let rows = $state<Row[]>((source?.items ?? []).filter((i) => m.exById.has(i.exercise)).map(toRow))
@@ -52,8 +54,14 @@
 			let min = int(r.repsMin, 100), max = int(r.repsMax, 100)
 			if (!min) min = max // basta una cifra sola
 			if (max < min) max = min
-			const w = r.weight === null || !(r.weight >= 0) ? null : Math.min(2000, fromUnit(r.weight))
-			return { exercise: r.exercise, sets: int(r.sets, 20), repsMin: min, repsMax: max, weight: w }
+			// il peso non toccato torna esatto: kg -> lb -> kg arrotonda, e basterebbe a far cadere le serie previste
+			// `$state.snapshot`: l'oggetto nello stato è un proxy, e a IndexedDB servono dati semplici
+			const item = r.item ? $state.snapshot(r.item) as TemplateItem : undefined
+			const untouched = item && r.weight === (item.weight === null ? null : toUnit(item.weight))
+			const w = untouched ? item!.weight : r.weight === null || !(r.weight >= 0) ? null : Math.min(2000, fromUnit(r.weight))
+			const targets = { sets: int(r.sets, 20), repsMin: min, repsMax: max, weight: w }
+			// obiettivo ritoccato: le serie previste sarebbero vecchie e cadono; se non si è toccato niente la riga resta com'era
+			return item ? withTargets(item, targets) : { exercise: r.exercise, ...targets }
 		})
 	}
 

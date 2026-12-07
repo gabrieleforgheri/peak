@@ -1,12 +1,14 @@
 import type { AnyRecord } from '@common/records.ts'
 import type { Limbs } from '@common/domain.ts'
-import type { ExerciseDoc, GlyphName, ProgramDoc, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
+import type { ExerciseDoc, GlyphName, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
 import type { ACCENTS } from '@common/docs.ts'
 import type { Muscle, View } from '@common/muscle-info.ts'
 
 export interface SetItem {
 	uuid: string; workout: string; exercise: string | null; weight: number; reps: number; rpe: number | null
 	isWarmup: boolean; order: number; createdAt: number; noRecord: boolean; isPR: boolean; singleArm: boolean
+	/** Dalla fase 0: assenti per una serie normale a peso x ripetizioni. */
+	type?: SetType; seconds?: number; distance?: number
 }
 export interface Ex extends ExerciseDoc {
 	uuid: string

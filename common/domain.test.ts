@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  oneRepMax, beats, defaultBarWeightFor, warmupPlan, nearest, nextLoad, progressionFor, loadPlates, plateMode, toDisplay, toKg,
+  oneRepMax, beats, beatsFor, bestOf, hasOneRm, oneRepMaxFor, defaultBarWeightFor, warmupPlan, nearest, nextLoad, progressionFor, loadPlates, plateMode, toDisplay, toKg,
   displayStep, snapToGrid, switchArm, restAfter, defaultLimbs, limbsOf, lineArm, twoHandles, defaultPlates, defaultBar, barForUnit, settingsForUnitChange, PhotoFraming, KG_PER_LB, type Suggestion,
 } from './domain.ts'
 import { suggestedGlyph, SHAPES, GLYPH_TITLES, glyphSvg, glyphOf, isGlyph } from './glyph.ts'
@@ -405,4 +405,45 @@ test('due manici: manubri e cavi non si dimezzano, la pila unica sì', () => {
   assert.equal(twoHandles({ catalog: 'leg-extension', name: '', glyph: 'legLever' }), false)
   assert.equal(twoHandles({ catalog: '', name: 'Curl ai cavi', glyph: '' }), true)
   assert.equal(twoHandles({ catalog: '', name: 'Leg extension', glyph: '' }), false)
+})
+
+// ---- massimali per tipo di misura (i casi completi sono in fixtures/records-measure.json) --------------------------------------
+
+test('beatsFor senza tipo di misura è esattamente beats', () => {
+  const other = { weight: 100, reps: 5 }
+  for (const [w, r] of [[100, 5], [100, 6], [100.005, 5], [101, 1], [99, 20], [0, 10], [50, 0]]) {
+    assert.equal(beatsFor(undefined, { weight: w, reps: r }, other), beats(w, r, other), `${w}x${r}`)
+    assert.equal(beatsFor(undefined, { weight: w, reps: r }, null), beats(w, r, null), `${w}x${r} senza paragone`)
+  }
+})
+
+test('beatsFor: il tipo di misura decide cosa vale e cosa vince', () => {
+  assert.equal(beatsFor('assisted', { weight: 0, reps: 1 }, { weight: 5, reps: 10 }), true, 'meno aiuto')
+  assert.equal(beatsFor('assisted', { weight: 5, reps: 11 }, { weight: 5, reps: 10 }), true)
+  assert.equal(beatsFor('assisted', { weight: 10, reps: 99 }, { weight: 5, reps: 10 }), false)
+  assert.equal(beatsFor('weighted', { weight: 0, reps: 3 }, null), true, 'peso 0 vale')
+  assert.equal(beatsFor('weighted', { weight: 5, reps: 0 }, null), false)
+  assert.equal(beatsFor('duration', { weight: 50, reps: 9 }, null), false, 'senza secondi non vale')
+  assert.equal(beatsFor('duration', { weight: 0, reps: 0, seconds: 61 }, { weight: 0, reps: 0, seconds: 60 }), true)
+  assert.equal(beatsFor('distanceDuration', { weight: 0, reps: 0, distance: 100 }, { weight: 0, reps: 0, distance: 100, seconds: 30 }), false, 'senza tempo perde contro un tempo')
+  assert.equal(beatsFor('distanceDuration', { weight: 0, reps: 0, distance: 100, seconds: 30 }, { weight: 0, reps: 0, distance: 100 }), true)
+  assert.equal(beatsFor('distanceDuration', { weight: 0, reps: 0, distance: 100, seconds: 29 }, { weight: 0, reps: 0, distance: 100, seconds: 30 }), true)
+  assert.equal(beatsFor('weightDistance', { weight: 20, reps: 0, distance: 10 }, { weight: 20, reps: 0, distance: 10 }), false)
+})
+
+test('bestOf: senza tipo come sempre; con tipo la parità vera dà il più recente', () => {
+  const r = (weight: number, reps: number, date: number, extra = {}) => ({ weight, reps, date, ...extra })
+  assert.equal(bestOf([r(100, 5, 1), r(100, 5, 2)])!.date, 2)
+  assert.equal(bestOf([r(100, 5, 1, { seconds: 1 }), r(100, 5, 2, { seconds: 9 })])!.date, 2, 'secondi ignorati per peso x ripetizioni')
+  assert.equal(bestOf([r(0, 0, 1, { seconds: 30 }), r(0, 0, 2, { seconds: 30 }), r(0, 0, 3, { seconds: 20 })], 'duration')!.date, 2)
+  assert.equal(bestOf([r(40, 8, 1), r(30, 5, 2)], 'assisted')!.date, 2)
+})
+
+test('1RM stimato: solo peso x ripetizioni e zavorra', () => {
+  assert.equal(oneRepMaxFor(undefined, 100, 5), oneRepMax(100, 5))
+  assert.equal(oneRepMaxFor('weighted', 20, 5), oneRepMax(20, 5))
+  for (const m of ['reps', 'assisted', 'duration', 'durationWeight', 'distanceDuration', 'weightDistance'] as const) {
+    assert.equal(hasOneRm(m), false, m)
+    assert.equal(oneRepMaxFor(m, 100, 5), 0, m)
+  }
 })

@@ -208,3 +208,40 @@ test('lega: il volume non conta le serie di esercizi nascosti o archiviati', asy
   const { righe } = await (await call('/api/lega', kim.h)).json() as { righe: { volume30: number; sessions30: number }[] }
   assert.deepEqual([righe[0].volume30, righe[0].sessions30], [1000, 3])
 })
+
+test('misura: gli esercizi che non hanno un 1RM stimato restano fuori da classifiche e profilo; zavorra e di base no', async () => {
+  const ivo = login('ivo'), lea = login('lea')
+  befriend(ivo, lea)
+  const t = Date.now(), day = t - DAY
+  const exercise = (n: number, extra: object) => ({ kind: 'exercise', uuid: U(n), m: t, deleted: false, data: { name: 'Es ' + n, muscleGroup: 'schiena', notes: '', incrementStep: 5, sortIndex: n, isArchived: false, createdAt: iso(day), ...extra } })
+  const sets = (n: number, weight: number, reps: number) => ({ kind: 'set', uuid: U(n + 200), m: t, deleted: false, data: { workout: U(900), exercise: U(n), weight, reps, rpe: null, isWarmup: false, order: n, createdAt: iso(day), noRecord: false, singleArm: false } })
+  const docs = [
+    { kind: 'workout', uuid: U(900), m: t, deleted: false, data: { date: iso(day), endedAt: iso(day + 3600_000), note: '', name: '', focus: '' } },
+    exercise(1, { catalog: 'pull-up', measure: 'assisted' }), sets(1, 20, 8),
+    exercise(2, { catalog: 'dip', measure: 'weighted' }), sets(2, 20, 8),
+    exercise(3, { catalog: 'plank', measure: 'duration' }), { ...sets(3, 0, 0), data: { ...sets(3, 0, 0).data, seconds: 60 } },
+    exercise(4, { catalog: 'row-machine', measure: 'distanceDuration' }), sets(4, 0, 1),
+    exercise(5, { catalog: 'bench-press-barbell' }), sets(5, 100, 5),
+  ]
+  const out = await (await call('/api/sync', lea.h, { body: { docs, formato: 2 } })).json() as { scartati: unknown[] }
+  assert.deepEqual(out.scartati, [])
+  const maxes = (await (await call(`/api/amici/${lea.user.id}`, ivo.h)).json() as { maxes: { catalog: string }[] }).maxes.map((m) => m.catalog).sort()
+  assert.deepEqual(maxes, ['bench-press-barbell', 'dip'])
+  for (const c of ['pull-up', 'plank', 'row-machine']) assert.deepEqual((await (await call(`/api/classifica/${c}`, ivo.h)).json() as { righe: unknown[] }).righe, [], c)
+  assert.equal((await (await call('/api/classifica/dip', ivo.h)).json() as { righe: unknown[] }).righe.length, 1)
+})
+
+test('amico: della scheda vede solo esercizio, serie e ripetizioni; nota, recupero, superset e serie previste restano fuori', async () => {
+  const max = login('max'), nel = login('nel')
+  befriend(max, nel)
+  const t = Date.now()
+  const docs = [
+    { kind: 'exercise', uuid: U(1), m: t, deleted: false, data: { name: 'Panca', muscleGroup: 'petto', notes: 'segreto', incrementStep: 5, sortIndex: 0, isArchived: false, createdAt: iso(t - DAY), catalog: 'bench-press-barbell' } },
+    { kind: 'template', uuid: U(2), m: t, deleted: false, data: { name: 'Push', sortIndex: 0, createdAt: iso(t - DAY), items: [{ exercise: U(1), sets: 2, repsMin: 8, repsMax: 10, weight: 60, note: 'privata', rest: 90, superset: 1,
+      rows: [{ id: U(10), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }, { id: U(11), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }] }] } },
+  ]
+  assert.deepEqual(((await (await call('/api/sync', nel.h, { body: { docs, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [])
+  const view = await (await call(`/api/amici/${nel.user.id}`, max.h)).json() as { templates: { rows: object[] }[] }
+  assert.deepEqual(view.templates[0].rows, [{ catalog: 'bench-press-barbell', name: 'Panca', sets: 2, repsMin: 8, repsMax: 10 }])
+  assert.ok(!JSON.stringify(view).includes('privata') && !JSON.stringify(view).includes('segreto'))
+})

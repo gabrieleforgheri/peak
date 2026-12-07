@@ -2,7 +2,7 @@
 // niente tabelle di eventi. Gli esercizi e le schede nascosti, archiviati o cancellati non escono mai da qui.
 // ponytail: si rilegge tutto l'archivio dell'utente a ogni richiesta; una cache per utente se gli utenti diventano centinaia.
 
-import { limbsOf, lineArm, oneRepMax } from '../common/domain.ts'
+import { limbsOf, lineArm, oneRepMaxFor } from '../common/domain.ts'
 import { split, type LiveDoc } from '../common/docs.ts'
 import { setVolume, weeklyStreak } from '../common/stats.ts'
 
@@ -20,8 +20,10 @@ function bestPerExercise(docs: LiveDoc[]): { d: ReturnType<typeof split>; best: 
   const d = split(docs)
   const liveWk = new Set(d.workouts.map((w) => w.uuid))
   const best = new Map<string, Best>()
+  // il 1RM stimato esiste solo per peso x ripetizioni e zavorra x ripetizioni: gli altri tipi di misura restano fuori dalle classifiche
+  const measures = new Map(d.exercises.map((e) => [e.uuid, e.data.measure]))
   const add = (exercise: string | null, weight: number, reps: number, date: number) => {
-    const oneRm = oneRepMax(weight, reps)
+    const oneRm = oneRepMaxFor(measures.get(exercise ?? ''), weight, reps)
     if (exercise && oneRm > 0) best.set(exercise, better(best.get(exercise), { oneRm, weight, reps, date }))
   }
   // la linea «a un braccio» resta fuori; conta solo dove il macchinario si fa nei due modi (vedi lineArm)

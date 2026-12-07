@@ -2,20 +2,27 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { deriveRecords, recordsByExercise, currentBest } from './records.ts'
+import type { Measure } from './domain.ts'
 
 interface Vector {
   name: string; workouts: string[]; pr: string[]
+  /** Solo in records-measure.json: il tipo di misura degli esercizi del caso (assente o 'weightReps' = peso x ripetizioni). */
+  measure?: Measure | 'weightReps'
   manual: { uuid: string; exercise: string; weight: number; reps: number; at: string; singleArm?: boolean }[]
-  sets: { uuid: string; exercise: string | null; workout: string; weight: number; reps: number; order: number; at: string; isWarmup?: boolean; noRecord?: boolean; singleArm?: boolean }[]
+  sets: { uuid: string; exercise: string | null; workout: string; weight: number; reps: number; order: number; at: string; isWarmup?: boolean; noRecord?: boolean; singleArm?: boolean; type?: string; seconds?: number; distance?: number }[]
 }
-const vectors: Vector[] = JSON.parse(readFileSync(new URL('./fixtures/records.json', import.meta.url), 'utf8'))
+const read = (file: string): Vector[] => JSON.parse(readFileSync(new URL(`./fixtures/${file}`, import.meta.url), 'utf8'))
+// records.json: i casi di peso x ripetizioni, mai cambiati; records-measure.json: gli altri tipi di misura (stessa forma, più measure/seconds/distance)
+const vectors = [...read('records.json'), ...read('records-measure.json')]
 
 for (const v of vectors) {
   test(`records: ${v.name}`, () => {
+    const measures = new Map<string, Measure>()
+    if (v.measure && v.measure !== 'weightReps') for (const id of new Set([...v.manual.map((m) => m.exercise), ...v.sets.flatMap((s) => (s.exercise ? [s.exercise] : []))])) measures.set(id, v.measure)
     const { prSets, auto } = deriveRecords(
       v.manual.map((m) => ({ uuid: m.uuid, exercise: m.exercise, date: Date.parse(m.at), weight: m.weight, reps: m.reps, singleArm: m.singleArm })),
-      v.sets.map((s) => ({ uuid: s.uuid, exercise: s.exercise, workout: s.workout, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup ?? false, order: s.order, createdAt: Date.parse(s.at), noRecord: s.noRecord ?? false, singleArm: s.singleArm })),
-      new Set(v.workouts),
+      v.sets.map((s) => ({ uuid: s.uuid, exercise: s.exercise, workout: s.workout, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup ?? false, order: s.order, createdAt: Date.parse(s.at), noRecord: s.noRecord ?? false, singleArm: s.singleArm, seconds: s.seconds, distance: s.distance })),
+      new Set(v.workouts), measures,
     )
     assert.deepEqual([...prSets].sort(), [...v.pr].sort())
     assert.deepEqual(auto.map((a) => a.uuid).sort(), [...v.pr].sort(), 'un record automatico per ogni serie PR, con il suo uuid')

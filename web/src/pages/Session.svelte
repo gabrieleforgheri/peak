@@ -2,7 +2,7 @@
 	import { onMount } from 'svelte'
 	import { flip } from 'svelte/animate'
 	import type { MuscleGroup, TemplateItem } from '@common/docs.ts'
-	import { oneRepMax, restAfter } from '@common/domain.ts'
+	import { hasOneRm, oneRepMax, restAfter } from '@common/domain.ts'
 	import { addSet, addToPlan, deleteSet, deleteWorkout, endWorkout, itemsFromWorkout, moveInPlan, patchWorkout, removeFromPlan, replaceInPlan, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
 	import { GROUP_NAMES, V, W, clock, dateShort, dateTime, duration, fromUnit, notebookLine, setLine, targetLine } from '../lib/fmt.ts'
 	import { suggestionFor } from '../lib/derive.ts'
@@ -301,7 +301,7 @@
 								</div>
 								{#if s.isWarmup}<span class="badge">{t('risc.')}</span>{/if}
 								{#if s.isPR}<span class="badge pos">PR</span>{/if}
-								{#if s.reps > 1 && !s.isWarmup}<span class="small muted num">≈ {W(oneRepMax(s.weight, s.reps))}</span>{/if}
+								{#if s.reps > 1 && !s.isWarmup && hasOneRm(ex.measure)}<span class="small muted num">≈ {W(oneRepMax(s.weight, s.reps))}</span>{/if}
 							</button>
 						{/each}
 					</div>

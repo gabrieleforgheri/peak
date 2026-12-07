@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type ArmMemo, beats, bestOf, defaultBarWeightFor, oneRepMax, plateMode, round2, switchArm, toDisplay, twoHandles } from '@common/domain.ts'
+	import { type ArmMemo, beats, bestOf, defaultBarWeightFor, hasOneRm, oneRepMax, plateMode, round2, switchArm, toDisplay, twoHandles } from '@common/domain.ts'
 	import { addSet, deleteSet, patchSet } from '../lib/actions.ts'
 	import { stepOf, warmupFor } from '../lib/derive.ts'
 	import { W, fromUnit, hasSides, relDay, setLine, toUnit, unit } from '../lib/fmt.ts'
@@ -192,7 +192,7 @@
 			</div>
 			{#if isRecord}
 				<div class="mid num">{setLine(kg, reps, arm, ex.muscleGroup)}</div>
-				{#if reps > 1}<div class="small muted">≈ {W(oneRepMax(kg, reps))} {t('di 1RM stimato')}</div>{/if}
+				{#if reps > 1 && hasOneRm(ex.measure)}<div class="small muted">≈ {W(oneRepMax(kg, reps))} {t('di 1RM stimato')}</div>{/if}
 				{#if reference}<div class="small muted">{t('Precedente')}: {setLine(reference.weight, reference.reps, arm, ex.muscleGroup)}</div>{/if}
 			{:else if reference}
 				<div class="mid num">{setLine(reference.weight, reference.reps, arm, ex.muscleGroup)}</div>
@@ -234,7 +234,7 @@
 												{#if isRel || side}<span class="tiny muted" style="font-weight:500">({t('tot.')} {W(s.weight)})</span>{/if}
 											</div>
 											{#if s.isPR}<span class="badge pos">PR</span>{/if}
-											{#if s.reps > 1}<span class="small muted num">≈ {W(oneRepMax(s.weight, s.reps))}</span>{/if}
+											{#if s.reps > 1 && hasOneRm(ex.measure)}<span class="small muted num">≈ {W(oneRepMax(s.weight, s.reps))}</span>{/if}
 										</button>
 									{/each}
 								</div>

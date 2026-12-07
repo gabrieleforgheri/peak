@@ -51,9 +51,9 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
     }
 
     if (path === '/api/sync' && method === 'POST') {
-      const body = (await readJson(req, MAX_SYNC_BODY)) as { docs?: unknown }
+      const body = (await readJson(req, MAX_SYNC_BODY)) as { docs?: unknown; formato?: unknown }
       if (!Array.isArray(body?.docs) || body.docs.length > MAX_SYNC_DOCS) throw new HttpError(400, 'docs')
-      sendJson(res, 200, store.push(user.id, body.docs as WireDoc[]))
+      sendJson(res, 200, store.push(user.id, body.docs as WireDoc[], Date.now(), body.formato))
       return true
     }
 

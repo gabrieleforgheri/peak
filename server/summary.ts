@@ -24,8 +24,10 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
   const sets = d.sets.filter((s) => wkIds.has(s.data.workout)).map((s) => ({
     uuid: s.uuid, exercise: s.data.exercise && exName.has(s.data.exercise) ? s.data.exercise : null, workout: s.data.workout,
     weight: s.data.weight, reps: s.data.reps, isWarmup: s.data.isWarmup, order: s.data.order, createdAt: Date.parse(s.data.createdAt), noRecord: s.data.noRecord, singleArm: s.data.singleArm === true,
+    seconds: s.data.seconds, distance: s.data.distance,
   }))
-  const { prSets, auto } = deriveRecords(manual, sets, wkIds)
+  const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
+  const { prSets, auto } = deriveRecords(manual, sets, wkIds, measures)
   // il riepilogo conta solo la linea a due braccia: i record a un braccio restano nell'app
   const armOf = new Set(sets.filter((s) => s.singleArm).map((s) => s.uuid))
 

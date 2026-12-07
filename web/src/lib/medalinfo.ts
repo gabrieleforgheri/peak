@@ -1,6 +1,6 @@
 // Le medaglie sulle schermate: nome, icona, spiegazione, e le medaglie come erano a una certa data (per «cosa hai guadagnato oggi»).
 
-import { oneRepMax } from '@common/domain.ts'
+import { hasOneRm, oneRepMax } from '@common/domain.ts'
 import { medals, tierDates, type Medal, type MedalId } from '@common/medals.ts'
 import { weeklyStreak, workoutVolume, type StatWorkout } from '@common/stats.ts'
 import { V, W } from './fmt.ts'
@@ -43,6 +43,8 @@ export function medalsAt(m: Model, friends: number, until?: { ms: number; inclus
 		const ss = e.sets.filter((s) => ids.has(s.workout) && !s.isWarmup && !s.singleArm)
 		records += rs.length
 		if (rs.length || e.sets.some((s) => ids.has(s.workout))) machines++
+		// il 1RM stimato esiste solo per peso x ripetizioni e zavorra x ripetizioni
+		if (!hasOneRm(e.measure)) continue
 		for (const r of rs) bestOneRm = Math.max(bestOneRm, oneRepMax(r.weight, r.reps))
 		for (const s of ss) bestOneRm = Math.max(bestOneRm, oneRepMax(s.weight, s.reps))
 	}

@@ -1,7 +1,7 @@
 // Valori derivati per le schermate, nell'unità scelta (kg o lb): riscaldamento, prossimo carico, delta.
 // Il calcolo sta in common/domain.ts; qui si portano i kg sulla griglia dell'unità e si ripassa ai kg alla fine.
 
-import { displayStep, nextLoad, progressionFor, toDisplay, warmupPlan, round2, type Suggestion, type WarmupStep } from '@common/domain.ts'
+import { displayStep, hasOneRm, nextLoad, progressionFor, toDisplay, warmupPlan, round2, type Suggestion, type WarmupStep } from '@common/domain.ts'
 import type { Ex, Model, Prg, Tpl } from './types.ts'
 
 /** Il passo del macchinario nell'unità scelta. */
@@ -15,7 +15,8 @@ export function warmupFor(ex: Ex, m: Model, arm = false): WarmupStep[] {
 
 /** Doppia progressione sull'ultima sessione conclusa; pesi nell'unità scelta. `range`: quello della riga della scheda, al posto di quello delle impostazioni. */
 export function suggestionFor(ex: Ex, m: Model, range?: [number, number]): Suggestion | null {
-	if (!m.settings.progressionEnabled) return null
+	// la doppia progressione è fatta di peso e ripetizioni: gli altri tipi di misura non ne hanno
+	if (!m.settings.progressionEnabled || !hasOneRm(ex.measure)) return null
 	const unit = m.settings.unit
 	range ??= [m.settings.repRangeMin, Math.max(m.settings.repRangeMin, m.settings.repRangeMax)]
 	// dove si fa in tutti e due i modi, si propone per la linea dell'ultima serie (a due o a uno), non un miscuglio

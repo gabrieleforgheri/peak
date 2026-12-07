@@ -252,3 +252,122 @@ test('sweepPhotos: tiene la foto richiamata da un documento vivo di qualsiasi ti
     for (const c of ['b', 'c', 'd']) assert.equal(s.getPhoto(uid, sha(c)), null)
   } finally { done() }
 })
+
+// ---- campi della fase 0 -------------------------------------------------------------------------------------------------------
+
+const row = (n: number, extra: object = {}) => ({ id: U(700 + n), type: 'normal', weight: 60, repsMin: 8, repsMax: 10, ...extra })
+/** Un file con ogni campo nuovo: misura, tipo/durata/distanza delle serie, serie previste, recupero, nota, superset. */
+function phase0(): BackupFile {
+  const item = (n: number, extra: object) => ({ exerciseUUID: U(n), sets: 2, repsMin: 8, repsMax: 10, weight: 60, ...extra })
+  const plan = [
+    item(1, { rows: [row(1), row(2, { type: 'warmup', weight: undefined, repsMin: 0, repsMax: 0, seconds: 30, distance: 12.5 })], rest: 0, note: 'piano', superset: 2 }),
+    item(2, { rest: 90 }),
+  ]
+  return {
+    version: 1, exportedAt: '2026-10-07T16:54:28Z',
+    exercises: [
+      { uuid: U(1), name: 'Corsa', muscleGroup: 'gambe', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'distanceDuration', records: [] },
+      { uuid: U(2), name: 'Plank', muscleGroup: 'core', notes: '', incrementStep: 1, sortIndex: 1, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'duration', records: [] },
+      { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', records: [] },
+    ],
+    workouts: [{ uuid: U(10), date: '2026-09-10T09:30:00Z', endedAt: '2026-09-10T10:30:00Z', note: '', focus: '', name: 'Misto', plan, sets: [
+      { uuid: U(20), exerciseUUID: U(1), weight: 0, reps: 0, isWarmup: false, order: 0, createdAt: '2026-09-10T10:00:00Z', isPersonalRecord: true, seconds: 300, distance: 1000.5 },
+      { uuid: U(21), exerciseUUID: U(2), weight: 0, reps: 0, isWarmup: false, order: 1, createdAt: '2026-09-10T10:10:00Z', isPersonalRecord: true, seconds: 60 },
+      { uuid: U(22), exerciseUUID: U(3), weight: 80, reps: 5, isWarmup: false, order: 2, createdAt: '2026-09-10T10:20:00Z', isPersonalRecord: true, type: 'drop' },
+    ] }],
+    templates: [{ uuid: U(30), name: 'Giorno', sortIndex: 0, createdAt: '2026-09-01T08:00:00Z', items: plan }],
+  }
+}
+
+test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza perdite', () => {
+  const { s, done } = store()
+  try {
+    const uid = s.upsertUser('sub-p0', 'p@b.it', 'p', 'P').id
+    s.applyPlan(uid, planImport(parse(phase0()), [], 'sostituisci'))
+    const live = s.live(uid)
+    const ex = (n: number) => live.find((d) => d.uuid === U(n))!.data as Record<string, any>
+    assert.deepEqual([ex(1).measure, ex(2).measure, 'measure' in ex(3)], ['distanceDuration', 'duration', false])
+    assert.deepEqual(['type', 'seconds', 'distance'].map((k) => ex(20)[k]), [undefined, 300, 1000.5])
+    assert.equal(ex(22).type, 'drop')
+    const plan = ex(10).plan as Record<string, any>[]
+    assert.deepEqual(plan[0].rows[1], { id: U(702), type: 'warmup', weight: null, repsMin: 0, repsMax: 0, seconds: 30, distance: 12.5 })
+    assert.deepEqual([plan[0].rest, plan[0].note, plan[0].superset, plan[1].rest, 'rows' in plan[1], 'note' in plan[1]], [0, 'piano', 2, 90, false, false])
+    assert.deepEqual(ex(30).items, plan)
+
+    const out = exportBackup(live, photoOf(s, uid), Date.parse('2026-10-14T12:00:00Z'))
+    const text = serializeBackup(out)
+    assert.ok(!text.includes('null'), 'niente null: i valori di base si omettono')
+    assert.deepEqual(out.workouts[0].sets.map((x) => [x.type, x.seconds, x.distance]), [[undefined, 300, 1000.5], [undefined, 60, undefined], ['drop', undefined, undefined]])
+    assert.deepEqual(out.exercises.map((e) => e.measure), ['distanceDuration', 'duration', undefined])
+    // i record automatici dei tipi a durata e distanza portano i loro numeri
+    assert.deepEqual(out.exercises[0].records.map((r) => [r.isEstimated, r.seconds, r.distance]), [[true, 300, 1000.5]])
+    assert.deepEqual(out.exercises[1].records.map((r) => [r.isEstimated, r.seconds]), [[true, 60]])
+    assert.deepEqual(out.workouts[0].sets.map((x) => x.isPersonalRecord), [true, true, true])
+
+    const again = planImport(parse(JSON.parse(text)), [], 'sostituisci')
+    assert.equal(again.orfani, 0, 'i record automatici di durata e distanza sono spiegati dalle serie')
+    assert.equal(again.scartati, 0)
+    const byKey = new Map(again.put.map((p) => [`${p.kind}:${p.uuid}`, p.data as Record<string, any>]))
+    for (const d of live) assert.deepEqual(byKey.get(`${d.kind}:${d.uuid}`), d.data, `${d.kind} ${d.uuid}`)
+    // e il file riesportato è identico
+    const s2 = store()
+    try {
+      const u2 = s2.s.upsertUser('sub-p1', 'q@b.it', 'q', 'Q').id
+      s2.s.applyPlan(u2, again)
+      assert.equal(serializeBackup(exportBackup(s2.s.live(u2), photoOf(s2.s, u2), Date.parse('2026-10-14T12:00:00Z'))), text)
+    } finally { s2.done() }
+  } finally { done() }
+})
+
+test('backup: un file senza i campi nuovi si importa con i valori di base, e non ne scrive', () => {
+  const { s, done } = store()
+  try {
+    const uid = s.upsertUser('sub-p2', 'r@b.it', 'r', 'R').id
+    const file = sample()
+    file.templates = [{ uuid: U(30), name: 'Giorno', sortIndex: 0, createdAt: '2026-09-01T08:00:00Z', items: [{ exerciseUUID: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }] }]
+    file.workouts[0].plan = file.templates[0].items
+    s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
+    const text = JSON.stringify(s.live(uid))
+    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset']) assert.ok(!text.includes(k), k)
+    for (const d of s.live(uid)) {
+      const o = d.data as unknown as Record<string, unknown>
+      for (const k of ['measure', 'seconds', 'distance', 'type']) assert.ok(!(k in o), `${d.kind}.${k}`)
+      if (d.kind === 'template') assert.deepEqual(o.items, [{ exercise: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }])
+    }
+    const out = serializeBackup(exportBackup(s.live(uid), photoOf(s, uid), 0))
+    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset']) assert.ok(!out.includes(k), k)
+  } finally { done() }
+})
+
+test('backup: valori nuovi fuori scala si riportano nei limiti, un id ripetuto ne prende uno nuovo; un tipo sconosciuto sparisce', () => {
+  const file = phase0()
+  const items = file.workouts[0].plan!
+  items[0].rows = [row(1, { repsMax: 99999 }), row(1, { type: 'boh', seconds: 999999, distance: -4 })] as never
+  items[0].rest = 99999; items[0].superset = 99; items[0].note = 'x'.repeat(900)
+  file.workouts[0].sets[2].type = 'nuovo'; file.workouts[0].sets[0].seconds = -5
+  file.exercises[2].measure = 'altro'
+  const plan = planImport(parse(file), [], 'sostituisci')
+  assert.equal(plan.scartati, 0)
+  const w = plan.put.find((p) => p.kind === 'workout')!.data as { plan: Record<string, any>[] }
+  const [a, b] = w.plan[0].rows
+  assert.deepEqual([a.repsMax, b.type, b.seconds, b.distance], [1000, 'normal', 86400, 0])
+  assert.notEqual(a.id, b.id)
+  assert.deepEqual([w.plan[0].rest, w.plan[0].superset, w.plan[0].note.length], [3600, 20, 500])
+  const sets = plan.put.filter((p) => p.kind === 'set').map((p) => p.data as Record<string, any>)
+  assert.ok(!('type' in sets.find((x) => x.reps === 5)!))
+  assert.equal(sets.find((x) => x.seconds === 0)?.seconds, 0)
+  assert.ok(!('measure' in (plan.put.find((p) => p.uuid === U(3))!.data as object)))
+})
+
+test('backup: importare in «unisci» non toglie i campi nuovi all\'esercizio che c\'è già', () => {
+  const { s, done } = store()
+  try {
+    const uid = s.upsertUser('sub-p3', 's@b.it', 's', 'S').id
+    s.applyPlan(uid, planImport(parse(phase0()), [], 'sostituisci'))
+    const old = sample()
+    old.exercises[0].uuid = U(1); old.exercises[0].name = 'Corsa'
+    old.workouts = []
+    s.applyPlan(uid, planImport(parse(old), s.live(uid), 'unisci'))
+    assert.equal((s.live(uid).find((d) => d.uuid === U(1))!.data as { measure?: string }).measure, 'distanceDuration')
+  } finally { done() }
+})

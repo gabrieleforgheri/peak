@@ -4,10 +4,10 @@
 
 import { createHash } from 'node:crypto'
 import {
-  CATALOG_ID_RE, cleanFocus, isoSec, MAX_ITEMS, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS,
-  type DocDataMap, type ExerciseDoc, type Kind, type LiveDoc, type MuscleGroup, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
+  CATALOG_ID_RE, cleanFocus, isoSec, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
+  type DocDataMap, type ExerciseDoc, type Kind, type LiveDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
 import { deriveRecords, type RecManual, type RecSet } from '../common/records.ts'
-import { EPSILON, LIMBS, type Limbs } from '../common/domain.ts'
+import { EPSILON, LIMBS, MEASURES, type Limbs, type Measure } from '../common/domain.ts'
 import { matchByName } from '../common/catalog.ts'
 import { isGlyph, suggestedGlyph } from '../common/glyph.ts'
 import { CATALOG } from './catalog.ts'
@@ -15,22 +15,29 @@ import { CATALOG } from './catalog.ts'
 export const BACKUP_VERSION = 1
 const MAX_PHOTO = 1_000_000
 
-export interface RecordDTO { uuid: string; date: string; weight: number; reps: number; isEstimated: boolean; note: string; singleArm?: boolean }
+/** `seconds`/`distance`: solo nei massimali automatici degli esercizi a durata o distanza (si ricalcolano, in importazione si ignorano). */
+export interface RecordDTO { uuid: string; date: string; weight: number; reps: number; isEstimated: boolean; note: string; singleArm?: boolean; seconds?: number; distance?: number }
 export interface SetDTO {
   uuid: string; exerciseUUID?: string; weight: number; reps: number; rpe?: number; isWarmup: boolean
   order: number; createdAt: string; isPersonalRecord: boolean; excludedFromRecords?: boolean
   /** Un braccio solo; assente nei backup vecchi = due braccia. */
   singleArm?: boolean
+  /** Dalla fase 0, tutti assenti per una serie normale: tipo ('failure' | 'drop'), durata in secondi, distanza in metri. */
+  type?: string; seconds?: number; distance?: number
 }
 export interface ExerciseDTO {
   uuid: string; name: string; muscleGroup: string; notes: string; incrementStep: number; sortIndex: number
   isArchived: boolean; createdAt: string; glyph?: string; photo?: string; photoOffset?: number
   isUnilateral?: boolean; restSeconds?: number; catalogID?: string; isHidden?: boolean; isCustom?: boolean
   /** La figura dei muscoli: solo per i macchinari personalizzati; assenti nei backup vecchi. */
-  muscles?: string[]; view?: string; barWeight?: number; weightDisplay?: string; plateLoaded?: boolean; perSide?: boolean; limbs?: string; records: RecordDTO[]
+  muscles?: string[]; view?: string; barWeight?: number; weightDisplay?: string; plateLoaded?: boolean; perSide?: boolean; limbs?: string
+  /** Come si misura una serie; assente = peso x ripetizioni. */
+  measure?: string; records: RecordDTO[]
 }
-/** Riga di scheda; `weight` assente = si mostra l'ultimo usato. */
-export interface ItemDTO { exerciseUUID: string; sets: number; repsMin: number; repsMax: number; weight?: number }
+/** Una serie prevista (stessi nomi del formato di sync); `weight` assente = null. */
+export interface RowDTO { id: string; type: string; weight?: number; repsMin: number; repsMax: number; seconds?: number; distance?: number }
+/** Riga di scheda; `weight` assente = si mostra l'ultimo usato. `rows`, `rest`, `note`, `superset`: dalla fase 0, assenti = valore di base. */
+export interface ItemDTO { exerciseUUID: string; sets: number; repsMin: number; repsMax: number; weight?: number; rows?: RowDTO[]; rest?: number; note?: string; superset?: number }
 export interface TemplateDTO { uuid: string; name: string; sortIndex: number; createdAt: string; isHidden?: boolean; icon?: string; programID?: string; weekday?: number; items: ItemDTO[] }
 export interface ProgramDTO { uuid: string; name: string; sortIndex: number; createdAt: string; useDays?: boolean }
 export interface WorkoutDTO {
@@ -51,6 +58,13 @@ const toItemDTOs = (items: TemplateItem[], liveEx: Set<string>): ItemDTO[] =>
   items.filter((i) => liveEx.has(i.exercise)).map((i) => {
     const out: ItemDTO = { exerciseUUID: i.exercise, sets: i.sets, repsMin: i.repsMin, repsMax: i.repsMax }
     if (i.weight !== null) out.weight = i.weight
+    if (i.rows) out.rows = i.rows.map((r) => ({
+      id: r.id, type: r.type, ...(r.weight !== null ? { weight: r.weight } : {}), repsMin: r.repsMin, repsMax: r.repsMax,
+      ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.distance !== undefined ? { distance: r.distance } : {}),
+    }))
+    if (i.rest !== undefined) out.rest = i.rest
+    if (i.note) out.note = i.note
+    if (i.superset !== undefined) out.superset = i.superset
     return out
   })
 
@@ -66,8 +80,10 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
     uuid: s.uuid, exercise: s.data.exercise && liveEx.has(s.data.exercise) ? s.data.exercise : null, workout: s.data.workout,
     weight: s.data.weight, reps: s.data.reps, isWarmup: s.data.isWarmup, order: s.data.order,
     createdAt: Date.parse(s.data.createdAt), noRecord: s.data.noRecord, singleArm: s.data.singleArm === true,
+    seconds: s.data.seconds, distance: s.data.distance,
   }))
-  const { prSets, auto } = deriveRecords(manual, sets, liveWk)
+  const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
+  const { prSets, auto } = deriveRecords(manual, sets, liveWk, measures)
 
   const exercises: ExerciseDTO[] = [...d.exercises]
     .sort((a, b) => a.data.sortIndex - b.data.sortIndex || cmp(a.data.createdAt, b.data.createdAt) || cmp(a.uuid, b.uuid))
@@ -80,6 +96,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
         ...auto.filter((a) => a.exercise === uuid).map((a) => ({
           uuid: a.uuid, date: isoSec(a.date), weight: a.weight, reps: a.reps, isEstimated: true, note: 'Da allenamento',
           ...(a.singleArm ? { singleArm: true } : {}),
+          ...(a.seconds !== undefined ? { seconds: a.seconds } : {}), ...(a.distance !== undefined ? { distance: a.distance } : {}),
         })),
       ].sort((a, b) => cmp(a.date, b.date) || cmp(a.uuid, b.uuid))
       const dto: ExerciseDTO = {
@@ -102,6 +119,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (e.plateLoaded) dto.plateLoaded = true
       if (e.perSide) dto.perSide = true
       if (e.limbs) dto.limbs = e.limbs
+      if (e.measure) dto.measure = e.measure
       return dto
     })
 
@@ -121,6 +139,9 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
             if (s.rpe !== null) out.rpe = s.rpe
             if (s.noRecord) out.excludedFromRecords = true
             if (s.singleArm) out.singleArm = true
+            if (s.type) out.type = s.type
+            if (s.seconds !== undefined) out.seconds = s.seconds
+            if (s.distance !== undefined) out.distance = s.distance
             return out
           }),
       }
@@ -180,7 +201,10 @@ export function parseBackup(raw: unknown): ParseResult {
       const ru = normUuid(r.uuid)
       const date = parseIso(r.date)
       if (!ru || date === null || typeof r.weight !== 'number' || typeof r.reps !== 'number') return bad
-      records.push({ uuid: ru, date: isoSec(date), weight: r.weight, reps: r.reps, isEstimated: r.isEstimated === true, note: typeof r.note === 'string' ? r.note : '', singleArm: r.singleArm === true ? true : undefined })
+      records.push({
+        uuid: ru, date: isoSec(date), weight: r.weight, reps: r.reps, isEstimated: r.isEstimated === true, note: typeof r.note === 'string' ? r.note : '', singleArm: r.singleArm === true ? true : undefined,
+        seconds: typeof r.seconds === 'number' ? r.seconds : undefined, distance: typeof r.distance === 'number' ? r.distance : undefined,
+      })
     }
     exercises.push({
       uuid, name: e.name, muscleGroup: typeof e.muscleGroup === 'string' ? e.muscleGroup : 'petto',
@@ -194,7 +218,7 @@ export function parseBackup(raw: unknown): ParseResult {
       barWeight: typeof e.barWeight === 'number' && e.barWeight >= 0 && e.barWeight <= 200 ? e.barWeight : undefined,
       weightDisplay: typeof e.weightDisplay === 'string' ? e.weightDisplay : undefined,
       plateLoaded: e.plateLoaded === true ? true : undefined, perSide: e.perSide === true ? true : undefined,
-      limbs: typeof e.limbs === 'string' ? e.limbs : undefined,
+      limbs: typeof e.limbs === 'string' ? e.limbs : undefined, measure: typeof e.measure === 'string' ? e.measure : undefined,
     })
   }
   /** Righe di scheda del file: tollerante, una riga rotta si scarta (non invalida tutto il backup). */
@@ -207,7 +231,19 @@ export function parseBackup(raw: unknown): ParseResult {
       const exerciseUUID = normUuid(i.exerciseUUID)
       if (!exerciseUUID) continue
       const n = (x: unknown) => (typeof x === 'number' ? x : 0)
-      out.push({ exerciseUUID, sets: n(i.sets), repsMin: n(i.repsMin), repsMax: n(i.repsMax), weight: typeof i.weight === 'number' ? i.weight : undefined })
+      const item: ItemDTO = { exerciseUUID, sets: n(i.sets), repsMin: n(i.repsMin), repsMax: n(i.repsMax), weight: typeof i.weight === 'number' ? i.weight : undefined }
+      if (Array.isArray(i.rows)) {
+        // una serie prevista rotta si scarta, come una riga rotta: non invalida il backup
+        const rows = i.rows.flatMap((r): RowDTO[] => isObj(r) ? [{
+          id: typeof r.id === 'string' ? r.id : '', type: typeof r.type === 'string' ? r.type : 'normal', weight: typeof r.weight === 'number' ? r.weight : undefined,
+          repsMin: n(r.repsMin), repsMax: n(r.repsMax), seconds: typeof r.seconds === 'number' ? r.seconds : undefined, distance: typeof r.distance === 'number' ? r.distance : undefined,
+        }] : [])
+        if (rows.length) item.rows = rows
+      }
+      if (typeof i.rest === 'number') item.rest = i.rest
+      if (typeof i.note === 'string') item.note = i.note
+      if (typeof i.superset === 'number') item.superset = i.superset
+      out.push(item)
     }
     return out
   }
@@ -231,6 +267,8 @@ export function parseBackup(raw: unknown): ParseResult {
         order: typeof s.order === 'number' ? s.order : 0, createdAt: isoSec(createdAt), isPersonalRecord: false,
         excludedFromRecords: s.excludedFromRecords === true ? true : undefined,
         singleArm: s.singleArm === true ? true : undefined,
+        type: typeof s.type === 'string' ? s.type : undefined,
+        seconds: typeof s.seconds === 'number' ? s.seconds : undefined, distance: typeof s.distance === 'number' ? s.distance : undefined,
       })
     }
     const plan = readItems(w.plan)
@@ -357,6 +395,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       barWeight: ex.barWeight ?? 0, weightDisplay: ex.weightDisplay === 'relative' ? 'relative' : 'absolute',
       plateLoaded: ex.plateLoaded === true, perSide: ex.perSide === true,
       ...((LIMBS as readonly unknown[]).includes(ex.limbs) ? { limbs: ex.limbs as Limbs } : {}),
+      ...((MEASURES as readonly unknown[]).includes(ex.measure) ? { measure: ex.measure as Measure } : {}),
     })
     let target = ex.uuid
     let isNew = true
@@ -392,13 +431,32 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
   }
 
   /** Righe del file con l'esercizio riportato a quello vero (unione per nome); quelle senza esercizio spariscono. */
-  const mapItems = (items: ItemDTO[] | undefined) =>
-    (items ?? []).flatMap((i) => {
+  const mapItems = (items: ItemDTO[] | undefined) => {
+    // gli id delle serie previste sono unici in un piano: uno ripetuto (file toccato a mano) ne prende uno nuovo, non fa scartare il documento
+    const seen = new Set<string>()
+    const mapRows = (rows: RowDTO[]): PlanRow[] => rows.slice(0, MAX_ROWS).map((r) => {
+      let id = normUuid(r.id) ?? newUuid()
+      if (seen.has(id)) id = newUuid()
+      seen.add(id)
+      const repsMin = clampInt(r.repsMin, 0, 1000)
+      return {
+        id, type: (ROW_TYPES as readonly unknown[]).includes(r.type) ? r.type as RowType : 'normal', weight: r.weight == null ? null : clamp(r.weight, 0, 2000),
+        repsMin, repsMax: Math.max(repsMin, clampInt(r.repsMax, 0, 1000)),
+        ...(r.seconds !== undefined ? { seconds: clampInt(r.seconds, 0, 86400) } : {}), ...(r.distance !== undefined ? { distance: clamp(r.distance, 0, 1e6) } : {}),
+      }
+    })
+    return (items ?? []).flatMap((i) => {
       const ex = exMap.get(i.exerciseUUID) ?? (liveEx.has(i.exerciseUUID) ? i.exerciseUUID : null)
       if (!ex) return []
       const repsMin = clampInt(i.repsMin, 0, 100)
-      return [{ exercise: ex, sets: clampInt(i.sets, 0, 20), repsMin, repsMax: Math.max(repsMin, clampInt(i.repsMax, 0, 100)), weight: i.weight == null ? null : clamp(i.weight, 0, 2000) }]
+      const out: TemplateItem = { exercise: ex, sets: clampInt(i.sets, 0, 20), repsMin, repsMax: Math.max(repsMin, clampInt(i.repsMax, 0, 100)), weight: i.weight == null ? null : clamp(i.weight, 0, 2000) }
+      if (i.rows?.length) out.rows = mapRows(i.rows)
+      if (i.rest !== undefined) out.rest = clampInt(i.rest, 0, 3600)
+      if (i.note) out.note = cut(i.note, 500)
+      if (i.superset !== undefined) out.superset = clampInt(i.superset, 1, 20)
+      return [out]
     }).slice(0, MAX_ITEMS)
+  }
 
   for (const w of file.workouts) {
     if (merge && liveWk.has(w.uuid)) continue
@@ -413,6 +471,8 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
         workout: w.uuid, exercise: ex, weight: clamp(s.weight, 0, 2000), reps: clampInt(s.reps, 0, 1000),
         rpe: s.rpe !== undefined && s.rpe >= 1 && s.rpe <= 10 ? s.rpe : null, isWarmup: s.isWarmup,
         order: clampInt(s.order, 0, 1e6), createdAt: s.createdAt, noRecord: s.excludedFromRecords === true, singleArm: s.singleArm === true,
+        ...((SET_TYPES as readonly unknown[]).includes(s.type) ? { type: s.type as SetType } : {}),
+        ...(s.seconds !== undefined ? { seconds: clampInt(s.seconds, 0, 86400) } : {}), ...(s.distance !== undefined ? { distance: clamp(s.distance, 0, 1e6) } : {}),
       }, 'serie')
     }
   }

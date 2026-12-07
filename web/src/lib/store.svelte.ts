@@ -149,14 +149,16 @@ function compute(): Model {
 	// Qui si normalizza una volta per tutte le schermate; i dati salvati non si toccano.
 	const limbsById = new Map(d.exercises.map((e) => [e.uuid, limbsOf(upgradeDoc('exercise', e.data))]))
 	const armOf = (exercise: string | null, singleArm: boolean | undefined) => lineArm(limbsById.get(exercise ?? '') ?? 'both', singleArm)
+	// il tipo di misura solo dove non è peso x ripetizioni (assente = di base): i record seguono le sue regole
+	const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
 	const manual = d.records.filter((r) => exIds.has(r.data.exercise))
 		.map((r) => ({ uuid: r.uuid, exercise: r.data.exercise, date: Date.parse(r.data.date), weight: r.data.weight, reps: r.data.reps, singleArm: armOf(r.data.exercise, r.data.singleArm) }))
 	const recSets = d.sets.filter((s) => wkIds.has(s.data.workout)).map((s) => ({
 		uuid: s.uuid, exercise: s.data.exercise && exIds.has(s.data.exercise) ? s.data.exercise : null, workout: s.data.workout,
-		weight: s.data.weight, reps: s.data.reps, isWarmup: s.data.isWarmup, order: s.data.order,
+		weight: s.data.weight, reps: s.data.reps, isWarmup: s.data.isWarmup, order: s.data.order, type: s.data.type, seconds: s.data.seconds, distance: s.data.distance,
 		createdAt: Date.parse(s.data.createdAt), noRecord: s.data.noRecord, singleArm: armOf(s.data.exercise && exIds.has(s.data.exercise) ? s.data.exercise : null, s.data.singleArm),
 	}))
-	const { prSets, auto } = deriveRecords(manual, recSets, wkIds)
+	const { prSets, auto } = deriveRecords(manual, recSets, wkIds, measures)
 	const byEx = recordsByExercise(manual, auto)
 	const byExArm = recordsByExercise(manual, auto, true)
 
@@ -164,6 +166,7 @@ function compute(): Model {
 	const items: SetItem[] = recSets.map((s) => ({
 		uuid: s.uuid, workout: s.workout, exercise: s.exercise, weight: s.weight, reps: s.reps, rpe: rpeOf.get(s.uuid) ?? null,
 		isWarmup: s.isWarmup, order: s.order, createdAt: s.createdAt, noRecord: s.noRecord, isPR: prSets.has(s.uuid), singleArm: s.singleArm === true,
+		...(s.type ? { type: s.type } : {}), ...(s.seconds !== undefined ? { seconds: s.seconds } : {}), ...(s.distance !== undefined ? { distance: s.distance } : {}),
 	}))
 
 	const setsByEx = new Map<string, SetItem[]>()
@@ -183,7 +186,7 @@ function compute(): Model {
 		const stock = entry && [norm(entry.it), norm(entry.en)].includes(norm(x.name))
 		return {
 			...x, limbs: limbsById.get(e.uuid)!, name: entry && stock ? entryName(entry) : x.name, aka: entry ? [entry.it, entry.en, ...entry.alias] : [],
-			uuid: e.uuid, glyphName: glyphOf(x, catalog.glyphs.get(x.catalog)), records, best: bestOf(records), armRecords, armBest: bestOf(armRecords),
+			uuid: e.uuid, glyphName: glyphOf(x, catalog.glyphs.get(x.catalog)), records, best: bestOf(records, x.measure), armRecords, armBest: bestOf(armRecords, x.measure),
 			// la figura: quella della voce del catalogo se è collegato, altrimenti quella che hai toccato tu
 			figure: x.catalog ? (catalog.figures.get(x.catalog) ?? { muscles: [], view: '' as const }) : { muscles: x.muscles, view: x.view },
 			sets: (setsByEx.get(e.uuid) ?? []).sort((a, b) => b.createdAt - a.createdAt || b.order - a.order),

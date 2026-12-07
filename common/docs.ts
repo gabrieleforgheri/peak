@@ -2,7 +2,7 @@
 // Solo sintassi cancellabile: gira sia nel server (Node, type stripping) sia nel client (Vite).
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
-import { LIMBS, type Limbs } from './domain.ts'
+import { LIMBS, MEASURES, type Limbs, type Measure } from './domain.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
@@ -80,11 +80,25 @@ export interface ExerciseDoc {
   perSide: boolean
   /** Come si fa: sempre insieme, sempre un arto, o tutti e due col selettore (vedi `limbsOf` in domain.ts). Assente = di base. */
   limbs?: Limbs
+  /** Come si misura una serie. Assente = 'weightReps' (peso e ripetizioni), il valore di base: non si scrive mai. */
+  measure?: Measure
 }
 /** `singleArm`: massimale a un braccio, una linea di record a parte (il peso è quello sul singolo manico). */
 export interface RecordDoc { exercise: string; date: string; weight: number; reps: number; note: string; singleArm: boolean }
-/** Una riga di scheda: sets/reps 0 = non indicato; weight in kg, null = si mostra l'ultimo usato. */
-export interface TemplateItem { exercise: string; sets: number; repsMin: number; repsMax: number; weight: number | null }
+export const ROW_TYPES = ['warmup', 'normal', 'failure', 'drop'] as const
+export type RowType = (typeof ROW_TYPES)[number]
+/** Una serie prevista di un esercizio in scheda; `distance` in metri, `seconds` in secondi. */
+export interface PlanRow { id: string; type: RowType; weight: number | null; repsMin: number; repsMax: number; seconds?: number; distance?: number }
+/**
+ * Una riga di scheda: sets/reps 0 = non indicato; weight in kg, null = si mostra l'ultimo usato.
+ * I campi dopo `weight` nascono dopo i client vecchi e restano assenti quando hanno il valore di base:
+ * `rows` assente = «`sets` serie uguali»; `rest` assente = il recupero dell'esercizio (0 = timer spento, si scrive);
+ * `note` assente = nessuna; `superset` assente = nessuno (le righe con lo stesso numero sono un superset).
+ */
+export interface TemplateItem {
+  exercise: string; sets: number; repsMin: number; repsMax: number; weight: number | null
+  rows?: PlanRow[]; rest?: number; note?: string; superset?: number
+}
 /** Le icone fra cui scegliere per una scheda ('' = manubrio); i disegni stanno in `Icon.svelte` (web) e come SF Symbols (iPhone). */
 export const TEMPLATE_ICONS = ['dumbbell', 'flame', 'bolt', 'mountain', 'trophy', 'star', 'timer', 'repeat', 'compass', 'scale', 'target', 'heart', 'weight', 'medal', 'bike', 'fist', 'pulse', 'rocket', 'crown', 'person'] as const
 /** Parti del corpo e pose, disegni di game-icons.net (CC BY 3.0). */
@@ -106,11 +120,17 @@ export interface ProgramDoc { name: string; sortIndex: number; createdAt: string
 export interface WorkoutDoc {
   date: string; endedAt: string | null; note: string; name: string; focus: string; template: string; plan: TemplateItem[]
 }
+export type SetType = 'failure' | 'drop'
+export const SET_TYPES: readonly SetType[] = ['failure', 'drop']
 export interface SetDoc {
   workout: string; exercise: string | null; weight: number; reps: number; rpe: number | null
   isWarmup: boolean; order: number; createdAt: string; noRecord: boolean
   /** Serie fatta con un braccio solo: peso sul singolo manico, ripetizioni per lato. */
   singleArm: boolean
+  /** Assente = serie normale (il riscaldamento resta `isWarmup`). */
+  type?: SetType
+  /** Durata in secondi e distanza in metri, per gli esercizi che non si misurano a ripetizioni; assenti se non servono. */
+  seconds?: number; distance?: number
 }
 export interface BodyWeightDoc { date: string; weight: number; fromHealth: boolean }
 export interface SettingDoc { value: unknown }
@@ -200,11 +220,35 @@ export function cleanMuscles(raw: unknown): Muscle[] | null {
 export const CATALOG_ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
 export const MAX_ITEMS = 60
+export const MAX_ROWS = 30
 
-/** Righe di scheda/piano: null se qualcosa non torna. */
+/** Le serie previste di una riga: null se qualcosa non torna. Gli id si accumulano in `seen` (unici in tutto il piano). */
+function cleanRows(raw: unknown, seen: Set<string>): PlanRow[] | null {
+  if (!Array.isArray(raw) || raw.length < 1 || raw.length > MAX_ROWS) return null
+  const out: PlanRow[] = []
+  for (const r of raw) {
+    if (typeof r !== 'object' || r === null) return null
+    const o = r as Record<string, unknown>
+    const id = normUuid(o.id)
+    const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, 2000)
+    const repsMin = int(o.repsMin ?? 0, 0, 1000)
+    const repsMax = int(o.repsMax ?? 0, 0, 1000)
+    if (!id || seen.has(id) || !(ROW_TYPES as readonly unknown[]).includes(o.type)) return null
+    if ((o.weight != null && weight === null) || repsMin === null || repsMax === null || repsMin > repsMax) return null
+    seen.add(id)
+    const row: PlanRow = { id, type: o.type as RowType, weight, repsMin, repsMax }
+    if (o.seconds != null) { const v = int(o.seconds, 0, 86400); if (v === null) return null; row.seconds = v }
+    if (o.distance != null) { const v = num(o.distance, 0, 1e6); if (v === null) return null; row.distance = v }
+    out.push(row)
+  }
+  return out
+}
+
+/** Righe di scheda/piano: null se qualcosa non torna. I campi nuovi (`rows`, `rest`, `note`, `superset`) restano assenti se hanno il valore di base. */
 export function cleanItems(raw: unknown): TemplateItem[] | null {
   if (!Array.isArray(raw) || raw.length > MAX_ITEMS) return null
   const out: TemplateItem[] = []
+  const rowIds = new Set<string>()
   for (const r of raw) {
     if (typeof r !== 'object' || r === null) return null
     const o = r as Record<string, unknown>
@@ -215,7 +259,14 @@ export function cleanItems(raw: unknown): TemplateItem[] | null {
     const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, 2000)
     if (!exercise || sets === null || repsMin === null || repsMax === null || repsMin > repsMax) return null
     if (o.weight != null && weight === null) return null
-    out.push({ exercise, sets, repsMin, repsMax, weight })
+    const item: TemplateItem = { exercise, sets, repsMin, repsMax, weight }
+    // un array vuoto vale «nessuna riga»: si toglie, come il resto dei valori di base
+    if (Array.isArray(o.rows) && o.rows.length === 0) { /* assente */ }
+    else if (o.rows != null) { const rows = cleanRows(o.rows, rowIds); if (rows === null) return null; item.rows = rows }
+    if (o.rest != null) { const v = int(o.rest, 0, 3600); if (v === null) return null; item.rest = v }
+    if (o.note != null) { const v = str(o.note, 500); if (v === null) return null; if (v) item.note = v }
+    if (o.superset != null) { const v = int(o.superset, 1, 20); if (v === null) return null; item.superset = v }
+    out.push(item)
   }
   return out
 }
@@ -263,13 +314,15 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       const weightDisplay = o.weightDisplay === 'relative' ? 'relative' : 'absolute'
       const plateLoaded = o.plateLoaded === true, perSide = o.perSide === true
       const limbs = (LIMBS as readonly unknown[]).includes(o.limbs) ? o.limbs as Limbs : undefined
+      // 'weightReps' è il valore di base e un valore sconosciuto (client più nuovo) torna al valore di base: in entrambi i casi assente
+      const measure = (MEASURES as readonly unknown[]).includes(o.measure) ? o.measure as Measure : undefined
       return {
         data: {
           name, muscleGroup: o.muscleGroup as MuscleGroup, notes, incrementStep, sortIndex,
           isArchived: o.isArchived === true, createdAt: isoSec(createdAt), glyph: glyph as ExerciseDoc['glyph'],
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
-          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}),
+          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}),
         },
       }
     }
@@ -311,6 +364,11 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       const rpe = o.rpe === null || o.rpe === undefined ? null : num(o.rpe, 1, 10)
       const order = int(o.order ?? 0, 0, 1e6)
       const createdAt = parseIso(o.createdAt)
+      const type = (SET_TYPES as readonly unknown[]).includes(o.type) ? o.type as SetType : undefined
+      const seconds = o.seconds == null ? undefined : int(o.seconds, 0, 86400)
+      const distance = o.distance == null ? undefined : num(o.distance, 0, 1e6)
+      if (seconds === null) return fail('seconds')
+      if (distance === null) return fail('distance')
       if (!workout) return fail('workout')
       if (o.exercise != null && exercise === null) return fail('exercise')
       if (weight === null) return fail('weight')
@@ -322,6 +380,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
         data: {
           workout, exercise, weight, reps, rpe, isWarmup: o.isWarmup === true, order,
           createdAt: isoSec(createdAt), noRecord: o.noRecord === true, singleArm: o.singleArm === true,
+          ...(type ? { type } : {}), ...(seconds !== undefined ? { seconds } : {}), ...(distance !== undefined ? { distance } : {}),
         },
       }
     }

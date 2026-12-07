@@ -3,7 +3,7 @@
 
 import { isoSec, newUuid, MUSCLE_GROUPS, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
 import { settingsForUnitChange, type Unit } from '@common/domain.ts'
-import { addItem, differsFromTemplate, moveItem, removeItem, replaceItem, sessionItems, type PlanSet } from '@common/plan.ts'
+import { addItem, differsFromTemplate, moveItem, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
 import type { AnyRecord } from '@common/records.ts'
 import { activeProgram } from './derive.ts'
 import { batch, getModel, put, remove, rows } from './store.svelte.ts'
@@ -29,7 +29,8 @@ export const focusRaw = (groups: Iterable<MuscleGroup>): string => {
 export function startWorkout(name: string, focus: Iterable<MuscleGroup>, template?: Tpl): string {
 	const id = newUuid()
 	const exById = getModel().exById
-	const plan = (template?.items ?? []).filter((i) => exById.has(i.exercise))
+	// una copia: le serie previste prendono id nuovi, sennò due allenamenti della stessa scheda creerebbero serie con lo stesso uuid
+	const plan = withNewRowIds((template?.items ?? []).filter((i) => exById.has(i.exercise)))
 	const groups = template ? plan.map((i) => exById.get(i.exercise)!.muscleGroup) : focus
 	put('workout', id, {
 		date: now(), endedAt: null, note: '', name: name.trim() || template?.name || '', focus: focusRaw(groups),
@@ -215,7 +216,8 @@ export function saveExercise(id: string | null, d: Omit<ExerciseDoc, 'createdAt'
 	const uuid = id ?? newUuid()
 	const prev = docOf('exercise', uuid)
 	const top = getModel().exercises.reduce((m, e) => Math.max(m, e.sortIndex), -1)
-	put('exercise', uuid, { ...d, createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 })
+	// il tipo di misura non si sceglie ancora da qui: si tiene quello che c'è
+	put('exercise', uuid, { ...d, ...(d.measure === undefined && prev?.measure ? { measure: prev.measure } : {}), createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 })
 	return uuid
 }
 

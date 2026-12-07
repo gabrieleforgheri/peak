@@ -110,6 +110,22 @@ test('sync: push, pull, tombstone, uuid in maiuscolo, ultimo scrittore vince', a
   assert.equal(inc.docs[0].data, null)
 })
 
+test('sync: il campo formato del corpo decide se l\'assenza dei campi nuovi li cancella', async () => {
+  const { h } = login('s-formato')
+  const t = NOW()
+  const set = { workout: U(1), exercise: U(2), weight: 10, reps: 8, order: 0, createdAt: '2026-01-01T10:00:00Z' }
+  const push = (data: object, m: number, formato?: unknown) =>
+    call('/api/sync', { h, body: { docs: [{ kind: 'set', uuid: U(300), data, m, deleted: false }], ...(formato === undefined ? {} : { formato }) } })
+  const stored = async () => ((await (await call('/api/sync?dopo=0', { h })).json()) as { docs: { data: { type?: string } }[] }).docs[0].data
+  await push({ ...set, type: 'drop' }, t, 2)
+  await push(set, t + 1)
+  assert.equal((await stored()).type, 'drop', 'senza formato: client vecchio, il tipo resta')
+  await push(set, t + 2, '2')
+  assert.equal((await stored()).type, 'drop', 'formato non intero: non conta')
+  await push(set, t + 3, 2)
+  assert.equal((await stored()).type, undefined, 'formato 2: l\'assenza cancella')
+})
+
 test('sync: documenti non validi scartati uno per uno, m dal futuro portata a adesso, limiti', async () => {
   const { h } = login('s3')
   const r = await (await call('/api/sync', { h, body: { docs: [

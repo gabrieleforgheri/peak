@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { addItem, blankItem, differsFromTemplate, itemFromSets, moveItem, removeItem, replaceItem, sessionItems } from './plan.ts'
+import { readFileSync } from 'node:fs'
+import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, moveItem, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withTargets } from './plan.ts'
+import { cleanItems } from './docs.ts'
 
 const item = (exercise: string, sets = 4) => ({ exercise, sets, repsMin: 8, repsMax: 10, weight: 60 })
 const set = (exercise: string | null, weight: number, reps: number, isWarmup = false) => ({ exercise, weight, reps, isWarmup })
@@ -54,4 +56,42 @@ test('icona suggerita dal nome della scheda', () => {
   assert.equal(suggestTemplateIcon('Giorno B – Gambe'), 'muscle:gambe')
   assert.equal(suggestTemplateIcon('Spalle e braccia'), 'muscle:spalle')
   assert.equal(suggestTemplateIcon('Mattina'), '')
+})
+
+// ---- serie previste (fixture condivisa con Swift: common/fixtures/plan.json) ----------------------------------------------
+const fx = JSON.parse(readFileSync(new URL('./fixtures/plan.json', import.meta.url), 'utf8'))
+
+for (const c of fx.summary) test(`plan.json, campi vecchi dalle righe: ${c.name}`, () => assert.deepEqual(summarizeRows(c.rows), c.expected))
+for (const c of fx.expand) test(`plan.json, riga espansa: ${c.name}`, () => assert.deepEqual(expandItem(c.item, c.ids), c.expected))
+for (const c of fx.copy) test(`plan.json, copia con id nuovi: ${c.name}`, () => {
+  let k = 0
+  assert.deepEqual(withNewRowIds(c.items, () => c.ids[k++]), c.expected)
+})
+for (const c of fx.targets) test(`plan.json, obiettivo cambiato: ${c.name}`, () => assert.deepEqual(withTargets(c.item, c.targets), c.expected))
+
+test('plan.json: le righe, gli espansi e le copie passano il validatore', () => {
+  assert.ok(fx.summary.filter((c: { rows: unknown[] }) => c.rows.length <= 30).every((c: { rows: unknown[] }) => cleanItems([{ exercise: fx.expand[0].item.exercise, rows: c.rows }]) !== null))
+  for (const c of fx.copy) assert.deepEqual(cleanItems(c.expected), c.expected)
+  for (const c of fx.expand) assert.deepEqual(cleanItems([{ ...c.item, rows: c.expected }])?.[0]?.rows ?? [], c.expected)
+})
+
+test('withNewRowIds: due allenamenti dalla stessa scheda non hanno mai una serie prevista con lo stesso id', () => {
+  const tpl = [{ ...item('a'), rows: expandItem(item('a', 3)) }]
+  const ids = (l: typeof tpl) => l.flatMap((i) => i.rows.map((r) => r.id))
+  const a = ids(withNewRowIds(tpl) as typeof tpl), b = ids(withNewRowIds(tpl) as typeof tpl)
+  assert.equal(new Set([...ids(tpl), ...a, ...b]).size, 9)
+})
+
+test('replaceItem: le serie previste restano ma senza il peso dell\'altro macchinario; nota e superset restano', () => {
+  const from = { ...item('a'), rows: expandItem(item('a', 2)), note: 'n', superset: 1, rest: 60 }
+  const [out] = replaceItem([from], 'a', 'b')
+  assert.equal(out.exercise, 'b')
+  assert.deepEqual(out.rows?.map((r) => r.weight), [null, null])
+  assert.deepEqual([out.note, out.superset, out.rest], ['n', 1, 60])
+})
+
+test('sessionItems "done": serie fatte vincono sull\'obiettivo ma recupero, nota e superset restano', () => {
+  const p = { ...item('a'), rest: 0, note: 'n', superset: 2, rows: expandItem(item('a', 4)) }
+  const [out] = sessionItems([p], [set('a', 70, 6)], all, 'done')
+  assert.deepEqual(out, { exercise: 'a', sets: 1, repsMin: 6, repsMax: 6, weight: 70, rest: 0, note: 'n', superset: 2 })
 })

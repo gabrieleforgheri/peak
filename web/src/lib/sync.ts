@@ -8,6 +8,8 @@ import { loadCatalog } from './catalog.ts'
 import { lang } from './i18n.ts'
 
 const PUSH_BATCH = 500
+/** Dice al server che questo client conosce i campi della fase 0 (serie previste, tipo di serie, misura...): ciò che manca è il valore di base, non «non so». */
+const FORMATO = 2
 let running: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let cursor = 0
@@ -52,7 +54,7 @@ async function push() {
 	for (let i = 0; i < dirty.length; i += PUSH_BATCH) {
 		const chunk = dirty.slice(i, i + PUSH_BATCH)
 		const body: Wire[] = chunk.map((r) => ({ kind: r.kind, uuid: r.uuid, data: r.data, m: r.m, deleted: r.deleted }))
-		const res = await api('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: body }) })
+		const res = await api('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: body, formato: FORMATO }) })
 		if (!res.ok) throw new Error(`push ${res.status}`)
 		const out = (await res.json()) as { rifiutati: Wire[]; scartati: { kind: string; uuid: string; errore: string }[] }
 		const lost = new Set(out.rifiutati.map((d) => `${d.kind}:${d.uuid}`))

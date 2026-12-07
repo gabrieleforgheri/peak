@@ -90,3 +90,73 @@ test('macchinario: limbs valido o assente, e resta se un client vecchio non lo m
   assert.equal((parseDoc('exercise', U(1), ex) as { data: { limbs?: string } }).data.limbs, undefined)
   assert.ok(KEEP_IF_ABSENT.exercise?.includes('limbs'))
 })
+
+// ---- campi nati con la fase 0: assenti quando hanno il valore di base --------------------------------------------------------
+
+const R = (n: number, extra: object = {}) => ({ id: U(100 + n), type: 'normal', weight: 60, repsMin: 8, repsMax: 10, ...extra })
+
+test('righe: serie previste, recupero, nota e superset si tengono; ciò che ha il valore di base sparisce', () => {
+  const full = { ...item, rows: [R(1), R(2, { type: 'warmup', weight: null, seconds: 30, distance: 400.5 })], rest: 0, note: 'piano', superset: 2 }
+  const [a] = cleanItems([{ ...full, rows: [R(1), R(2, { id: U(102).toLowerCase(), type: 'warmup', weight: null, seconds: 30, distance: 400.5 })] }])!
+  assert.deepEqual(a, { ...full, rows: [R(1), { ...R(2, { type: 'warmup', weight: null }), seconds: 30, distance: 400.5 }] })
+  const [b] = cleanItems([{ ...item, rows: [], note: '', rest: null, superset: null }])!
+  assert.deepEqual(b, item, 'rows [], note vuota, null: tutto assente, mai scritto come valore di base')
+  assert.ok(!('rows' in b) && !('note' in b) && !('rest' in b) && !('superset' in b))
+  assert.deepEqual(cleanItems([{ ...item, rest: 0 }])![0].rest, 0, 'recupero 0 = timer spento, non è il valore di base')
+})
+
+test('righe: fuori intervallo o malformate fanno fallire il documento', () => {
+  const bad = (extra: object) => assert.equal(cleanItems([{ ...item, ...extra }]), null, JSON.stringify(extra))
+  bad({ rest: 3601 }); bad({ rest: -1 }); bad({ rest: 1.5 }); bad({ note: 'x'.repeat(501) }); bad({ note: 5 })
+  bad({ superset: 0 }); bad({ superset: 21 }); bad({ rows: 'no' }); bad({ rows: Array.from({ length: 31 }, (_, k) => R(k)) })
+  bad({ rows: [R(1, { type: 'strano' })] }); bad({ rows: [R(1, { id: 'x' })] }); bad({ rows: [R(1, { weight: 2001 })] })
+  bad({ rows: [R(1, { repsMin: 11, repsMax: 10 })] }); bad({ rows: [R(1, { repsMax: 1001 })] }); bad({ rows: [R(1, { seconds: 86401 })] })
+  bad({ rows: [R(1, { distance: 1e6 + 1 })] }); bad({ rows: [R(1, { distance: -1 })] })
+  assert.equal(cleanItems([{ ...item, rows: Array.from({ length: 30 }, (_, k) => R(k)) }])![0].rows!.length, 30)
+})
+
+test('righe: un id di serie prevista ripetuto nel piano è rifiutato, anche fra righe diverse', () => {
+  assert.equal(cleanItems([{ ...item, rows: [R(1), R(1)] }]), null)
+  assert.equal(cleanItems([{ ...item, rows: [R(1)] }, { ...item, exercise: U(2), rows: [R(1)] }]), null)
+  assert.equal(cleanItems([{ ...item, rows: [R(1)] }, { ...item, exercise: U(2), rows: [R(2)] }])!.length, 2)
+  assert.deepEqual(parseDoc('workout', U(9), { date: '2026-10-01T08:00:00Z', plan: [{ ...item, rows: [R(1), R(1)] }] }), { error: 'plan' })
+})
+
+test('scheda e allenamento: i campi nuovi passano da parseDoc; un documento senza non ne guadagna', () => {
+  const it = { ...item, rows: [R(1)], rest: 45, note: 'n', superset: 1 }
+  const t = parseDoc('template', U(5), { name: 'A', items: [it], createdAt: '2026-10-01T08:00:00Z' }) as { data: { items: unknown[] } }
+  assert.deepEqual(t.data.items, [it])
+  const w = parseDoc('workout', U(9), { date: '2026-10-01T08:00:00Z', plan: [it] }) as { data: { plan: unknown[] } }
+  assert.deepEqual(w.data.plan, [it])
+  assert.deepEqual(Object.keys((parseDoc('workout', U(9), { date: '2026-10-01T08:00:00Z', plan: [item] }) as { data: { plan: object[] } }).data.plan[0]), Object.keys(item))
+})
+
+test('serie: tipo, durata e distanza; sconosciuto o normale = assente, fuori scala = documento rifiutato', () => {
+  const set = { workout: U(1), exercise: null, weight: 40, reps: 8, order: 0, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (extra: object) => (parseDoc('set', U(2), { ...set, ...extra }) as unknown as { data: Record<string, unknown> }).data
+  assert.deepEqual(Object.keys(data({})).sort(), ['createdAt', 'exercise', 'isWarmup', 'noRecord', 'order', 'reps', 'rpe', 'singleArm', 'weight', 'workout'])
+  assert.equal(data({ type: 'failure' }).type, 'failure')
+  assert.equal(data({ type: 'drop' }).type, 'drop')
+  for (const t of ['normal', 'warmup', 'nuovo', '', null, 3]) assert.ok(!('type' in data({ type: t })), String(t))
+  assert.deepEqual([data({ seconds: 90, distance: 250.5 }).seconds, data({ seconds: 90, distance: 250.5 }).distance], [90, 250.5])
+  assert.equal(data({ seconds: 0 }).seconds, 0)
+  assert.ok(!('seconds' in data({ seconds: null, distance: null })) && !('distance' in data({ distance: null })))
+  for (const bad of [{ seconds: -1 }, { seconds: 86401 }, { seconds: 1.5 }, { seconds: '9' }]) assert.deepEqual(parseDoc('set', U(2), { ...set, ...bad }), { error: 'seconds' })
+  for (const bad of [{ distance: -1 }, { distance: 1e6 + 1 }, { distance: '9' }]) assert.deepEqual(parseDoc('set', U(2), { ...set, ...bad }), { error: 'distance' })
+})
+
+test('esercizio: measure valido o assente; weightReps e sconosciuto tornano assenti', () => {
+  const ex = { name: 'Trazioni', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const measure = (m: unknown) => (parseDoc('exercise', U(1), { ...ex, measure: m }) as unknown as { data: Record<string, unknown> }).data
+  for (const m of ['reps', 'weighted', 'assisted', 'duration', 'durationWeight', 'distanceDuration', 'weightDistance']) assert.equal(measure(m).measure, m)
+  for (const m of ['weightReps', 'altro', '', null, 5]) assert.ok(!('measure' in measure(m)), String(m))
+  assert.ok(!('measure' in (parseDoc('exercise', U(1), ex) as { data: object }).data))
+})
+
+test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {
+  const old = { date: '2026-10-01T08:00:00Z', endedAt: null, note: '', name: '', focus: '' }
+  for (const k of ['workout', 'exercise', 'template', 'set', 'record'] as const) {
+    const out = upgradeDoc(k, old) as Record<string, unknown>
+    for (const f of ['rows', 'rest', 'note2', 'superset', 'type', 'seconds', 'distance', 'measure']) assert.ok(!(f in out), `${k}.${f}`)
+  }
+})

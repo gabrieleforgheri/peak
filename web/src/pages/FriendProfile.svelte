@@ -8,7 +8,7 @@
 	import { getModel } from '../lib/store.svelte.ts'
 	import { getProfile, removeFriend, type Max, type Profile } from '../lib/social.svelte.ts'
 	import { toast } from '../lib/toast.svelte.ts'
-	import { oneRepMax } from '@common/domain.ts'
+	import { hasOneRm, oneRepMax } from '@common/domain.ts'
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
 
@@ -28,7 +28,7 @@
 	// i tuoi, per confrontare: il migliore 1RM fra i tuoi esercizi con lo stesso id
 	const mine = $derived.by(() => {
 		const out = new Map<string, number>()
-		for (const e of m.exercises) if (e.catalog && !e.isArchived && e.best) out.set(e.catalog, Math.max(out.get(e.catalog) ?? 0, ...e.records.map((r) => oneRepMax(r.weight, r.reps)), ...e.sets.filter((s) => !s.isWarmup && !s.singleArm).map((s) => oneRepMax(s.weight, s.reps))))
+		for (const e of m.exercises) if (e.catalog && !e.isArchived && e.best && hasOneRm(e.measure)) out.set(e.catalog, Math.max(out.get(e.catalog) ?? 0, ...e.records.map((r) => oneRepMax(r.weight, r.reps)), ...e.sets.filter((s) => !s.isWarmup && !s.singleArm).map((s) => oneRepMax(s.weight, s.reps))))
 		return out
 	})
 	// quanto è più forte lui di te (in % sul tuo 1RM stimato)

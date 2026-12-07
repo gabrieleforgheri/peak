@@ -141,6 +141,33 @@ export function openStore(dataDir: string) {
     return data
   }
 
+  /**
+   * Un client senza `formato` >= 2 non conosce i campi della fase 0, quindi la loro assenza non vuol dire «valore di base»:
+   * si tiene quello salvato (serie: type, seconds, distance; esercizio: measure; righe di scheda e di piano: recupero, nota,
+   * superset, e le serie previste solo se obiettivo invariato). Le righe si abbinano per esercizio, l'n-esima con l'n-esima:
+   * così riordinare o togliere righe non sposta i campi su un altro esercizio.
+   */
+  const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
+    if (!before) return
+    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure'] : []
+    for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
+    const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
+    if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return
+    type Item = Record<string, unknown>
+    const mine = data[field] as Item[], stored = before[field] as Item[], sent = raw[field] as Item[]
+    const used = new Map<unknown, number>()
+    mine.forEach((it, i) => {
+      const n = used.get(it.exercise) ?? 0
+      used.set(it.exercise, n + 1)
+      const old = stored.filter((x) => x.exercise === it.exercise)[n]
+      const was = sent[i]
+      if (!old || !was) return
+      for (const key of ['rest', 'note', 'superset']) if (!(key in was) && key in old) it[key] = old[key]
+      const sameTargets = ['sets', 'repsMin', 'repsMax', 'weight'].every((k) => it[k] === old[k])
+      if (!('rows' in was) && 'rows' in old && sameTargets) it.rows = old.rows
+    })
+  }
+
   const write = (userId: number, kind: Kind, uuid: string, data: unknown, m: number, deleted: boolean) => {
     q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, ++rev, deleted ? 1 : 0)
   }
@@ -267,8 +294,11 @@ export function openStore(dataDir: string) {
     /**
      * Ultimo scrittore vince su `m` (a parità vince chi arriva dopo). Un documento perso torna al client in
      * `rifiutati` con la versione del server: senza, un client col cursore già oltre non la vedrebbe mai.
+     * `formato`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
      */
-    push(userId: number, docs: WireDoc[], now = Date.now()): PushResult {
+    push(userId: number, docs: WireDoc[], now = Date.now(), formato?: unknown): PushResult {
+      // `formato` viene dal client: conta solo un intero >= 2 (il client conosce i campi della fase 0)
+      const nuovo = Number.isInteger(formato) && (formato as number) >= 2
       const out: PushResult = { rev: 0, rifiutati: [], scartati: [] }
       tx(() => {
         for (let d of docs) {
@@ -289,7 +319,11 @@ export function openStore(dataDir: string) {
           }
           const row = q.getDoc.get(userId, d.kind, uuid) as Record<string, unknown> | undefined
           if (row && d.m < Number(row.m)) { out.rifiutati.push(toWire(row)); continue }
-          if (data) data = keepMissing(d.kind, d.data as Record<string, unknown>, data as Record<string, unknown>, row)
+          if (data) {
+            const raw = d.data as Record<string, unknown>
+            data = keepMissing(d.kind, raw, data as Record<string, unknown>, row)
+            if (!nuovo) keepNew(d.kind, raw, data as Record<string, unknown>, row?.data ? JSON.parse(row.data as string) : null)
+          }
           write(userId, d.kind, uuid, data, d.m, d.deleted)
         }
       })

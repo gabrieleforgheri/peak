@@ -26,14 +26,70 @@ export function beats(weight: number, reps: number, other: { weight: number; rep
   return reps > other.reps
 }
 
-/** Il massimo vero: più carico, poi più ripetizioni, a parità esatta il più recente (`Exercise.bestRecord`). */
-export function bestOf<T extends { weight: number; reps: number; date: number }>(records: T[]): T | null {
+// ---- massimali per tipo di misura ----------------------------------------------------------------------------
+// Assente = 'weightReps' (peso e ripetizioni), le regole di sempre: `beats` e `bestOf` sopra non cambiano di un caso.
+
+/** I modi di misurare una serie oltre a peso e ripetizioni (che è il valore di base e non si scrive nei documenti). */
+export const MEASURES = ['reps', 'weighted', 'assisted', 'duration', 'durationWeight', 'distanceDuration', 'weightDistance'] as const
+export type Measure = (typeof MEASURES)[number]
+
+/** Una prestazione: `seconds` e `distance` (metri) assenti = non misurati. */
+export interface Perf { weight: number; reps: number; seconds?: number; distance?: number }
+
+/** Una serie vale per i massimali? Peso 0 è valido dove il peso è un'aggiunta o un aiuto (weighted, assisted). */
+export function counts(measure: Measure | undefined, p: Perf): boolean {
+  switch (measure) {
+    case undefined: return p.weight > 0 && p.reps >= 1
+    case 'weighted': case 'assisted': return p.weight >= 0 && p.reps > 0
+    case 'reps': return p.reps > 0
+    case 'duration': case 'durationWeight': return (p.seconds ?? 0) > 0
+    case 'distanceDuration': case 'weightDistance': return (p.distance ?? 0) > 0
+  }
+}
+
+/** Come `beats`, secondo il tipo di misura: `p` vale già per i massimali (`counts`); senza termine di paragone vince. */
+export function beatsFor(measure: Measure | undefined, p: Perf, other: Perf | null): boolean {
+  if (!counts(measure, p)) return false
+  if (!other) return true
+  if (measure === undefined) return beats(p.weight, p.reps, other)
+  const w = p.weight - other.weight
+  const heavier = w > EPSILON ? 1 : w < -EPSILON ? -1 : 0
+  switch (measure) {
+    case 'weighted': return heavier !== 0 ? heavier > 0 : p.reps > other.reps
+    case 'assisted': return heavier !== 0 ? heavier < 0 : p.reps > other.reps
+    case 'reps': return p.reps > other.reps
+    case 'duration': return (p.seconds ?? 0) > (other.seconds ?? 0)
+    case 'durationWeight': return heavier !== 0 ? heavier > 0 : (p.seconds ?? 0) > (other.seconds ?? 0)
+    case 'weightDistance': return heavier !== 0 ? heavier > 0 : (p.distance ?? 0) > (other.distance ?? 0)
+    case 'distanceDuration': {
+      const d = (p.distance ?? 0) - (other.distance ?? 0)
+      if (d !== 0) return d > 0
+      // stessa distanza: meno tempo; chi non ha il tempo perde contro chiunque ce l'abbia
+      const t = p.seconds ?? 0, o = other.seconds ?? 0
+      return t > 0 && (o === 0 || t < o)
+    }
+  }
+}
+
+/** Solo peso x ripetizioni (di base) e zavorra x ripetizioni hanno un 1RM stimato: per gli altri tipi non si calcola mai. */
+export const hasOneRm = (measure: Measure | undefined): boolean => measure === undefined || measure === 'weighted'
+
+/** Come `oneRepMax`, ma 0 (= nessuna stima) per i tipi di misura che non ce l'hanno. */
+export const oneRepMaxFor = (measure: Measure | undefined, weight: number, reps: number): number =>
+  hasOneRm(measure) ? oneRepMax(weight, reps) : 0
+
+/** Parità esatta: peso x ripetizioni come sempre; per gli altri tipi nessuna delle due batte l'altra. */
+const samePerf = (measure: Measure | undefined, a: Perf, b: Perf) =>
+  measure === undefined ? Math.abs(a.weight - b.weight) < EPSILON && a.reps === b.reps
+    : counts(measure, a) && counts(measure, b) && !beatsFor(measure, a, b) && !beatsFor(measure, b, a)
+
+/** Il massimo vero: più carico, poi più ripetizioni, a parità esatta il più recente (`Exercise.bestRecord`). `measure` assente = peso x ripetizioni. */
+export function bestOf<T extends Perf & { date: number }>(records: T[], measure?: Measure): T | null {
   let best: T | null = null
   for (const r of records) {
     if (!best) { best = r; continue }
-    if (beats(r.weight, r.reps, best)) { best = r; continue }
-    const same = Math.abs(r.weight - best.weight) < EPSILON && r.reps === best.reps
-    if (same && r.date > best.date) best = r
+    if (beatsFor(measure, r, best)) { best = r; continue }
+    if (samePerf(measure, r, best) && r.date > best.date) best = r
   }
   return best
 }

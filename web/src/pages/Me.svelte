@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
-	import { oneRepMax } from '@common/domain.ts'
+	import { hasOneRm, oneRepMax } from '@common/domain.ts'
 	import { medalTotals, type MedalId } from '@common/medals.ts'
 	import { topMovers, volumeByGroup, weekStart, weeklyStreak, workoutVolume, type StatWorkout } from '@common/stats.ts'
 	import { GROUP_NAMES, V, W, dateShort, delta, relDay } from '../lib/fmt.ts'
@@ -61,7 +61,7 @@
 	let liftRange = $state<Range>('all')
 
 	const liftPick = $derived.by(() => {
-		const cands = m.exercises.filter((e) => e.records.length >= 3).map((e) => ({ e, top: Math.max(...e.records.map((r) => oneRepMax(r.weight, r.reps))) }))
+		const cands = m.exercises.filter((e) => e.records.length >= 3 && hasOneRm(e.measure)).map((e) => ({ e, top: Math.max(...e.records.map((r) => oneRepMax(r.weight, r.reps))) }))
 		return cands.sort((a, b) => b.top - a.top)[0]?.e ?? null
 	})
 
