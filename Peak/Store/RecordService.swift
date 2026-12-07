@@ -59,9 +59,10 @@ enum RecordService {
                 RecordRules.SetEntry(
                     uuid: $0.uuid.uuidString, createdAt: $0.createdAt, order: $0.order, weight: $0.weight,
                     reps: $0.reps, isWarmup: $0.isWarmup, excludedFromRecords: $0.excludedFromRecords,
-                    singleArm: Limbs.lineArm(limbs, $0.singleArm)
+                    singleArm: Limbs.lineArm(limbs, $0.singleArm), seconds: $0.seconds, distance: $0.distance
                 )
-            }
+            },
+            measure: exercise.measure
         ))
 
         // Un solo record automatico per serie vincente; il resto (non più vincenti, doppioni) via.
@@ -81,11 +82,15 @@ enum RecordService {
                 let line = Limbs.lineArm(limbs, set.singleArm)
                 if record.singleArm != line { record.singleArm = line }
                 if record.date != set.createdAt { record.date = set.createdAt }
+                if record.seconds != set.seconds { record.seconds = set.seconds }
+                if record.distance != set.distance { record.distance = set.distance }
                 if record.note != note { record.note = note }
                 continue
             }
             let record = MaxRecord(weight: set.weight, reps: set.reps, date: set.createdAt, isEstimated: true, note: note, singleArm: Limbs.lineArm(limbs, set.singleArm))
             record.uuid = set.uuid
+            record.seconds = set.seconds
+            record.distance = set.distance
             context.insert(record)
             record.exercise = exercise
         }

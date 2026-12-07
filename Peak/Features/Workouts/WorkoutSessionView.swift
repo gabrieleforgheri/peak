@@ -631,7 +631,7 @@ struct WorkoutSessionView: View {
     /// Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti.
     private func update(_ template: WorkoutTemplate) {
         let known = exerciseByUUID
-        template.items = workout.items(.targets, exists: { known[$0] != nil })
+        template.items = Plan.withNewRowIds(workout.items(.targets, exists: { known[$0] != nil }))
         try? context.save()
     }
 }
@@ -983,7 +983,7 @@ private struct SetRow: View {
 
             Spacer()
 
-            if set.reps > 1 && !set.isWarmup {
+            if set.reps > 1 && !set.isWarmup && set.estimatedOneRepMax > 0 {
                 Text("≈ \(Fmt.weight(set.estimatedOneRepMax, unit: settings.unit))")
                     .font(Theme.rounded(11, .medium))
                     .foregroundStyle(Theme.textTertiary)

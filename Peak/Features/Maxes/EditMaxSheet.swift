@@ -27,11 +27,7 @@ struct EditMaxSheet: View {
     private var previousBest: MaxRecord? { singleArm ? exercise.singleArmBestRecord : exercise.bestRecord }
 
     private var isRecord: Bool {
-        MaxRanking.beats(
-            weight: weight,
-            reps: reps,
-            than: previousBest.map { (weight: $0.weight, reps: $0.reps) }
-        )
+        MaxRanking.beats(exercise.measure, MaxRanking.Perf(weight: weight, reps: reps), than: previousBest?.perf)
     }
 
     var body: some View {
@@ -112,7 +108,7 @@ struct EditMaxSheet: View {
                         .foregroundStyle(Theme.textSecondary)
                 }
 
-                if reps > 1 {
+                if reps > 1 && exercise.measure.hasOneRm {
                     Text("≈ \(Fmt.weight(estimated, unit: settings.unit)) di 1RM stimato")
                         .font(Theme.rounded(12, .medium))
                         .foregroundStyle(Theme.textTertiary)

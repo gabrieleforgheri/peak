@@ -7,6 +7,7 @@ enum Progression1RM {
 
     /// Un punto per giorno (il migliore fra massimali e serie di lavoro), dal più vecchio.
     static func points(_ exercise: Exercise) -> [Point] {
+        guard exercise.measure.hasOneRm else { return [] }
         let cal = Calendar.current
         var best: [Date: Double] = [:]
         for r in exercise.twoArmRecords { best[cal.startOfDay(for: r.date), default: 0] = max(best[cal.startOfDay(for: r.date)] ?? 0, r.estimatedOneRepMax) }

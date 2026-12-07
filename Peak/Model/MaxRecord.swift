@@ -14,6 +14,9 @@ final class MaxRecord {
     var note: String = ""
     /// Massimale a un braccio: una linea a parte, non si confronta con quella a due braccia.
     var singleArm: Bool = false
+    /// Durata in secondi e distanza in metri della serie che l'ha fatto nascere (solo i tipi di misura che li usano). nil = non misurati.
+    var seconds: Int?
+    var distance: Double?
 
     var exercise: Exercise?
 
@@ -36,7 +39,10 @@ final class MaxRecord {
         self.exercise = exercise
     }
 
+    /// 0 per gli esercizi che non hanno un 1RM (solo peso x ripetizioni e zavorra ce l'hanno).
     var estimatedOneRepMax: Double {
-        OneRepMax.estimate(weight: weight, reps: reps)
+        (exercise?.measure.hasOneRm ?? true) ? OneRepMax.estimate(weight: weight, reps: reps) : 0
     }
+
+    var perf: MaxRanking.Perf { MaxRanking.Perf(weight: weight, reps: reps, seconds: seconds, distance: distance) }
 }

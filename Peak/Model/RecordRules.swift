@@ -26,6 +26,9 @@ enum RecordRules {
         let isWarmup: Bool
         let excludedFromRecords: Bool
         var singleArm = false
+        /// Solo per i tipi di misura a tempo o a distanza (metri); per gli altri restano nil.
+        var seconds: Int?
+        var distance: Double?
     }
 
     private struct Event {
@@ -33,8 +36,7 @@ enum RecordRules {
         let isManual: Bool
         let order: Int
         let uuid: String
-        let weight: Double
-        let reps: Int
+        let perf: MaxRanking.Perf
     }
 
     /// Secondi interi, come nei backup e sul server: due eventi nello stesso secondo
@@ -48,16 +50,18 @@ enum RecordRules {
     /// escluse, peso e ripetizioni sensati): un manuale che batte il migliore lo sostituisce,
     /// una serie che lo batte è un record. `sets` va già filtrato a quelle di un allenamento
     /// che esiste ancora.
-    static func personalRecordSets(manual: [ManualRecord], sets: [SetEntry]) -> [String] {
+    /// `measure`: come si misura l'esercizio (di base peso x ripetizioni, le regole di sempre).
+    static func personalRecordSets(manual: [ManualRecord], sets: [SetEntry], measure: Measure = .weightReps) -> [String] {
         var records: [String] = []
         // Due linee separate: il peso a un braccio (sul singolo manico) non si confronta con quello a due braccia.
         for singleArm in [false, true] {
             var events = manual.filter { $0.singleArm == singleArm }.map {
-                Event(time: floorSeconds($0.date), isManual: true, order: 0, uuid: $0.uuid, weight: $0.weight, reps: $0.reps)
+                Event(time: floorSeconds($0.date), isManual: true, order: 0, uuid: $0.uuid, perf: .init(weight: $0.weight, reps: $0.reps))
             }
-            for set in sets where set.singleArm == singleArm && !set.isWarmup && !set.excludedFromRecords && set.weight > 0 && set.reps >= 1 {
-                events.append(Event(time: floorSeconds(set.createdAt), isManual: false, order: set.order,
-                                    uuid: set.uuid, weight: set.weight, reps: set.reps))
+            for set in sets where set.singleArm == singleArm && !set.isWarmup && !set.excludedFromRecords {
+                let perf = MaxRanking.Perf(weight: set.weight, reps: set.reps, seconds: set.seconds, distance: set.distance)
+                guard MaxRanking.counts(measure, perf) else { continue }
+                events.append(Event(time: floorSeconds(set.createdAt), isManual: false, order: set.order, uuid: set.uuid, perf: perf))
             }
             events.sort { a, b in
                 if a.time != b.time { return a.time < b.time }
@@ -66,9 +70,9 @@ enum RecordRules {
                 return a.uuid < b.uuid
             }
 
-            var best: (weight: Double, reps: Int)?
-            for event in events where MaxRanking.beats(weight: event.weight, reps: event.reps, than: best) {
-                best = (event.weight, event.reps)
+            var best: MaxRanking.Perf?
+            for event in events where MaxRanking.beats(measure, event.perf, than: best) {
+                best = event.perf
                 if !event.isManual { records.append(event.uuid) }
             }
         }

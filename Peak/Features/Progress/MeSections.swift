@@ -258,6 +258,7 @@ struct LiftChartCard: View {
     }
 
     private var points: [(date: Date, oneRm: Double)] {
+        guard exercise.measure.hasOneRm else { return [] }
         let cutoff = activeRange.days.map { Date().addingTimeInterval(-$0 * 86_400) }
         return exercise.recordsByDateDesc
             .filter { cutoff == nil || $0.date >= cutoff! }

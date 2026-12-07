@@ -206,7 +206,7 @@ struct ExerciseDetailView: View {
                                         DeltaBadge(percent: (best.weight - previous) / previous * 100)
                                     }
                                 }
-                                if best.reps > 1 {
+                                if best.reps > 1 && best.estimatedOneRepMax > 0 {
                                     Text("≈ \(Fmt.weight(best.estimatedOneRepMax, unit: settings.unit)) di 1RM stimato")
                                         .font(Theme.rounded(11, .medium))
                                         .foregroundStyle(Theme.textTertiary)
@@ -445,7 +445,7 @@ struct ExerciseDetailView: View {
 
                         Spacer()
 
-                        if record.reps > 1 {
+                        if record.reps > 1 && record.estimatedOneRepMax > 0 {
                             Text("≈ \(Fmt.weight(record.estimatedOneRepMax, unit: settings.unit))")
                                 .font(Theme.rounded(12, .semibold))
                                 .foregroundStyle(Theme.textTertiary)

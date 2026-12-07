@@ -8,8 +8,11 @@ struct Vector: Decodable {
     struct Set: Decodable {
         let uuid: String; let exercise: String?; let workout: String; let weight: Double; let reps: Int
         let order: Int; let at: String; let isWarmup: Bool?; let noRecord: Bool?; let singleArm: Bool?
+        let seconds: Int?; let distance: Double?
     }
     let name: String
+    /// Solo in records-measure.json: il tipo di misura degli esercizi del caso (assente = peso x ripetizioni).
+    let measure: String?
     let workouts: [String]
     let manual: [Manual]
     let sets: [Set]
@@ -25,33 +28,43 @@ func date(_ text: String) -> Date {
     return withMs.date(from: text) ?? plain.date(from: text)!
 }
 
-let path = CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : "common/fixtures/records.json"
-let vectors = try JSONDecoder().decode([Vector].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+let args = CommandLine.arguments
+func argument(_ i: Int, _ fallback: String) -> String { args.count > i ? args[i] : fallback }
 
+// Record: records.json (peso x ripetizioni, mai cambiato) e records-measure.json (gli altri tipi di misura).
 var failed = 0
-for vector in vectors {
-    let live = Swift.Set(vector.workouts)
-    var exercises = Swift.Set<String>()
-    vector.manual.forEach { exercises.insert($0.exercise) }
-    vector.sets.compactMap(\.exercise).forEach { exercises.insert($0) }
+for (label, path) in [("", argument(1, "common/fixtures/records.json")), ("misura: ", argument(5, "common/fixtures/records-measure.json"))] {
+    let vectors = try JSONDecoder().decode([Vector].self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+    var failedHere = 0
+    for vector in vectors {
+        let live = Swift.Set(vector.workouts)
+        var exercises = Swift.Set<String>()
+        vector.manual.forEach { exercises.insert($0.exercise) }
+        vector.sets.compactMap(\.exercise).forEach { exercises.insert($0) }
+        // un valore sconosciuto non esiste nelle fixture: sarebbe un errore di battitura, non un caso da accettare in silenzio
+        if let m = vector.measure, Measure(rawValue: m) == nil { print("FAIL  \(label)\(vector.name): tipo di misura \(m) sconosciuto"); failedHere += 1; continue }
+        let measure = Measure(raw: vector.measure)
 
-    var got: [String] = []
-    for exercise in exercises {
-        let manual = vector.manual.filter { $0.exercise == exercise }
-            .map { RecordRules.ManualRecord(uuid: $0.uuid, date: date($0.at), weight: $0.weight, reps: $0.reps, singleArm: $0.singleArm ?? false) }
-        let sets = vector.sets.filter { $0.exercise == exercise && live.contains($0.workout) }
-            .map { RecordRules.SetEntry(uuid: $0.uuid, createdAt: date($0.at), order: $0.order, weight: $0.weight, reps: $0.reps,
-                                        isWarmup: $0.isWarmup ?? false, excludedFromRecords: $0.noRecord ?? false, singleArm: $0.singleArm ?? false) }
-        got += RecordRules.personalRecordSets(manual: manual, sets: sets)
+        var got: [String] = []
+        for exercise in exercises {
+            let manual = vector.manual.filter { $0.exercise == exercise }
+                .map { RecordRules.ManualRecord(uuid: $0.uuid, date: date($0.at), weight: $0.weight, reps: $0.reps, singleArm: $0.singleArm ?? false) }
+            let sets = vector.sets.filter { $0.exercise == exercise && live.contains($0.workout) }
+                .map { RecordRules.SetEntry(uuid: $0.uuid, createdAt: date($0.at), order: $0.order, weight: $0.weight, reps: $0.reps,
+                                            isWarmup: $0.isWarmup ?? false, excludedFromRecords: $0.noRecord ?? false, singleArm: $0.singleArm ?? false,
+                                            seconds: $0.seconds, distance: $0.distance) }
+            got += RecordRules.personalRecordSets(manual: manual, sets: sets, measure: measure)
+        }
+        if got.sorted() == vector.pr.sorted() {
+            print("  ok  \(label)\(vector.name)")
+        } else {
+            failedHere += 1
+            print("FAIL  \(label)\(vector.name): attesi \(vector.pr.sorted()), ottenuti \(got.sorted())")
+        }
     }
-    if got.sorted() == vector.pr.sorted() {
-        print("  ok  \(vector.name)")
-    } else {
-        failed += 1
-        print("FAIL  \(vector.name): attesi \(vector.pr.sorted()), ottenuti \(got.sorted())")
-    }
+    failed += failedHere
+    print(failedHere == 0 ? "\n\(vectors.count) vettori passati (\(path))." : "\n\(failedHere) vettori falliti (\(path)).")
 }
-print(failed == 0 ? "\n\(vectors.count) vettori passati." : "\n\(failed) vettori falliti.")
 
 // Doppia progressione: stesso file di common/domain.test.ts.
 struct ProgressionVector: Decodable {
@@ -64,7 +77,7 @@ struct ProgressionVector: Decodable {
     let expected: Expected?
 }
 
-let progressionPath = CommandLine.arguments.count > 2 ? CommandLine.arguments[2] : "common/fixtures/progression.json"
+let progressionPath = argument(2, "common/fixtures/progression.json")
 let progressionVectors = try JSONDecoder().decode([ProgressionVector].self, from: Data(contentsOf: URL(fileURLWithPath: progressionPath)))
 var progressionFailed = 0
 for vector in progressionVectors {
@@ -88,7 +101,7 @@ struct StatsVector: Decodable {
     let expected: [String: Double]
 }
 
-let statsPath = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : "common/fixtures/stats.json"
+let statsPath = argument(3, "common/fixtures/stats.json")
 let statsVectors = try JSONDecoder().decode([StatsVector].self, from: Data(contentsOf: URL(fileURLWithPath: statsPath)))
 var statsFailed = 0
 for vector in statsVectors {
@@ -101,4 +114,89 @@ for vector in statsVectors {
     }
 }
 print(statsFailed == 0 ? "\n\(statsVectors.count) vettori di serie per muscolo passati." : "\n\(statsFailed) vettori di serie per muscolo falliti.")
-exit(failed + progressionFailed + statsFailed == 0 ? 0 : 1)
+// Serie previste: stesso file di common/plan.test.ts (common/fixtures/plan.json).
+struct PlanFixture: Decodable {
+    struct Summary: Decodable { let name: String; let rows: [PlanRow]; let expected: Expected }
+    struct Expected: Decodable { let sets: Int; let repsMin: Int; let repsMax: Int; let weight: Double? }
+    struct Expand: Decodable { let name: String; let item: TemplateItem; let ids: [UUID]; let expected: [PlanRow] }
+    struct Copy: Decodable { let name: String; let ids: [UUID]; let items: [TemplateItem]; let expected: [TemplateItem] }
+    struct Targets: Decodable { let name: String; let item: TemplateItem; let targets: Expected; let expected: TemplateItem }
+    let summary: [Summary]
+    let expand: [Expand]
+    let copy: [Copy]
+    let targets: [Targets]
+}
+
+var planFailed = 0
+var planTotal = 0
+func planCheck(_ name: String, _ ok: Bool, _ detail: @autoclosure () -> String = "") {
+    planTotal += 1
+    if ok { print("  ok  piano: \(name)") } else { planFailed += 1; print("FAIL  piano: \(name) \(detail())") }
+}
+
+let planPath = argument(4, "common/fixtures/plan.json")
+let plan = try JSONDecoder().decode(PlanFixture.self, from: Data(contentsOf: URL(fileURLWithPath: planPath)))
+for c in plan.summary {
+    let got = Plan.summarizeRows(c.rows)
+    planCheck("campi vecchi dalle righe: \(c.name)", got == Plan.Targets(sets: c.expected.sets, repsMin: c.expected.repsMin, repsMax: c.expected.repsMax, weight: c.expected.weight), "\(got)")
+}
+for c in plan.expand { planCheck("riga espansa: \(c.name)", Plan.expandItem(c.item, ids: c.ids) == c.expected) }
+for c in plan.copy {
+    var k = 0
+    let got = Plan.withNewRowIds(c.items, newId: { defer { k += 1 }; return c.ids[k] })
+    planCheck("copia con id nuovi: \(c.name)", got == c.expected)
+}
+for c in plan.targets {
+    let t = Plan.Targets(sets: c.targets.sets, repsMin: c.targets.repsMin, repsMax: c.targets.repsMax, weight: c.targets.weight)
+    planCheck("obiettivo cambiato: \(c.name)", Plan.withTargets(c.item, t) == c.expected)
+}
+
+// Una riga senza i campi nuovi si codifica byte per byte come prima di loro: la sincronizzazione confronta gli hash dei
+// documenti, e se cambiassero tutti i documenti con un piano o una scheda verrebbero rimandati al server con `m` = adesso.
+let oldItem = TemplateItem(exercise: UUID(uuidString: "00000000-0000-4000-8000-000000000900")!, sets: 3, repsMin: 8, repsMax: 10, weight: 60)
+let oldBlank = TemplateItem(exercise: UUID(uuidString: "00000000-0000-4000-8000-000000000901")!)
+let encoder = JSONEncoder()
+encoder.outputFormatting = [.sortedKeys]
+let diskBytes = String(decoding: try encoder.encode([oldItem, oldBlank]), as: UTF8.self)
+planCheck("byte invariati: disco", diskBytes == #"[{"exercise":"00000000-0000-4000-8000-000000000900","repsMax":10,"repsMin":8,"sets":3,"weight":60},{"exercise":"00000000-0000-4000-8000-000000000901","repsMax":0,"repsMin":0,"sets":0}]"#, diskBytes)
+let docBytes = String(decoding: try JSONSerialization.data(withJSONObject: TemplateItems.json([oldItem, oldBlank]), options: [.sortedKeys]), as: UTF8.self)
+planCheck("byte invariati: documento", docBytes == #"[{"exercise":"00000000-0000-4000-8000-000000000900","repsMax":10,"repsMin":8,"sets":3,"weight":60},{"exercise":"00000000-0000-4000-8000-000000000901","repsMax":0,"repsMin":0,"sets":0,"weight":null}]"#, docBytes)
+planCheck("un vecchio testo su disco si legge ancora", TemplateItems.decode(diskBytes) == [oldItem, oldBlank])
+
+// Andata e ritorno del documento con tutti i campi nuovi, e valori di base che non si scrivono.
+var rich = oldItem
+rich.rows = [PlanRow(id: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!, type: .warmup, weight: 20, repsMin: 10, repsMax: 10),
+             PlanRow(id: UUID(uuidString: "00000000-0000-4000-8000-000000000002")!, type: .drop, weight: nil, repsMin: 0, repsMax: 0, seconds: 45, distance: 400)]
+rich.rest = 0
+rich.note = "piano"
+rich.superset = 2
+let richDoc = TemplateItems.json([rich])
+planCheck("documento: campi nuovi presenti", (richDoc[0]["rest"] as? Int) == 0 && (richDoc[0]["superset"] as? Int) == 2 && (richDoc[0]["note"] as? String) == "piano" && (richDoc[0]["rows"] as? [Any])?.count == 2)
+planCheck("documento: andata e ritorno", TemplateItems.parse(richDoc) == [rich])
+planCheck("disco: andata e ritorno", TemplateItems.decode(TemplateItems.encode([rich])) == [rich])
+var empty = oldItem
+empty.rows = []
+empty.note = ""
+planCheck("righe vuote e nota vuota non si scrivono", TemplateItems.json([empty])[0].keys.sorted() == ["exercise", "repsMax", "repsMin", "sets", "weight"])
+planCheck("un tipo di riga sconosciuto si legge normale", TemplateItems.decode(#"[{"exercise":"00000000-0000-4000-8000-000000000900","sets":1,"repsMin":1,"repsMax":1,"rows":[{"id":"00000000-0000-4000-8000-000000000001","type":"nuovo","repsMin":1,"repsMax":1}]}]"#).first?.rows?.first?.type == .normal)
+
+// Prima sincronizzazione dopo l'aggiornamento: le righe locali (senza campi nuovi) riprendono quelli del server, senza toccare il resto.
+let ex = oldItem.exercise
+var server = [rich, rich]
+server[1].note = "seconda"; server[1].rest = 30; server[1].rows = nil
+let localEdited = [TemplateItem(exercise: ex, sets: 3, repsMin: 8, repsMax: 10, weight: 60), TemplateItem(exercise: ex, sets: 5, repsMin: 8, repsMax: 10, weight: 60), TemplateItem(exercise: oldBlank.exercise)]
+let filled = Plan.fillingNewFields(localEdited, from: server)
+planCheck("riprende recupero, nota e superset dal server, l'n-esima con l'n-esima", filled[0].note == "piano" && filled[0].rest == 0 && filled[0].superset == 2 && filled[1].note == "seconda" && filled[1].rest == 30)
+planCheck("riprende le serie previste solo se l'obiettivo è invariato", filled[0].rows == rich.rows && filled[1].rows == nil)
+planCheck("non inventa nulla per una riga che sul server non c'è", filled[2] == localEdited[2])
+var mine = localEdited[0]
+mine.note = "scritta qui"
+planCheck("non sovrascrive ciò che c'è già", Plan.fillingNewFields([mine], from: server)[0].note == "scritta qui")
+planCheck("hasNewFields", TemplateItems.hasNewFields(richDoc) && !TemplateItems.hasNewFields(TemplateItems.json([oldItem])))
+
+// Tipo di misura e 1RM: solo peso x ripetizioni e zavorra ne hanno uno.
+planCheck("1RM solo per peso x ripetizioni e zavorra", Measure.allCases.filter(\.hasOneRm) == [.weightReps, .weighted])
+planCheck("tipo di misura assente o sconosciuto = di base", Measure(raw: nil) == .weightReps && Measure(raw: "boh") == .weightReps && Measure.weightReps.stored == nil && Measure.duration.stored == "duration")
+print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
+
+exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)

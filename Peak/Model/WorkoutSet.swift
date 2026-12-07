@@ -19,6 +19,12 @@ final class WorkoutSet {
     /// Serie fatta con un braccio solo: il peso è quello sul singolo manico, le ripetizioni sono per lato.
     /// Conta solo sui macchinari che si fanno in tutti e due i modi (`Limbs.either`): lì ha una linea di massimali a parte.
     var singleArm: Bool = false
+    /// Tipo della serie: "" = normale, "failure" o "drop" (vedi `SetType`). Il riscaldamento resta `isWarmup`.
+    var typeRaw: String = ""
+    /// Durata in secondi, per gli esercizi misurati a tempo. nil = non misurata.
+    var seconds: Int?
+    /// Distanza in metri, per gli esercizi misurati a distanza. nil = non misurata.
+    var distance: Double?
 
     var exercise: Exercise?
     var workout: Workout?
@@ -48,7 +54,15 @@ final class WorkoutSet {
     /// Peso × ripetizioni, come l'attrezzo: un arto o due non cambia il conto.
     var volume: Double { weight * Double(reps) }
 
+    var perf: MaxRanking.Perf { MaxRanking.Perf(weight: weight, reps: reps, seconds: seconds, distance: distance) }
+
+    var type: SetType {
+        get { SetType(raw: typeRaw) }
+        set { typeRaw = newValue.stored }
+    }
+
+    /// 0 per gli esercizi che non hanno un 1RM (solo peso x ripetizioni e zavorra ce l'hanno).
     var estimatedOneRepMax: Double {
-        OneRepMax.estimate(weight: weight, reps: reps)
+        (exercise?.measure.hasOneRm ?? true) ? OneRepMax.estimate(weight: weight, reps: reps) : 0
     }
 }

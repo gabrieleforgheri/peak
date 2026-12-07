@@ -47,6 +47,8 @@ final class Exercise {
     var perSide: Bool = false
     /// Come si fa: "both", "one" o "either" (vedi `Limbs`). nil = di base (catalogo o nome): non si scrive nulla finché non lo scegli.
     var limbsRaw: String?
+    /// Come si misura una serie (vedi `Measure`). nil = peso x ripetizioni, il valore di base: non si scrive nulla.
+    var measureRaw: String?
 
     @Relationship(deleteRule: .cascade, inverse: \MaxRecord.exercise)
     var records: [MaxRecord]? = []
@@ -69,6 +71,11 @@ final class Exercise {
         self.notes = notes
         self.sortIndex = sortIndex
         self.createdAt = Date()
+    }
+
+    var measure: Measure {
+        get { Measure(raw: measureRaw) }
+        set { measureRaw = newValue.stored }
     }
 
     var muscleGroup: MuscleGroup {
@@ -141,20 +148,14 @@ final class Exercise {
 
     /// Il massimo vero fatto sul macchinario (vedi `MaxRanking`), a due braccia:
     /// più carico, poi più ripetizioni, a parità il più recente.
-    var bestRecord: MaxRecord? { Self.best(of: twoArmRecords) }
+    var bestRecord: MaxRecord? { Self.best(of: twoArmRecords, measure: measure) }
 
     /// Lo stesso, per la linea a un braccio.
-    var singleArmBestRecord: MaxRecord? { Self.best(of: singleArmRecords) }
+    var singleArmBestRecord: MaxRecord? { Self.best(of: singleArmRecords, measure: measure) }
 
-    private static func best(of records: [MaxRecord]) -> MaxRecord? {
-        records.reduce(nil) { best, record in
-            guard let best else { return record }
-            if MaxRanking.beats(weight: record.weight, reps: record.reps, than: (best.weight, best.reps)) {
-                return record
-            }
-            let samePerformance = abs(record.weight - best.weight) < MaxRanking.epsilon && record.reps == best.reps
-            return samePerformance && record.date > best.date ? record : best
-        }
+    /// Il migliore di una lista di massimali, secondo il tipo di misura (di base peso x ripetizioni: le regole di sempre).
+    static func best(of records: [MaxRecord], measure: Measure = .weightReps) -> MaxRecord? {
+        MaxRanking.best(of: records, measure: measure, perf: \.perf, date: \.date)
     }
 
     /// Massimale attuale in kg: il carico vero sollevato, non una stima.
@@ -180,6 +181,7 @@ final class Exercise {
     /// Prossimo carico consigliato secondo la doppia progressione, calcolato
     /// sull'ultima sessione **conclusa** in cui hai fatto serie allenanti qui.
     func progression(range: ClosedRange<Int>, unit: WeightUnit = .kg) -> Progression.Suggestion? {
+        guard measure.hasOneRm else { return nil }
         let working = setList.filter { !$0.isWarmup && $0.workout?.endedAt != nil }
         guard let last = working.compactMap(\.workout).max(by: { $0.date < $1.date }) else { return nil }
         // una sessione con serie a due e a un arto: si ragiona sulla linea dell'ultima serie fatta (i pesi non si mescolano)

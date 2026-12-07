@@ -129,14 +129,7 @@ struct AddSetSheet: View {
         if case let .edit(set) = mode {
             // il confronto è dentro la propria linea: a un braccio solo con i massimali a un braccio
             let others = (singleArm ? exercise.singleArmRecords : exercise.twoArmRecords).filter { $0.uuid != set.uuid }
-            return others.reduce(nil) { best, record in
-                guard let best else { return record }
-                if MaxRanking.beats(weight: record.weight, reps: record.reps, than: (best.weight, best.reps)) {
-                    return record
-                }
-                let samePerformance = abs(record.weight - best.weight) < MaxRanking.epsilon && record.reps == best.reps
-                return samePerformance && record.date > best.date ? record : best
-            }
+            return Exercise.best(of: others, measure: exercise.measure)
         }
         return singleArm ? exercise.singleArmBestRecord : exercise.bestRecord
     }
@@ -150,11 +143,7 @@ struct AddSetSheet: View {
 
     private var isRecord: Bool {
         guard !isWarmup else { return false }
-        return MaxRanking.beats(
-            weight: weight,
-            reps: reps,
-            than: referenceRecord.map { (weight: $0.weight, reps: $0.reps) }
-        )
+        return MaxRanking.beats(exercise.measure, MaxRanking.Perf(weight: weight, reps: reps), than: referenceRecord?.perf)
     }
 
     var body: some View {
@@ -276,7 +265,7 @@ struct AddSetSheet: View {
                                     .foregroundStyle(isRecord ? Theme.positive : Theme.textPrimary)
                                     .contentTransition(.numericText())
                                     .animation(.snappy, value: reference)
-                                if reps > 1 {
+                                if reps > 1 && exercise.measure.hasOneRm {
                                     Text("questa serie ≈ \(Fmt.weight(estimated, unit: settings.unit)) di 1RM")
                                         .font(Theme.rounded(11, .medium))
                                         .foregroundStyle(Theme.textTertiary)
@@ -440,7 +429,7 @@ struct AddSetSheet: View {
 
     private func bestSet(_ sets: [WorkoutSet]) -> WorkoutSet {
         sets.dropFirst().reduce(sets[0]) { best, candidate in
-            MaxRanking.beats(weight: candidate.weight, reps: candidate.reps, than: (best.weight, best.reps)) ? candidate : best
+            MaxRanking.beats(exercise.measure, candidate.perf, than: best.perf) ? candidate : best
         }
     }
 
@@ -475,7 +464,7 @@ struct AddSetSheet: View {
                     if prev.isPersonalRecord { PRBadge() }
                 }
                 Spacer()
-                if prev.reps > 1 {
+                if prev.reps > 1 && exercise.measure.hasOneRm {
                     Text("≈ \(Fmt.weight(prev.estimatedOneRepMax, unit: settings.unit))")
                         .font(Theme.rounded(12, .medium))
                         .foregroundStyle(Theme.textTertiary)
