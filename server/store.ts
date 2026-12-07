@@ -148,12 +148,12 @@ export function openStore(dataDir: string) {
   /**
    * Un client senza `formato` >= 2 non conosce i campi della fase 0, quindi la loro assenza non vuol dire «valore di base»:
    * si tiene quello salvato (serie: type, seconds, distance; esercizio: measure; righe di scheda e di piano: recupero, nota,
-   * superset, e le serie previste solo se obiettivo invariato). Le righe si abbinano per esercizio, l'n-esima con l'n-esima:
+   * superset, today, e le serie previste solo se obiettivo invariato). Le righe si abbinano per esercizio, l'n-esima con l'n-esima:
    * così riordinare o togliere righe non sposta i campi su un altro esercizio.
    */
   const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
     if (!before) return
-    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure'] : []
+    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff'] : []
     for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return
@@ -166,7 +166,7 @@ export function openStore(dataDir: string) {
       const old = stored.filter((x) => x.exercise === it.exercise)[n]
       const was = sent[i]
       if (!old || !was) return
-      for (const key of ['rest', 'note', 'superset']) if (!(key in was) && key in old) it[key] = old[key]
+      for (const key of ['rest', 'note', 'superset', 'today']) if (!(key in was) && key in old) it[key] = old[key]
       const sameTargets = ['sets', 'repsMin', 'repsMax', 'weight'].every((k) => it[k] === old[k])
       if (!('rows' in was) && 'rows' in old && sameTargets) it.rows = old.rows
     })

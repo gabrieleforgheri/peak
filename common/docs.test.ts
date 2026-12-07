@@ -165,10 +165,37 @@ test('esercizio: measure valido o assente; weightReps e sconosciuto tornano asse
   assert.ok(!('measure' in (parseDoc('exercise', U(1), ex) as { data: object }).data))
 })
 
+// ---- campi della fase 1: nota di oggi, timer spento per un macchinario, impostazioni dell'allenamento ---------------------------------
+
+test('fase 1: today si tiene, vuoto o assente sparisce, oltre 500 fa fallire il documento', () => {
+  assert.equal(cleanItems([{ ...item, today: 'seggiolino al 4' }])![0].today, 'seggiolino al 4')
+  for (const v of ['', null, undefined]) assert.ok(!('today' in cleanItems([{ ...item, today: v }])![0]), String(v))
+  assert.equal(cleanItems([{ ...item, today: 'x'.repeat(501) }]), null)
+  assert.equal(cleanItems([{ ...item, today: 5 }]), null)
+  const w = parseDoc('workout', U(9), { date: '2026-10-01T08:00:00Z', plan: [{ ...item, today: 'oggi' }] }) as { data: { plan: { today?: string }[] } }
+  assert.equal(w.data.plan[0].today, 'oggi')
+})
+
+test('fase 1: esercizio, restOff solo se vero; falso e altro tornano assenti', () => {
+  const ex = { name: 'Trazioni', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (v: unknown) => (parseDoc('exercise', U(1), { ...ex, restOff: v }) as unknown as { data: Record<string, unknown> }).data
+  assert.equal(data(true).restOff, true)
+  for (const v of [false, 0, 'true', null, undefined]) assert.ok(!('restOff' in data(v)), String(v))
+})
+
+test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro valore di base', () => {
+  assert.deepEqual([SETTING_DEFAULTS.rpeEnabled, SETTING_DEFAULTS.previousFrom, SETTING_DEFAULTS.supersetScroll], [false, 'any', true])
+  const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })
+  assert.equal(v('rpeEnabled', true).data!.value, true)
+  assert.equal(v('supersetScroll', false).data!.value, false)
+  assert.equal(v('previousFrom', 'template').data!.value, 'template')
+  for (const [k, bad] of [['rpeEnabled', 'sì'], ['supersetScroll', 1], ['previousFrom', 'altro'], ['previousFrom', '']] as const) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
+})
+
 test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {
   const old = { date: '2026-10-01T08:00:00Z', endedAt: null, note: '', name: '', focus: '' }
   for (const k of ['workout', 'exercise', 'template', 'set', 'record'] as const) {
     const out = upgradeDoc(k, old) as Record<string, unknown>
-    for (const f of ['rows', 'rest', 'note2', 'superset', 'type', 'seconds', 'distance', 'measure']) assert.ok(!(f in out), `${k}.${f}`)
+    for (const f of ['rows', 'rest', 'note2', 'superset', 'today', 'restOff', 'type', 'seconds', 'distance', 'measure']) assert.ok(!(f in out), `${k}.${f}`)
   }
 })

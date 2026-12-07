@@ -122,6 +122,21 @@ test('client nuovo: gli elementi assenti si cancellano anche in una scheda con a
   assert.deepEqual(stored('template', U(47)).data!.items, [item(1)])
 })
 
+test('fase 1, client vecchio: la nota di oggi e il timer spento di un macchinario non spariscono', () => {
+  const tdy = (n: number) => ({ ...plus(n), today: 'oggi seggiolino 4' })
+  send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [tdy(1), tdy(2)] }, T0)], 2)
+  send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', note: 'x', plan: [item(2), item(1)] }, T0 + 1)])
+  assert.deepEqual(stored('workout', U(70)).data!.plan, [tdy(2), tdy(1)], 'la nota segue l\'esercizio')
+  send([doc('exercise', U(71), { ...ex, restOff: true }, T0)], 2)
+  send([doc('exercise', U(71), { ...ex, name: 'Trazioni 2' }, T0 + 1)])
+  assert.deepEqual([stored('exercise', U(71)).data!.name, stored('exercise', U(71)).data!.restOff], ['Trazioni 2', true])
+  // un client nuovo che la toglie la toglie davvero
+  send([doc('exercise', U(71), ex, T0 + 2)], 2)
+  assert.ok(!('restOff' in stored('exercise', U(71)).data!))
+  send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [plus(1)] }, T0 + 2)], 2)
+  assert.ok(!('today' in stored('workout', U(70)).data!.plan[0]))
+})
+
 test('documento cancellato: non c\'è niente da tenere', () => {
   send([doc('set', U(50), { ...set, type: 'drop' }, T0)], 2)
   send([doc('set', U(50), null, T0 + 1, true)])

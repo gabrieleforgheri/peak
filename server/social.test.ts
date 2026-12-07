@@ -237,13 +237,13 @@ test('amico: della scheda vede solo esercizio, serie e ripetizioni; nota, recupe
   const t = Date.now()
   const docs = [
     { kind: 'exercise', uuid: U(1), m: t, deleted: false, data: { name: 'Panca', muscleGroup: 'petto', notes: 'segreto', incrementStep: 5, sortIndex: 0, isArchived: false, createdAt: iso(t - DAY), catalog: 'bench-press-barbell' } },
-    { kind: 'template', uuid: U(2), m: t, deleted: false, data: { name: 'Push', sortIndex: 0, createdAt: iso(t - DAY), items: [{ exercise: U(1), sets: 2, repsMin: 8, repsMax: 10, weight: 60, note: 'privata', rest: 90, superset: 1,
+    { kind: 'template', uuid: U(2), m: t, deleted: false, data: { name: 'Push', sortIndex: 0, createdAt: iso(t - DAY), items: [{ exercise: U(1), sets: 2, repsMin: 8, repsMax: 10, weight: 60, note: 'privata', today: 'riservata', rest: 90, superset: 1,
       rows: [{ id: U(10), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }, { id: U(11), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }] }] } },
   ]
   assert.deepEqual(((await (await call('/api/sync', nel.h, { body: { docs, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [])
   const view = await (await call(`/api/amici/${nel.user.id}`, max.h)).json() as { templates: { rows: object[] }[] }
   assert.deepEqual(view.templates[0].rows, [{ catalog: 'bench-press-barbell', name: 'Panca', sets: 2, repsMin: 8, repsMax: 10 }])
-  assert.ok(!JSON.stringify(view).includes('privata') && !JSON.stringify(view).includes('segreto'))
+  assert.ok(!JSON.stringify(view).includes('privata') && !JSON.stringify(view).includes('segreto') && !JSON.stringify(view).includes('riservata'))
 })
 
 test('sesso e anno di nascita (livello di forza) non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {

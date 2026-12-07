@@ -260,7 +260,7 @@ const row = (n: number, extra: object = {}) => ({ id: U(700 + n), type: 'normal'
 function phase0(): BackupFile {
   const item = (n: number, extra: object) => ({ exerciseUUID: U(n), sets: 2, repsMin: 8, repsMax: 10, weight: 60, ...extra })
   const plan = [
-    item(1, { rows: [row(1), row(2, { type: 'warmup', weight: undefined, repsMin: 0, repsMax: 0, seconds: 30, distance: 12.5 })], rest: 0, note: 'piano', superset: 2 }),
+    item(1, { rows: [row(1), row(2, { type: 'warmup', weight: undefined, repsMin: 0, repsMax: 0, seconds: 30, distance: 12.5 })], rest: 0, note: 'piano', superset: 2, today: 'solo oggi' }),
     item(2, { rest: 90 }),
   ]
   return {
@@ -268,7 +268,7 @@ function phase0(): BackupFile {
     exercises: [
       { uuid: U(1), name: 'Corsa', muscleGroup: 'gambe', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'distanceDuration', records: [] },
       { uuid: U(2), name: 'Plank', muscleGroup: 'core', notes: '', incrementStep: 1, sortIndex: 1, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'duration', records: [] },
-      { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', records: [] },
+      { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', restOff: true, records: [] },
     ],
     workouts: [{ uuid: U(10), date: '2026-09-10T09:30:00Z', endedAt: '2026-09-10T10:30:00Z', note: '', focus: '', name: 'Misto', plan, sets: [
       { uuid: U(20), exerciseUUID: U(1), weight: 0, reps: 0, isWarmup: false, order: 0, createdAt: '2026-09-10T10:00:00Z', isPersonalRecord: true, seconds: 300, distance: 1000.5 },
@@ -288,10 +288,11 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     const ex = (n: number) => live.find((d) => d.uuid === U(n))!.data as Record<string, any>
     assert.deepEqual([ex(1).measure, ex(2).measure, 'measure' in ex(3)], ['distanceDuration', 'duration', false])
     assert.deepEqual(['type', 'seconds', 'distance'].map((k) => ex(20)[k]), [undefined, 300, 1000.5])
+    assert.deepEqual([ex(3).restOff, 'restOff' in ex(1)], [true, false])
     assert.equal(ex(22).type, 'drop')
     const plan = ex(10).plan as Record<string, any>[]
     assert.deepEqual(plan[0].rows[1], { id: U(702), type: 'warmup', weight: null, repsMin: 0, repsMax: 0, seconds: 30, distance: 12.5 })
-    assert.deepEqual([plan[0].rest, plan[0].note, plan[0].superset, plan[1].rest, 'rows' in plan[1], 'note' in plan[1]], [0, 'piano', 2, 90, false, false])
+    assert.deepEqual([plan[0].rest, plan[0].note, plan[0].superset, plan[0].today, plan[1].rest, 'rows' in plan[1], 'note' in plan[1], 'today' in plan[1]], [0, 'piano', 2, 'solo oggi', 90, false, false, false])
     assert.deepEqual(ex(30).items, plan)
 
     const out = exportBackup(live, photoOf(s, uid), Date.parse('2026-10-14T12:00:00Z'))
@@ -328,14 +329,14 @@ test('backup: un file senza i campi nuovi si importa con i valori di base, e non
     file.workouts[0].plan = file.templates[0].items
     s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
     const text = JSON.stringify(s.live(uid))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset']) assert.ok(!text.includes(k), k)
+    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!text.includes(k), k)
     for (const d of s.live(uid)) {
       const o = d.data as unknown as Record<string, unknown>
       for (const k of ['measure', 'seconds', 'distance', 'type']) assert.ok(!(k in o), `${d.kind}.${k}`)
       if (d.kind === 'template') assert.deepEqual(o.items, [{ exercise: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }])
     }
     const out = serializeBackup(exportBackup(s.live(uid), photoOf(s, uid), 0))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset']) assert.ok(!out.includes(k), k)
+    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!out.includes(k), k)
   } finally { done() }
 })
 

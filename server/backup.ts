@@ -33,11 +33,13 @@ export interface ExerciseDTO {
   muscles?: string[]; view?: string; barWeight?: number; weightDisplay?: string; plateLoaded?: boolean; perSide?: boolean; limbs?: string
   /** Come si misura una serie; assente = peso x ripetizioni. */
   measure?: string; records: RecordDTO[]
+  /** Timer di recupero spento per questo macchinario; assente = acceso. */
+  restOff?: boolean
 }
 /** Una serie prevista (stessi nomi del formato di sync); `weight` assente = null. */
 export interface RowDTO { id: string; type: string; weight?: number; repsMin: number; repsMax: number; seconds?: number; distance?: number }
 /** Riga di scheda; `weight` assente = si mostra l'ultimo usato. `rows`, `rest`, `note`, `superset`: dalla fase 0, assenti = valore di base. */
-export interface ItemDTO { exerciseUUID: string; sets: number; repsMin: number; repsMax: number; weight?: number; rows?: RowDTO[]; rest?: number; note?: string; superset?: number }
+export interface ItemDTO { exerciseUUID: string; sets: number; repsMin: number; repsMax: number; weight?: number; rows?: RowDTO[]; rest?: number; note?: string; superset?: number; today?: string }
 export interface TemplateDTO { uuid: string; name: string; sortIndex: number; createdAt: string; isHidden?: boolean; icon?: string; programID?: string; weekday?: number; items: ItemDTO[] }
 export interface ProgramDTO { uuid: string; name: string; sortIndex: number; createdAt: string; useDays?: boolean }
 export interface WorkoutDTO {
@@ -67,6 +69,7 @@ const toItemDTOs = (items: TemplateItem[], liveEx: Set<string>): ItemDTO[] =>
     if (i.rest !== undefined) out.rest = i.rest
     if (i.note) out.note = i.note
     if (i.superset !== undefined) out.superset = i.superset
+    if (i.today) out.today = i.today
     return out
   })
 
@@ -122,6 +125,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (e.perSide) dto.perSide = true
       if (e.limbs) dto.limbs = e.limbs
       if (e.measure) dto.measure = e.measure
+      if (e.restOff) dto.restOff = true
       return dto
     })
 
@@ -227,7 +231,7 @@ export function parseBackup(raw: unknown): ParseResult {
       barWeight: typeof e.barWeight === 'number' && e.barWeight >= 0 && e.barWeight <= 200 ? e.barWeight : undefined,
       weightDisplay: typeof e.weightDisplay === 'string' ? e.weightDisplay : undefined,
       plateLoaded: e.plateLoaded === true ? true : undefined, perSide: e.perSide === true ? true : undefined,
-      limbs: typeof e.limbs === 'string' ? e.limbs : undefined, measure: typeof e.measure === 'string' ? e.measure : undefined,
+      limbs: typeof e.limbs === 'string' ? e.limbs : undefined, measure: typeof e.measure === 'string' ? e.measure : undefined, restOff: e.restOff === true ? true : undefined,
     })
   }
   /** Righe di scheda del file: tollerante, una riga rotta si scarta (non invalida tutto il backup). */
@@ -252,6 +256,7 @@ export function parseBackup(raw: unknown): ParseResult {
       if (typeof i.rest === 'number') item.rest = i.rest
       if (typeof i.note === 'string') item.note = i.note
       if (typeof i.superset === 'number') item.superset = i.superset
+      if (typeof i.today === 'string') item.today = i.today
       out.push(item)
     }
     return out
@@ -419,6 +424,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       plateLoaded: ex.plateLoaded === true, perSide: ex.perSide === true,
       ...((LIMBS as readonly unknown[]).includes(ex.limbs) ? { limbs: ex.limbs as Limbs } : {}),
       ...((MEASURES as readonly unknown[]).includes(ex.measure) ? { measure: ex.measure as Measure } : {}),
+      ...(ex.restOff === true ? { restOff: true as const } : {}),
     })
     let target = ex.uuid
     let isNew = true
@@ -477,6 +483,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       if (i.rest !== undefined) out.rest = clampInt(i.rest, 0, 3600)
       if (i.note) out.note = cut(i.note, 500)
       if (i.superset !== undefined) out.superset = clampInt(i.superset, 1, 20)
+      if (i.today) out.today = cut(i.today, 500)
       return [out]
     }).slice(0, MAX_ITEMS)
   }

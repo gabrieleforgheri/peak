@@ -87,6 +87,8 @@ export interface ExerciseDoc {
   limbs?: Limbs
   /** Come si misura una serie. Assente = 'weightReps' (peso e ripetizioni), il valore di base: non si scrive mai. */
   measure?: Measure
+  /** Timer di recupero spento per questo macchinario (`restSeconds` 0 continua a voler dire «quello generale»). Assente = acceso. */
+  restOff?: true
 }
 /** `singleArm`: massimale a un braccio, una linea di record a parte (il peso è quello sul singolo manico). */
 export interface RecordDoc { exercise: string; date: string; weight: number; reps: number; note: string; singleArm: boolean }
@@ -98,11 +100,12 @@ export interface PlanRow { id: string; type: RowType; weight: number | null; rep
  * Una riga di scheda: sets/reps 0 = non indicato; weight in kg, null = si mostra l'ultimo usato.
  * I campi dopo `weight` nascono dopo i client vecchi e restano assenti quando hanno il valore di base:
  * `rows` assente = «`sets` serie uguali»; `rest` assente = il recupero dell'esercizio (0 = timer spento, si scrive);
- * `note` assente = nessuna; `superset` assente = nessuno (le righe con lo stesso numero sono un superset).
+ * `note` assente = nessuna (fissata alla scheda); `superset` assente = nessuno (le righe con lo stesso numero sono un superset);
+ * `today` = nota solo di questo allenamento, mai copiata in una scheda né in un allenamento nuovo.
  */
 export interface TemplateItem {
   exercise: string; sets: number; repsMin: number; repsMax: number; weight: number | null
-  rows?: PlanRow[]; rest?: number; note?: string; superset?: number
+  rows?: PlanRow[]; rest?: number; note?: string; superset?: number; today?: string
 }
 /** Le icone fra cui scegliere per una scheda ('' = manubrio); i disegni stanno in `Icon.svelte` (web) e come SF Symbols (iPhone). */
 export const TEMPLATE_ICONS = ['dumbbell', 'flame', 'bolt', 'mountain', 'trophy', 'star', 'timer', 'repeat', 'compass', 'scale', 'target', 'heart', 'weight', 'medal', 'bike', 'fist', 'pulse', 'rocket', 'crown', 'person'] as const
@@ -187,6 +190,12 @@ export const SETTING_DEFAULTS = {
   photosOnAccount: false,
   /** Unità delle lunghezze mostrate; i dati restano in cm. */
   lengthUnit: 'cm',
+  /** Nell'allenamento in corso: la colonna RPE e il foglio per sceglierlo. */
+  rpeEnabled: false,
+  /** Da dove viene «precedente»: l'ultima volta in assoluto o l'ultima nella stessa scheda. */
+  previousFrom: 'any',
+  /** Dopo la spunta di un superset la pagina scorre da sola all'esercizio successivo del gruppo. */
+  supersetScroll: true,
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -209,7 +218,9 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'lengthUnit': return v === 'cm' || v === 'in' ? v : undefined
     case 'accent': return (ACCENTS as readonly unknown[]).includes(v) ? v : undefined
     case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
+    case 'rpeEnabled': case 'supersetScroll':
       return typeof v === 'boolean' ? v : undefined
+    case 'previousFrom': return v === 'any' || v === 'template' ? v : undefined
     case 'restSeconds': return int(v, 15, 600) ?? undefined
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
     case 'activeProgram': return v === '' || (typeof v === 'string' && normUuid(v) !== null) ? v : undefined
@@ -273,7 +284,7 @@ function cleanRows(raw: unknown, seen: Set<string>): PlanRow[] | null {
   return out
 }
 
-/** Righe di scheda/piano: null se qualcosa non torna. I campi nuovi (`rows`, `rest`, `note`, `superset`) restano assenti se hanno il valore di base. */
+/** Righe di scheda/piano: null se qualcosa non torna. I campi nuovi (`rows`, `rest`, `note`, `superset`, `today`) restano assenti se hanno il valore di base. */
 export function cleanItems(raw: unknown): TemplateItem[] | null {
   if (!Array.isArray(raw) || raw.length > MAX_ITEMS) return null
   const out: TemplateItem[] = []
@@ -295,6 +306,7 @@ export function cleanItems(raw: unknown): TemplateItem[] | null {
     if (o.rest != null) { const v = int(o.rest, 0, 3600); if (v === null) return null; item.rest = v }
     if (o.note != null) { const v = str(o.note, 500); if (v === null) return null; if (v) item.note = v }
     if (o.superset != null) { const v = int(o.superset, 1, 20); if (v === null) return null; item.superset = v }
+    if (o.today != null) { const v = str(o.today, 500); if (v === null) return null; if (v) item.today = v }
     out.push(item)
   }
   return out
@@ -351,7 +363,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
           isArchived: o.isArchived === true, createdAt: isoSec(createdAt), glyph: glyph as ExerciseDoc['glyph'],
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
-          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}),
+          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}),
         },
       }
     }
