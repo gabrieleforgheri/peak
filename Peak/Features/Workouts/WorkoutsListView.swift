@@ -8,7 +8,6 @@ struct WorkoutsListView: View {
     @Query(sort: \Workout.date, order: .reverse) private var workouts: [Workout]
     @Query(sort: \WorkoutTemplate.sortIndex) private var templates: [WorkoutTemplate]
     @Query(sort: \WorkoutProgram.sortIndex) private var programs: [WorkoutProgram]
-    @Query private var exercises: [Exercise]
 
     @State private var path: [Workout] = []
     @State private var showingFocusPicker = false
@@ -181,7 +180,7 @@ struct WorkoutsListView: View {
             // niente titolo grande: in cima c'è già la montagna; il titolo resta per il tasto indietro
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Workout.self) { workout in
-                WorkoutSessionView(workout: workout)
+                WorkoutDestination(workout: workout)
             }
             .confirmationDialog("Eliminare questo allenamento e le sue serie?", isPresented: Binding(get: { workoutToDelete != nil }, set: { if !$0 { workoutToDelete = nil } }), titleVisibility: .visible) {
                 Button("Elimina", role: .destructive) {
@@ -290,33 +289,11 @@ struct WorkoutsListView: View {
     }
 
     private func startWorkout(name: String, focus: Set<MuscleGroup>) {
-        let workout = Workout()
-        workout.name = name
-        workout.focus = focus
-        begin(workout)
+        path.append(WorkoutService.start(name: name, focus: focus, context: context, settings: settings))
     }
 
-    /// Con una scheda: lista già pronta (una copia), il suo nome, i gruppi presi dagli esercizi.
     private func startWorkout(template: WorkoutTemplate) {
-        let known = Dictionary(exercises.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
-        let items = template.items.filter { known[$0.exercise] != nil }
-        let workout = Workout()
-        workout.name = template.name
-        workout.templateRaw = template.uuid.uuidString
-        // serie previste con id nuovi: due allenamenti dalla stessa scheda non devono creare serie con lo stesso uuid
-        workout.plan = Plan.withNewRowIds(items)
-        workout.focus = Set(items.compactMap { known[$0.exercise]?.muscleGroup })
-        begin(workout)
-    }
-
-    private func begin(_ workout: Workout) {
-        context.insert(workout)
-        try? context.save()
-        WorkoutActivity.start(for: workout, unit: settings.unit)
-        // il Watch parte insieme (se c'è e l'interruttore è acceso): sul primo esercizio, o vuoto se la lista lo è
-        WatchBridge.shared.startForNewWorkout(workout)
-        Haptics.commit()
-        path.append(workout)
+        path.append(WorkoutService.start(template: template, context: context, settings: settings))
     }
 
     private func delete(_ workout: Workout) {

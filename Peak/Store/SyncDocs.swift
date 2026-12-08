@@ -231,9 +231,11 @@ enum SyncDocs {
     /// Tutto il resto, da un contesto qualunque (anche creato fuori dal main: la sincronizzazione lo fa per
     /// non bloccare l'interfaccia). `photoSha` dà lo sha256 della foto di un macchinario.
     /// `onAccount(sha)`: la foto dei progressi è già sull'account (solo allora il suo sha entra nel documento: di base non esce
-    /// dall'iPhone); `localPhoto(sha)` è chiamata per ogni foto dei progressi che resta solo qui (la sincronizzazione la carica se serve).
+    /// dall'iPhone); `localPhoto(sha)` è chiamata per ogni foto dei progressi che resta solo qui (la sincronizzazione la carica se serve),
+    /// `workoutPhoto(sha)` per ogni foto di un allenamento (salgono sempre, come quelle dei macchinari).
     nonisolated static func encodeModels(context: ModelContext, photoSha: (Exercise) -> String,
-                                         onAccount: (String) -> Bool = { _ in false }, localPhoto: (String) -> Void = { _ in }) throws -> Encoded {
+                                         onAccount: (String) -> Bool = { _ in false }, localPhoto: (String) -> Void = { _ in },
+                                         workoutPhoto: (String) -> Void = { _ in }) throws -> Encoded {
         var out: Encoded = [:]
 
         for exercise in try context.fetch(FetchDescriptor<Exercise>()) {
@@ -295,7 +297,10 @@ enum SyncDocs {
             // formato 3: tutti assenti quando hanno il valore di base (nessuna pausa, nessuna foto, solo tu)
             if let paused = workout.paused, paused > 0 { out[key("workout", workout.uuid)]?["paused"] = min(WorkoutTime.maxPaused, paused) }
             if let at = workout.pausedAt { out[key("workout", workout.uuid)]?["pausedAt"] = PeakDates.string(at) }
-            if !workout.photoShas.isEmpty { out[key("workout", workout.uuid)]?["photos"] = workout.photoShas }
+            if !workout.photoShas.isEmpty {
+                out[key("workout", workout.uuid)]?["photos"] = workout.photoShas
+                workout.photoShas.forEach(workoutPhoto)
+            }
             if workout.visibilityRaw == "friends" { out[key("workout", workout.uuid)]?["visibility"] = "friends" }
             for set in workout.setList {
                 out[key("set", set.uuid)] = [
@@ -498,7 +503,7 @@ enum SyncDocs {
                             // il file della foto va via solo se nessun'altra voce lo richiama
                             let sha = m.photoSha
                             context.delete(m)
-                            if !sha.isEmpty, !measurements.values.contains(where: { $0.photoSha == sha }) { ProgressPhotos.remove(sha) }
+                            if !sha.isEmpty, !measurements.values.contains(where: { $0.photoSha == sha }), !workouts.values.contains(where: { $0.photoShas.contains(sha) }) { ProgressPhotos.remove(sha) }
                         }
                     default: break
                     }

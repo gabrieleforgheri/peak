@@ -1,6 +1,34 @@
 # Hevy su `feature/hevy` (8 dicembre 2026)
 
-Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Codice scritto da subagenti Sonnet nei worktree `.claude/worktrees/agent-*`, rivisto e unito qui. Ultimi controlli su `feature/hevy` (dopo il punto 6): `npm test` 459/459, typecheck, `svelte-check` 0 errori, `check-i18n` e `check-i18n-ios` 0 mancanti, `check_rules` ok, `check_records.sh` tutto passato (24 controlli nuovi del profilo), `swift_typecheck.sh` 0 errori, 34 avvisi (baseline). Provato sull'iPhone vero l'8 dicembre, web e nativa, contro un server locale (vedi «Prova sul telefono»); prima il web era stato provato dagli agenti con Chrome senza finestra a 375x812 e dati di prova.
+## Da dove riprendere
+
+Web e server sono finiti; mancano schermate dell'iPhone, Watch e widget. Niente è stato pubblicato né mandato su GitHub. Richiesta aperta dell'utente: «implementi le ultime features che dovevi fare dall'inizio e fai i test mirati».
+
+**Fatto nell'ultima sessione** (commit da `a5efbfa` in poi): README di tutte le cartelle; inglese corretto (W/F, «1 set», punto decimale); lettera di benvenuto; regole Swift di programmi pronti, report e allenatore con le fixture di `common/` e le impostazioni sincronizzate `coach`, `excludedExercises`, `defaultVisibility`, `mutedFriends` (`e6a2db7`); schermate 4.2, 4.3, 4.4, 7.1, 7.3 (più 6.8 nella pagina di salvataggio).
+
+**Le schermate nuove hanno passato solo il typecheck e i controlli: non sono mai state aperte**, né sul telefono né altrove. Da provare per prime, con la copia `com.gabrieleforghieri.peakprova` (vedi «Prova sul telefono»):
+1. «Termina» -> pagina di salvataggio -> «Salva» -> riepilogo; «Annulla» lascia l'allenamento in corso. Inizio e durata: vale l'ultimo toccato.
+2. Foto scattata e dalla libreria, tolta, e caricata sul server (`newPhotos` in `SyncService.takeSnapshot`); poi vista dal web.
+3. Calendario: tocco su un giorno vuoto, conferma, sessione già conclusa da riempire («Aggiungi esercizio» ora c'è anche lì).
+4. Dettaglio: «Ripeti» da Me, dal Calendario, dallo storico di un esercizio e dalla scheda Allenamento; elimina; salva come giorno.
+5. Immagine da condividere nei tre sfondi: il PNG trasparente deve restare trasparente.
+6. Il punto decimale in inglese con la regione italiana (`Lang.useEnglishNumbers`), provato solo con un programmino sul Mac.
+
+Casi noti, non gestiti: se il Watch chiude l'allenamento mentre la pagina di salvataggio è aperta, si possono presentare insieme la domanda sul giorno e il riepilogo; le foto aggiunte e poi abbandonate con «Annulla» restano file senza padrone (li toglie solo `ProgressPhotos.prune`).
+
+**Resta da fare, in quest'ordine** (il web è il modello, i file sono in `web/src/pages` e `web/src/components`):
+1. **7.2** riepilogo a schede da scorrere (`Summary.svelte`): «Il tuo N° allenamento», record, ultimi 7 giorni, muscoli, esercizi, confronto con un oggetto; ogni scheda si condivide con `ShareImageSheet`. `WorkoutSummaryView` è ancora quella di prima.
+2. **7.4, 7.5** report del mese, riepilogo dell'anno e avvisi (`MonthReport`, `YearReview`, `ReportNotice`): regole pronte in `Reports.swift`, avvisi visti in `AppSettings.seenReports`, barre già previste in `ShareCard.bars`.
+3. **Fase 6** pagina Allenamento, giorno con una riga per serie, riordina e duplica, Esplora, filtri, esercizio personalizzato. Regole pronte in `ReadyPrograms.swift` e `PlanItems.swift` (`placeDays`); manca la lettura di `programs.json` dal bundle. `SessionService.withRows` è un doppione di `Plan.withRows`.
+4. **Fase 9** amici: le API ci sono già; `defaultVisibility` è in uso, `mutedFriends` ancora senza schermata.
+5. **Fase 10 e 11.5** allenatore e primo avvio «guidato»: regole pronte in `Coach.swift`; mancano il passaggio da `CatalogEntry` a `Coach.Entry` e `Onboarding.suggested`.
+6. **Fase 8** Live Activity con azioni (`LiveActivityIntent`), widget (App Group: prima provarlo con AltStore, poi `docs/apps.json`), battito (dati nuovi: formato di sync e backup), Watch allineato (messaggi leggibili da un Watch non aggiornato).
+
+Ultimi controlli: `npm test` 459 passati e 0 falliti, `npm run typecheck` pulito, `check_rules` ok, `check_records.sh` passato, `swift_typecheck.sh` 0 errori e 34 avvisi (baseline), `check-i18n-ios` 0 mancanti.
+
+## Stato per fase
+
+Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Codice scritto da subagenti Sonnet nei worktree `.claude/worktrees/agent-*`, rivisto e unito qui. Provato sull'iPhone vero l'8 dicembre, web e nativa, contro un server locale (vedi «Prova sul telefono»); prima il web era stato provato dagli agenti con Chrome senza finestra a 375x812 e dati di prova.
 
 | Fase | Web | iPhone | Server |
 |---|---|---|---|
@@ -8,16 +36,16 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 1 Allenamento | 1.1-1.18 | 1.1-1.18 (migrazione provata sull'iPhone con una copia dei dati) | — |
 | 2 Pagina dell'esercizio | fatto | fatto | — |
 | 3 Me e statistiche | fatto | fatto | — |
-| 4 Calendario | fatto | 4.1, 4.5; mancano 4.2-4.4 | — |
+| 4 Calendario | fatto | fatto (4.2-4.4 solo typecheck) | — |
 | 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: migrazione provata sul telefono) | fatto |
-| 6 Schede | fatto | da fare | 6.4 |
-| 7 Fine allenamento | fatto | da fare | 7.1 dati |
+| 6 Schede | fatto | 6.8 e le regole; schermate da fare | 6.4 |
+| 7 Fine allenamento | fatto | 7.1, 7.3 (solo typecheck); 7.4-7.5 solo regole; manca 7.2 | 7.1 dati |
 | 8 Fuori dall'app | — | da fare | — |
 | 9 Amici | fatto | da fare | 9.1-9.7 API |
-| 10 Allenatore | fatto | da fare | — |
+| 10 Allenatore | fatto | solo regole | — |
 | 11 Primo avvio | fatto | 11.1-11.4, 11.6-11.8 (manca 11.5 «guidato»: aspetta l'allenatore, fase 10, sull'iPhone; nuovi permessi di lettura di Salute da provare sul telefono) | 11.6 conteggi, 11.7 `/api/author` |
 
-- Formato di sync per campo (`FIELD_FORMAT`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
+- Formato di sync per campo (`FIELD_FORMAT`): web 3, iPhone 3 (`PeakAPI.format`).
 - Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.
 - **Come si lavora dall'8 dicembre**: niente subagenti, un lavoro alla volta (CLAUDE.md). I quattro lavori degli agenti fermati a meta' sono salvati come commit «WIP» sui rami `worktree-agent-*` (worktree in `.claude/worktrees/`), da finire in ordine: (1) web fine allenamento e storico: FATTO e unito; (2) web amici 9.1-9.7: FATTO e unito; (3) iPhone 1.10-1.18 + formato 3: FATTO e unito; (4) primo avvio fase 11: FATTO e unito, web (c02d531) e iPhone (7b2a410, solo typecheck). Restano, in quest'ordine:
   - **(5) Backend tutto in inglese**: FATTO (95d1b4c file, b3f3a7a rotte e chiavi, 84c48ae smistatore, 9a6422b commenti e messaggi). Server, web e iPhone parlano i nomi nuovi; `server/legacy.ts` tiene i vecchi per chi è installato. Da sapere:
@@ -33,9 +61,7 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
     - Web, va: tutte le pagine e le impostazioni, allenamento completo, primo avvio «da solo» e giro guidato da utente nuovo.
     - Corretti lungo la prova: i commit da 4a703ab a c64fc17. Da ricordare: lo smistatore manda subito le intestazioni (`flushHeaders`), altrimenti un client lento prende 502 e la versione sembra giù; il web ha un tempo massimo sulle richieste; il giro guidato punta alla riga da spuntare (`data-tour="row"`, `tourTarget("row")`).
     - **Non provati**: Apple Watch, Salute (il permesso va toccato a mano, le scritture erano spente), il foglio di accesso vero di yG, scelta e scatto di foto, il primo avvio «guidato» sul web, l'iPhone in produzione.
-    - Visti e lasciati: in inglese le lettere delle serie restano R/C, «1 sets»/«1 machines», la virgola nei decimali; la lingua cambia alla riapertura dell'app (scelta, `Lang.swift`); chi chiude il web a metà del primo avvio dopo aver dato il peso passa alla scelta dell'obiettivo, non riprende da lì (`hasData`).
-  - Testo della lettera di benvenuto (web e iPhone): e' una bozza, da riscrivere.
-- Non salvati nel checkout principale (della sessione precedente, non toccati): `README.md` modificato e i README nuovi delle cartelle `Peak/`, `PeakWatch/`, `scripts/` ecc.
+    - Visti e lasciati: la lingua cambia alla riapertura dell'app (scelta, `Lang.swift`); chi chiude il web a metà del primo avvio dopo aver dato il peso passa alla scelta dell'obiettivo, non riprende da lì (`hasData`).
 - Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
 
 ---

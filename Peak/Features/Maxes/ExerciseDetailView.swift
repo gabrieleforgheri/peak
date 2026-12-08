@@ -93,7 +93,7 @@ struct ExerciseDetailView: View {
             page = await Task.detached(priority: .userInitiated) { ExercisePageData.make(entries: entries, manual: manual, measure: measure) }.value
         }
         .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in saves += 1 }
-        .navigationDestination(for: Workout.self) { WorkoutSessionView(workout: $0) }
+        .navigationDestination(for: Workout.self) { WorkoutDestination(workout: $0) }
         .screenBackground(settings.accentColor)
         .task(id: exercise.catalogID) {
             board = nil

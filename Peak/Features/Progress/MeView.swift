@@ -223,7 +223,7 @@ struct MeView: View {
                 } else {
                     section("Allenamenti") {
                         MonthStack(items: finished, date: \.date, count: { $0 == 1 ? "1 allenamento" : "\($0) allenamenti" }) { workout in
-                            NavigationLink { WorkoutSessionView(workout: workout) } label: { MeWorkoutRow(workout: workout) }
+                            NavigationLink { WorkoutDestination(workout: workout) } label: { MeWorkoutRow(workout: workout) }
                                 .buttonStyle(PressStyle())
                         }
                     }

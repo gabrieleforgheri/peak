@@ -22,12 +22,18 @@ final class WorkoutFinisher {
 
     /// Chiude l'allenamento in corso: ora di fine, recupero, Live Activity, Watch, backup, Salute.
     /// Non fa niente se è già concluso (un doppio comando non chiude due volte).
-    func finish(_ workout: Workout, context: ModelContext, settings: AppSettings) {
+    /// `details`: quello che si è scritto nella pagina di salvataggio. Senza (chiusura dal Watch) vale la visibilità di base.
+    func finish(_ workout: Workout, context: ModelContext, settings: AppSettings, details: WorkoutService.Details? = nil, toHealth: Bool = true) {
         guard workout.isActive else { return }
         // terminare in pausa chiude la pausa (il tempo passato entra nel totale), poi la fine
         let now = Date()
         workout.setPaused(false, now: now)
         workout.endedAt = now
+        if let details {
+            WorkoutService.apply(details, to: workout) // dopo la chiusura: così la durata scritta a mano è esatta
+        } else if settings.defaultVisibility == "friends" {
+            workout.visibilityRaw = "friends"
+        }
         try? context.save()
         RestTimer.shared.stop()
         WorkoutActivity.end()
@@ -35,7 +41,7 @@ final class WorkoutFinisher {
         if !SyncService.shared.isConnected, let date = try? BackupService.writeAutoBackup(context: context) {
             settings.lastBackupDate = date
         }
-        if settings.healthSyncEnabled {
+        if settings.healthSyncEnabled, toHealth {
             // un invio automatico che fallisce non dice niente: coprirebbe il riepilogo, e il tasto «Invia a Salute» resta
             Task { _ = await sendToHealth(workout) }
         }

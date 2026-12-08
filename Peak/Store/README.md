@@ -7,6 +7,7 @@ Persistenza, rete e integrazioni di sistema: contenitore SwiftData, backup, sinc
 - `AppStore` (schema, `makeContainer`, `sharedContainer`, `isFallback`).
 - `RecordService`: `addSet`, `recompute` (unico percorso di scrittura delle serie); `liveRecords` (record in diretta di una serie, calcolati e mai salvati).
 - `SessionService`: le operazioni sulla tabella della sessione, con `setPaused`, `editTimes`, `setUnit`, `warmupTarget`, `insertWarmup` (HEVY 1.10, 1.14, 1.17).
+- `WorkoutService`: come nasce un allenamento (vuoto, da un giorno, «Ripeti», in un giorno passato), i dettagli della pagina di salvataggio e l'aggiornamento del giorno di partenza (HEVY 4.2, 4.3, 6.8, 7.1). La chiusura è `WorkoutFinisher.finish`.
 - `BackupService`, `RestoreMode`, `BackupError`, DTO in `BackupFile`/`*DTO`.
 - `SyncService` (`State`, `SyncStore`), `SyncDocs`, `PeakAPI`, `WireDoc`, `PeakAPIError`, `PeakLogin`, `PeakKeychain`/`PeakCredentials`.
 - `PeakSocial` (`FriendPerson`, `FriendLists`, `LeagueRow`, `SharedMax`, `NewsEvent`…), `SocialStore`, `Insights`.

@@ -9,6 +9,7 @@ Sistema visivo condiviso: tema, componenti, pittogrammi dei macchinari, figura a
 - `MachineGlyph` (enum Codable, scelto a mano o dedotto dal nome), `MachineGlyphView`, `MachineGlyphShapes`.
 - `MuscleId`, `AnatomyShapes`, `AnatomyView`, `AnatomyZoom`, `MuscleFigureView`, `ExerciseFigure`, `AnatomyCache`.
 - `ExerciseThumbnail`, `FramedPhoto`, `PhotoFraming`, `ExerciseCardBackground`, `PlateBarView`, `WarningBanner`.
+- `ShareCard`, `ShareCardView` (1080×1350 con `ImageRenderer`), `ShareImageSheet`: l'immagine da condividere, sfondo chiaro, scuro o trasparente (HEVY 7.3).
 - `Celebration.swift`: `ConfettiBurst`, `CelebrationToast`, `Celebrated`.
 
 ## Invariants

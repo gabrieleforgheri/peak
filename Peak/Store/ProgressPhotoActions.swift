@@ -12,10 +12,11 @@ enum ProgressPhotoActions {
         ((try? context.fetch(FetchDescriptor<BodyMeasurement>())) ?? []).first { Calendar.current.isDate($0.date, inSameDayAs: date) }
     }
 
-    /// Toglie il file di una foto che nessuna voce richiama più.
-    static func dropIfUnused(_ sha: String, in context: ModelContext) {
+    /// Toglie il file di una foto che nessuna voce e nessun allenamento richiama più.
+    nonisolated static func dropIfUnused(_ sha: String, in context: ModelContext) {
         guard !sha.isEmpty else { return }
         let used = ((try? context.fetch(FetchDescriptor<BodyMeasurement>())) ?? []).contains { $0.photoSha == sha }
+            || ((try? context.fetch(FetchDescriptor<Workout>())) ?? []).contains { $0.photoShas.contains(sha) }
         if !used { ProgressPhotos.remove(sha) }
     }
 

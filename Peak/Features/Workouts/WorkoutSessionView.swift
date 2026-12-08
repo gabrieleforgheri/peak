@@ -35,6 +35,9 @@ struct WorkoutSessionView: View {
     @State private var confirmingRemove = false
     @State private var showingSummary = false
     @State private var showingFinishConfirm = false
+    /// La pagina di salvataggio (7.1); salvata, il riepilogo si apre quando lei si è chiusa.
+    @State private var saving = false
+    @State private var saved = false
     @State private var healthMessage: String?
     @State private var showingDeleteConfirm = false
     /// Già scritto in Salute (un secondo invio duplicherebbe l'allenamento) o in corso: lo sa `WorkoutFinisher`,
@@ -200,14 +203,13 @@ struct WorkoutSessionView: View {
                         }
                     }
 
-                    if workout.isActive {
-                        Button {
-                            showingPicker = true
-                        } label: {
-                            Label("Aggiungi esercizio", systemImage: "plus")
-                        }
-                        .buttonStyle(SecondaryButtonStyle())
+                    // anche in uno concluso: un allenamento di un giorno passato (4.2) si riempie da qui
+                    Button {
+                        showingPicker = true
+                    } label: {
+                        Label("Aggiungi esercizio", systemImage: "plus")
                     }
+                    .buttonStyle(SecondaryButtonStyle())
 
                     if !list.isEmpty {
                         Button {
@@ -261,7 +263,7 @@ struct WorkoutSessionView: View {
                 done: done,
                 total: total,
                 muscles: workedMuscles(list, known),
-                onFinish: { drafts.flush(); showingFinishConfirm = true },
+                onFinish: { drafts.flush(); if total > done { showingFinishConfirm = true } else { saving = true } },
                 onSummary: { showingSummary = true },
                 onDuration: { drafts.flush(); editingTime = true }
             )
@@ -344,12 +346,11 @@ struct WorkoutSessionView: View {
         .confirmSheet(
             isPresented: $showingFinishConfirm,
             title: total - done == 1 ? "1 serie non spuntata non verrà registrata. Terminare l'allenamento?"
-                : total > done ? "\(total - done) serie non spuntate non verranno registrate. Terminare l'allenamento?"
-                : "Terminare l'allenamento?",
+                : "\(total - done) serie non spuntate non verranno registrate. Terminare l'allenamento?",
             confirm: "Termina",
             cancel: "Continua ad allenarti",
             tint: settings.accentColor
-        ) { finish() }
+        ) { saving = true }
         .confirmSheet(
             isPresented: $showingDeleteConfirm,
             title: "Eliminare questo allenamento e le sue serie?",
@@ -489,6 +490,9 @@ struct WorkoutSessionView: View {
             Haptics.success()
             stopRest()
         }
+        .sheet(isPresented: $saving, onDismiss: { if saved { saved = false; showingSummary = true } }) {
+            SaveWorkoutView(workout: workout) { saved = true }
+        }
         .sheet(isPresented: $showingSummary) {
             WorkoutSummaryView(workout: workout) { dismiss() }
         }
@@ -497,7 +501,7 @@ struct WorkoutSessionView: View {
             isPresented: Binding(get: { templateToUpdate != nil }, set: { if !$0 { templateToUpdate = nil } })
         ) {
             Button("Aggiorna") {
-                if let template = templateToUpdate { update(template) }
+                if let template = templateToUpdate { WorkoutService.update(template, from: workout, context: context) }
                 templateToUpdate = nil
                 presentSummary()
             }
@@ -786,16 +790,6 @@ struct WorkoutSessionView: View {
         SoundFX.play(.remove)
     }
 
-    /// La scheda di partenza, se oggi è cambiato qualcosa rispetto a lei: esercizi, ordine o serie in più (e lei esiste ancora).
-    private func changedTemplate() -> WorkoutTemplate? {
-        let known = exerciseByUUID
-        let exists: (UUID) -> Bool = { known[$0] != nil }
-        guard let template,
-              !Plan.changes(today: workout.items(.targets, exists: exists), template: template.items, exists: exists, done: workout.doneSets).isEmpty
-        else { return nil }
-        return template
-    }
-
     private func presentSummary() {
         Task { @MainActor in
             // Lascia completare l'animazione di chiusura del dialog / alert UIKit prima di presentare il foglio
@@ -804,15 +798,9 @@ struct WorkoutSessionView: View {
         }
     }
 
-    private func finish() {
-        drafts.flush()
-        WorkoutFinisher.shared.finish(workout, context: context, settings: settings)
-        afterFinish()
-    }
-
-    /// Dopo la chiusura (dal tasto o dal Watch): se la lista è cambiata si chiede di aggiornare il giorno, poi il riepilogo.
+    /// Dopo la chiusura dal Watch (dal telefono ci pensa la pagina di salvataggio): se la lista è cambiata si chiede di aggiornare il giorno, poi il riepilogo.
     private func afterFinish() {
-        if let changed = changedTemplate() {
+        if let changed = WorkoutService.templateChanges(workout, context: context)?.template {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(350))
                 templateToUpdate = changed
@@ -820,14 +808,6 @@ struct WorkoutSessionView: View {
         } else {
             presentSummary()
         }
-    }
-
-    /// Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti (e le serie fatte in più del previsto).
-    private func update(_ template: WorkoutTemplate) {
-        let known = exerciseByUUID
-        let today = workout.items(.targets, exists: { known[$0] != nil })
-        template.items = Plan.withNewRowIds(Plan.updatedItems(today: today, template: template.items, done: workout.doneSets))
-        try? context.save()
     }
 }
 

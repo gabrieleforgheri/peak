@@ -24,10 +24,10 @@ final class Workout {
     var paused: Int?
     /// Da quando è in pausa, solo finché lo è. nil = non in pausa.
     var pausedAt: Date?
-    /// Le foto dell'allenamento (HEVY 7.x, nate nel formato 3): gli sha256 separati da virgola. Per ora solo andata e ritorno con il server
-    /// e il backup, senza interfaccia. nil = nessuna.
+    /// Le foto dell'allenamento (HEVY 7.x, nate nel formato 3): gli sha256 separati da virgola. I file stanno in
+    /// `ProgressPhotos`. nil = nessuna.
     var photosRaw: String?
-    /// Chi lo vede oltre a te: "friends", o nil = solo tu (il valore di base). Per ora solo andata e ritorno, senza interfaccia.
+    /// Chi lo vede oltre a te: "friends", o nil = solo tu (il valore di base).
     var visibilityRaw: String?
 
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.workout)

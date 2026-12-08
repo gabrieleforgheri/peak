@@ -227,6 +227,10 @@ private struct GalleryComponents: View {
                           message: "L'ultima copia risale a più di un mese fa.", actionTitle: "Esporta ora", action: {})
         }
 
+        GallerySection(title: "Scheda da condividere") {
+            ShareCardView(card: ShareCard(title: "Push A", subtitle: "8 dic, 18:30", stats: [.init(value: "1 h 5 min", label: "Durata"), .init(value: "8,4 t", label: "Volume")]),
+                          background: .dark, accent: Theme.positive)
+        }
         GallerySection(title: "Pulsanti") {
             Button {} label: { Text(verbatim: "Primario") }
                 .buttonStyle(PrimaryButtonStyle(tint: Theme.positive))

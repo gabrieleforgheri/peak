@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Un mese di calendario (HEVY 4.1), come `MonthGrid.svelte`: i giorni con un allenamento sono cerchi pieni col numero e, sotto, il
-/// nome dell'allenamento. Solo un giorno con allenamenti si tocca (`onPick`). Con `compact` è il mese piccolo della vista anno
+/// nome dell'allenamento. Il tocco su un giorno con allenamenti è `onPick`, su uno vuoto `onAdd`. Con `compact` è il mese piccolo della vista anno
 /// (senza nomi, il titolo apre il mese). `names`: 'AAAA-MM-GG' -> nomi degli allenamenti di quel giorno.
 struct MonthGridView: View {
     let year: Int
@@ -12,6 +12,8 @@ struct MonthGridView: View {
     let today: String
     var compact = false
     var onPick: (String) -> Void = { _ in }
+    /// Un giorno vuoto, fino a oggi (4.2); senza, non si tocca.
+    var onAdd: ((String) -> Void)?
     var onTitle: (() -> Void)?
 
     @Environment(AppSettings.self) private var settings
@@ -61,6 +63,11 @@ struct MonthGridView: View {
                             Button { onPick(cell.day) } label: { content(cell.day, list) }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(spoken(cell.day, list))
+                        } else if let onAdd, cell.day <= today {
+                            Button { onAdd(cell.day) } label: { content(cell.day, nil) }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel(spoken(cell.day, []))
+                                .accessibilityHint("Aggiunge un allenamento già fatto")
                         } else {
                             content(cell.day, nil).accessibilityLabel(spoken(cell.day, []))
                         }

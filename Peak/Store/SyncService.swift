@@ -234,6 +234,8 @@ final class SyncService {
                 return sha
             }, onAccount: { uploaded.contains($0) }, localPhoto: { sha in
                 if sendProgress, snapshot.newProgressPhotos[sha] == nil, let bytes = ProgressPhotos.data(sha) { snapshot.newProgressPhotos[sha] = bytes }
+            }, workoutPhoto: { sha in
+                if !uploaded.contains(sha), snapshot.newPhotos[sha] == nil, let bytes = ProgressPhotos.data(sha) { snapshot.newPhotos[sha] = bytes }
             })
             snapshot.add(encoded)
             return snapshot

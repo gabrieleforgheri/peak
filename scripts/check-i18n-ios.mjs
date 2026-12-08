@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 // codice che non è interfaccia: parole chiave, campi dell'API, regex, nomi di file
 const SKIP = ['Peak/Design/DesignGalleryView.swift', 'Peak/Design/MachineGlyph.swift', 'Peak/Model/Plates.swift', 'Peak/Model/Programs.swift', 'Peak/Model/Catalog.swift', 'Peak/Model/Limbs.swift',
+	'Peak/Model/Coach.swift', 'Peak/Model/Reports.swift', // hanno già le due lingue dentro, o solo id di gruppi
 	'Peak/Store/PeakAPI.swift', 'Peak/Store/PeakSocial.swift', 'Peak/Store/PeakLogin.swift']
 
 const walk = (d) => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : [f] })

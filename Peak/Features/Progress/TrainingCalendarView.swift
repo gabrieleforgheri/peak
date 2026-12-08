@@ -6,6 +6,7 @@ import SwiftData
 /// quel giorno sono due. Il primo giorno della settimana vale solo qui (`AppSettings.weekStart`), mai per serie, obiettivo e statistiche.
 struct TrainingCalendarView: View {
     @Environment(AppSettings.self) private var settings
+    @Environment(\.modelContext) private var context
 
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.date, order: .reverse) private var finished: [Workout]
 
@@ -28,6 +29,10 @@ struct TrainingCalendarView: View {
     @State private var layout = Layout()
     @State private var opened: Workout?
     @State private var choosing: String?
+    /// Il giorno vuoto toccato (si chiede, perché un tocco per sbaglio non lasci un allenamento vuoto) e l'allenamento appena creato.
+    @State private var adding: String?
+    @State private var confirmingAdd = false
+    @State private var added: Workout?
 
     private var today: String { Statistics.dayKey(Date()) }
     private var thisYear: Int { Int(today.prefix(4)) ?? year }
@@ -69,15 +74,13 @@ struct TrainingCalendarView: View {
                 if mode != .years { navigation }
                 switch mode {
                 case .month:
-                    GlassCard { MonthGridView(year: year, month: month, first: settings.weekStart, names: layout.names, today: today, onPick: pick) }
+                    GlassCard { MonthGridView(year: year, month: month, first: settings.weekStart, names: layout.names, today: today, onPick: pick, onAdd: { adding = $0; confirmingAdd = true }) }
                     if finished.isEmpty { empty }
                 case .year:
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: Theme.Space.s), GridItem(.flexible())], spacing: Theme.Space.s) {
                         ForEach(1...12, id: \.self) { mo in
                             GlassCard(padding: Theme.Space.s) {
-                                MonthGridView(year: year, month: mo, first: settings.weekStart, names: layout.names, today: today, compact: true, onPick: pick) {
-                                    month = mo; mode = .month
-                                }
+                                MonthGridView(year: year, month: mo, first: settings.weekStart, names: layout.names, today: today, compact: true, onPick: pick, onTitle: { month = mo; mode = .month })
                             }
                         }
                     }
@@ -95,13 +98,20 @@ struct TrainingCalendarView: View {
         .screenBackground(settings.accentColor)
         .navigationTitle("Calendario")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $opened) { WorkoutSessionView(workout: $0) }
+        .navigationDestination(item: $opened) { WorkoutDestination(workout: $0) }
+        .navigationDestination(item: $added) { WorkoutSessionView(workout: $0) }
+        .confirmSheet(
+            isPresented: $confirmingAdd,
+            title: "Aggiungere un allenamento il \(adding.map(dayTitle) ?? "")?", confirm: "Aggiungi", cancel: "Annulla", tint: settings.accentColor
+        ) { if let day = adding { added = WorkoutService.past(day: Statistics.localDate(day), context: context) } }
         .sheet(item: Binding(get: { choosing.map(DayID.init) }, set: { choosing = $0?.day })) { id in
             DayWorkoutsSheet(day: id.day, workouts: layout.byDay[id.day] ?? [], name: nameOf) { opened = $0; choosing = nil }
         }
         .task(id: store.generation) { rebuild() }
         .onChange(of: finished.count) { rebuild() }
     }
+
+    private func dayTitle(_ day: String) -> String { Statistics.localDate(day).formatted(.dateTime.weekday(.wide).day().month(.wide)) }
 
     private struct DayID: Identifiable { let day: String; var id: String { day } }
 

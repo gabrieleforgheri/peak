@@ -126,10 +126,12 @@ enum RecordService {
     /// Elimina un allenamento con le sue serie: i record che aveva fatto nascere spariscono con lui.
     static func delete(_ workout: Workout, context: ModelContext) {
         let exercises = Set(workout.setList.compactMap(\.exercise))
+        let photos = workout.photoShas
         context.delete(workout)
         save(context)
         for exercise in exercises { recompute(exercise, context: context) }
         save(context)
+        for sha in photos { ProgressPhotoActions.dropIfUnused(sha, in: context) }
     }
 
     /// Elimina un massimale dallo storico. Uno inserito a mano sparisce. Uno "da allenamento"
