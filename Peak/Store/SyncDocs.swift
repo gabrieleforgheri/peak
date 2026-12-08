@@ -26,7 +26,8 @@ enum SyncDocs {
         "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram",
         "rpeEnabled", "previousFrom", "supersetScroll", // fase 1
         "weekStart", "sex", "birthYear", "photosOnAccount", "lengthUnit",
-        "warmupSteps", "bars", "keepAwake", "warmupInStats", "timerVolume", "checkVolume", "recordVolume" // 1.10, 1.11, 1.17
+        "warmupSteps", "bars", "keepAwake", "warmupInStats", "timerVolume", "checkVolume", "recordVolume", // 1.10, 1.11, 1.17
+        "height", "heardFrom", "welcomeLetterClosed" // fase 11
     ]
 
     private static func settingValue(_ name: String, _ settings: AppSettings) -> Any {
@@ -54,6 +55,9 @@ enum SyncDocs {
         case "weekStart": return settings.weekStart.rawValue
         case "sex": return settings.sex
         case "birthYear": return settings.birthYear
+        case "height": return settings.height
+        case "heardFrom": return settings.heardFrom
+        case "welcomeLetterClosed": return settings.welcomeLetterClosed
         case "photosOnAccount": return settings.photosOnAccount
         case "lengthUnit": return settings.lengthUnit.rawValue
         case "warmupSteps": return settings.warmupSteps.map { ["percent": $0.percent, "reps": $0.reps] }
@@ -93,6 +97,9 @@ enum SyncDocs {
         case "weekStart": return D.weekStart.rawValue
         case "sex": return D.sex
         case "birthYear": return D.birthYear
+        case "height": return D.height
+        case "heardFrom": return D.heardFrom
+        case "welcomeLetterClosed": return D.welcomeLetterClosed
         case "photosOnAccount": return D.photosOnAccount
         case "lengthUnit": return D.lengthUnit.rawValue
         case "warmupSteps": return D.warmupSteps.map { ["percent": $0.percent, "reps": $0.reps] }
@@ -139,6 +146,9 @@ enum SyncDocs {
         case "weekStart": guard let raw = value as? String, let v = Statistics.WeekStart(rawValue: raw) else { return false }; settings.weekStart = v
         case "sex": guard let v = value as? String, ["", "m", "f"].contains(v) else { return false }; settings.sex = v
         case "birthYear": guard let v = number(0, 2025), v == 0 || v >= 1900 else { return false }; settings.birthYear = Int(v)
+        case "height": guard let v = number(0, Double(ProfileFacts.heightRange.upperBound)), v == v.rounded(), v == 0 || ProfileFacts.heightRange.contains(Int(v)) else { return false }; settings.height = Int(v)
+        case "heardFrom": guard let v = value as? String, v.isEmpty || ProfileFacts.heardFrom.contains(v) else { return false }; settings.heardFrom = v
+        case "welcomeLetterClosed": guard let v = value as? Bool else { return false }; settings.welcomeLetterClosed = v
         case "photosOnAccount": guard let v = value as? Bool else { return false }; settings.photosOnAccount = v
         case "lengthUnit": guard let raw = value as? String, let v = Measurements.LengthUnit(rawValue: raw) else { return false }; settings.lengthUnit = v
         case "availablePlates":

@@ -15,7 +15,7 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 8 Fuori dall'app | — | da fare | — |
 | 9 Amici | fatto | da fare | 9.1-9.7 API |
 | 10 Allenatore | fatto | da fare | — |
-| 11 Primo avvio | fatto | da fare (11.1-11.8, 11.4 solo iPhone) | 11.6 conteggi, 11.7 `/api/autore` |
+| 11 Primo avvio | fatto | 11.1-11.4, 11.6-11.8 (manca 11.5 «guidato»: aspetta l'allenatore, fase 10, sull'iPhone; nuovi permessi di lettura di Salute da provare sul telefono) | 11.6 conteggi, 11.7 `/api/autore` |
 
 - Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
 - Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.

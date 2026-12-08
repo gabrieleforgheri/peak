@@ -148,7 +148,7 @@
         ],
         "privacy": {
           "NSCameraUsageDescription": "Per fotografare i macchinari della tua palestra e riconoscerli a colpo d'occhio nella lista.",
-          "NSHealthShareUsageDescription": "Per leggere il tuo peso corporeo da Salute senza doverlo riscrivere a mano.",
+          "NSHealthShareUsageDescription": "Per leggere da Salute peso, altezza, sesso e data di nascita senza doverli riscrivere a mano.",
           "NSHealthUpdateUsageDescription": "Per registrare in Salute gli allenamenti che completi e le pesate che inserisci."
         }
       }

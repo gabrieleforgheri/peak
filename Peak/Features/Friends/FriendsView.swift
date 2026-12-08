@@ -34,6 +34,7 @@ struct FriendsView: View {
                     if !social.isAvailable {
                         connectCard.appear(0)
                     } else {
+                        if !settings.welcomeLetterClosed { WelcomeLetterCard().appear(0) }
                         inviteBlock.appear(0)
                         requests.appear(1)
                         if social.friendCount == 0 { emptyState.appear(2) } else { league.appear(2); byExercise.appear(3); news.appear(4) }
@@ -412,5 +413,54 @@ struct NewsRow: View {
             }
         }
         .padding(.horizontal, Theme.Space.s).padding(.vertical, Theme.Space.s)
+    }
+}
+
+/// La lettera di benvenuto dell'autore di Peak (11.7), come `WelcomeLetter.svelte`: si chiude con la X (vale su ogni dispositivo,
+/// `welcomeLetterClosed`) e ha il pulsante per aggiungerlo come amico. Senza autore sul server, niente pulsante. Il testo è una bozza.
+private struct WelcomeLetterCard: View {
+    @Environment(AppSettings.self) private var settings
+    @State private var author: (FriendPerson, FriendState)?
+    @State private var busy = false
+
+    var body: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                HStack {
+                    Text("Benvenuto su Peak").font(Theme.Text.headline)
+                    Spacer()
+                    Button { settings.welcomeLetterClosed = true } label: {
+                        Image(systemName: "xmark").font(Theme.Text.footnote).frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.textSecondary)
+                    .accessibilityLabel("Chiudi la lettera")
+                }
+                Text("Ciao, sono chi ha fatto Peak. L'ho costruita per allenarmi meglio io, e adesso è anche tua: segna le serie, guarda i progressi, invita chi si allena con te.")
+                    .font(Theme.Text.subhead.weight(.regular)).foregroundStyle(Theme.textSecondary)
+                Text("Se qualcosa non va o ti manca, scrivimelo: leggo tutto.")
+                    .font(Theme.Text.subhead.weight(.regular)).foregroundStyle(Theme.textSecondary)
+                if case let (person, state)? = author, state != .friends {
+                    Button { Task { await add(person) } } label: {
+                        Label(label(person, state), systemImage: state == .sent ? "checkmark" : "plus")
+                    }
+                    .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
+                    .disabled(busy || state == .sent)
+                    .padding(.top, Theme.Space.xs)
+                }
+            }
+        }
+        .task { author = try? await SyncService.shared.peakAPI?.author() }
+    }
+
+    private func label(_ p: FriendPerson, _ state: FriendState) -> String {
+        state == .sent ? "Richiesta inviata" : "Aggiungi \(p.name.isEmpty ? "@" + p.username : p.name) agli amici"
+    }
+
+    private func add(_ p: FriendPerson) async {
+        guard !busy, let api = SyncService.shared.peakAPI else { return }
+        busy = true
+        defer { busy = false }
+        if let state = try? await api.requestFriend(p.id) { author = (p, state); Haptics.success(); await SocialStore.shared.reload() }
     }
 }

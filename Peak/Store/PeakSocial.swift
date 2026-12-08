@@ -114,6 +114,13 @@ extension PeakAPI {
     func acceptFriend(_ id: Int) async throws { _ = try await send("api/amici/\(id)/accetta", method: "POST", body: Data()) }
     func removeFriend(_ id: Int) async throws { _ = try await send("api/amici/\(id)", method: "DELETE") }
 
+    /// L'autore di Peak e il vostro stato di amicizia, per la lettera di benvenuto (11.7); `nil` se il server non ne ha uno.
+    func author() async throws -> (FriendPerson, FriendState)? {
+        let o = try dict(await send("api/autore"))
+        guard let a = o["autore"] as? [String: Any], let p = person(a) else { return nil }
+        return (p, FriendState(rawValue: a["stato"] as? String ?? "") ?? .none)
+    }
+
     /// Un invito monouso: il codice in chiaro sta solo in questa risposta.
     func createInvite() async throws -> String {
         let o = try dict(await send("api/inviti", method: "POST", body: Data()))

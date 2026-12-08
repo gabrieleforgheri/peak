@@ -4,7 +4,7 @@
 Schermate sociali di Peak: classifica fra amici, profilo di un amico e invito. I dati arrivano da `SocialStore` e da `PeakAPI` (`Store/PeakSocial.swift`); qui non c'è persistenza locale.
 
 ## Interface
-- `FriendsView`: elenco amici, richieste, classifica (`Metric`), `Podium` / `PodiumEntry`, `ProgressBar`.
+- `FriendsView`: elenco amici, richieste, classifica (`Metric`), `Podium` / `PodiumEntry`, `ProgressBar`; la lettera di benvenuto (11.7, `WelcomeLetterCard`: si chiude con `welcomeLetterClosed`, aggiunge l'autore da `PeakAPI.author()`).
 - `FriendProfileView`: profilo di un amico (`FriendProfileData`), massimali e schede condivise.
 - `InviteSheet`: invito di un nuovo amico.
 - Dipende da [Store](../../Store/README.md) (`SocialStore`, `FriendPerson`, `LeagueRow`, `SharedMax`) e da [Design](../../Design/README.md).

@@ -244,4 +244,8 @@ let live = runLiveChecks(duration: argument(12, "common/fixtures/duration.json")
                          sound: argument(16, "common/fixtures/sound.json"), warmupStats: argument(17, "common/fixtures/warmup-stats.json"))
 print(live.failed == 0 ? "\n\(live.total) controlli dell'allenamento in corso passati." : "\n\(live.failed) controlli dell'allenamento in corso falliti.")
 
-exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed == 0 ? 0 : 1)
+// Il profilo del primo avvio (fase 11): scripts/check_records/profile_checks.swift.
+let profile = runProfileChecks(argument(18, "common/fixtures/onboarding.json"))
+print(profile.failed == 0 ? "\n\(profile.total) controlli del profilo passati." : "\n\(profile.failed) controlli del profilo falliti.")
+
+exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed == 0 ? 0 : 1)

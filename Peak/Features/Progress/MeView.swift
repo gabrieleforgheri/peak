@@ -18,6 +18,8 @@ struct MeView: View {
 
     @State private var showSettings = false
     @State private var choosingGoal = false
+    @State private var completing: ProfileSteps?
+    @Query(sort: \BodyWeightEntry.date, order: .reverse) private var weights: [BodyWeightEntry]
 
     private var hasTrainingData: Bool { (insights.stats?.finished ?? 0) > 0 || !insights.latestRecords.isEmpty }
 
@@ -36,6 +38,9 @@ struct MeView: View {
                 .toolbar(.hidden, for: .navigationBar)
         }
         .fullScreenCover(isPresented: $showSettings) { SettingsView() }
+        .sheet(item: $completing) { p in
+            ProfileSetupView(steps: p.steps, draft: ProfileDraft(settings: settings, lastWeight: weights.first?.weight))
+        }
         .fullScreenCover(isPresented: $choosingGoal) {
             GoalPickerView(current: settings.weeklyGoal, suggested: insights.stats?.goal ?? 3) { choosingGoal = false }
         }
@@ -64,6 +69,29 @@ struct MeView: View {
         }
         .padding(.top, Theme.Space.s)
         .appear(0)
+    }
+
+    /// 11.8: finché manca qualcosa fra sesso, anno, altezza e peso; apre le stesse pagine del primo avvio, solo per quello che manca.
+    @ViewBuilder
+    private var profileCard: some View {
+        let percent = ProfileFacts.percent(sex: settings.sex, birthYear: settings.birthYear, height: settings.height, hasWeight: !weights.isEmpty)
+        if percent < 100 {
+            Button { completing = ProfileSteps(steps: ProfileStep.missing(settings, hasWeight: !weights.isEmpty)) } label: {
+                GlassCard {
+                    VStack(alignment: .leading, spacing: Theme.Space.s) {
+                        HStack {
+                            Text("Completa il profilo").font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
+                            Spacer()
+                            Image(systemName: "chevron.right").font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary)
+                        }
+                        Text("Profilo completo al \(percent)%").font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
+                        ProgressView(value: Double(percent), total: 100).tint(settings.accentColor)
+                    }
+                }
+            }
+            .buttonStyle(PressStyle())
+            .appear(1)
+        }
     }
 
     private var friendsButton: some View {
@@ -174,6 +202,8 @@ struct MeView: View {
 
                 friendsButton
 
+                profileCard
+
                 if let s = insights.stats, hasTrainingData {
                     section("Panoramica") {
                         overview(s)
@@ -243,4 +273,10 @@ private struct MeWorkoutRow: View {
             }
         }
     }
+}
+
+/// Le pagine di «Completa il profilo» come elemento del foglio.
+private struct ProfileSteps: Identifiable {
+    let steps: [ProfileStep]
+    var id: String { steps.map(\.rawValue).joined(separator: ",") }
 }

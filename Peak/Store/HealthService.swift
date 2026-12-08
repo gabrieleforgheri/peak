@@ -37,8 +37,15 @@ enum HealthService {
         [bodyMass, HKObjectType.workoutType()]
     }
 
+    private static var height: HKQuantityType { HKQuantityType(.height) }
+
     private static var readTypes: Set<HKObjectType> {
         [bodyMass]
+    }
+
+    /// Quello che il primo avvio legge per precompilare il profilo (11.4): si chiede solo lì.
+    private static var profileTypes: Set<HKObjectType> {
+        [bodyMass, height, HKCharacteristicType(.biologicalSex), HKCharacteristicType(.dateOfBirth)]
     }
 
     /// Mostra il foglio di autorizzazione di sistema. Chiamarla più volte non fa
@@ -61,14 +68,47 @@ enum HealthService {
     static func latestBodyWeight() async throws -> (weight: Double, date: Date)? {
         guard isAvailable else { throw HealthError.unavailable }
 
+        guard let sample = try await latest(bodyMass) else { return nil }
+        return (sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), sample.endDate)
+    }
+
+    /// Il campione più recente di un tipo.
+    private static func latest(_ type: HKQuantityType) async throws -> HKQuantitySample? {
         let descriptor = HKSampleQueryDescriptor(
-            predicates: [.quantitySample(type: bodyMass)],
+            predicates: [.quantitySample(type: type)],
             sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)],
             limit: 1
         )
+        return try await descriptor.result(for: store).first
+    }
 
-        guard let sample = try await descriptor.result(for: store).first else { return nil }
-        return (sample.quantity.doubleValue(for: .gramUnit(with: .kilo)), sample.endDate)
+    // MARK: - Profilo in entrata (primo avvio)
+
+    /// Sesso, anno di nascita, altezza (cm interi) e ultimo peso (kg) presi da Salute; `nil` dove Salute non ha il dato o il permesso.
+    struct Profile: Sendable {
+        var sex: String?
+        var birthYear: Int?
+        var height: Int?
+        var weight: Double?
+    }
+
+    /// Chiede il permesso di lettura e legge quello che c'è. iOS non dice cosa è stato negato: si vede solo da cosa torna.
+    static func readProfile() async throws -> Profile {
+        guard isAvailable else { throw HealthError.unavailable }
+        try await store.requestAuthorization(toShare: [], read: profileTypes)
+        var p = Profile()
+        switch (try? store.biologicalSex())?.biologicalSex {
+        case .male: p.sex = "m"
+        case .female: p.sex = "f"
+        default: break
+        }
+        p.birthYear = (try? store.dateOfBirthComponents())?.year
+        if let sample = try? await latest(height) {
+            let cm = Int(sample.quantity.doubleValue(for: .meterUnit(with: .centi)).rounded())
+            if ProfileFacts.heightRange.contains(cm) { p.height = cm }
+        }
+        p.weight = (try? await latestBodyWeight())?.weight
+        return p
     }
 
     // MARK: - Dati in uscita

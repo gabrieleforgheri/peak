@@ -34,7 +34,7 @@
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Per leggere il tuo peso corporeo da Salute senza doverlo riscrivere a mano.</string>
+	<string>Per leggere da Salute peso, altezza, sesso e data di nascita senza doverli riscrivere a mano.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Per registrare in Salute gli allenamenti che completi e le pesate che inserisci.</string>
 	<key>UIApplicationSceneManifest</key>

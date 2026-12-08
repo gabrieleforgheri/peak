@@ -7,6 +7,7 @@ Modello dati SwiftData e regole di dominio pure (record, medaglie, progressione,
 - `@Model`: `Exercise`, `MaxRecord`, `Workout`, `WorkoutSet`, `BodyWeightEntry`, `WorkoutTemplate`, `WorkoutProgram`.
 - Tipi di supporto: `MuscleGroup`, `TemplateItem`/`TemplateItems`, `PlanSet`, `Plan`, `Programs`, `TemplateIcon`, `Catalog`/`CatalogEntry`.
 - `Progression.next` restituisce `Suggestion(weight, reps, up)`: `up` = si sale di carico, altrimenti si resta; mai un calo. Vettori condivisi in `common/fixtures/progression.json`.
+- `ProfileFacts` (fase 11): `heardFrom`, `heightRange`, `feetInches`/`centimeters`, `missing`/`percent` del profilo; gemella di `common/onboarding.ts`, fixture `common/fixtures/onboarding.json`.
 - Regole: `RecordRules`, `MaxRanking`, `OneRepMax`, `Progression`, `Warmup`, `Plates`, `Medals` (`MedalID`, `Medal`, `MedalInput`, `Motivation` (estensione in `MedalsAt`)).
 
 ## Invariants

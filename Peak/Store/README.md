@@ -10,7 +10,7 @@ Persistenza, rete e integrazioni di sistema: contenitore SwiftData, backup, sinc
 - `BackupService`, `RestoreMode`, `BackupError`, DTO in `BackupFile`/`*DTO`.
 - `SyncService` (`State`, `SyncStore`), `SyncDocs`, `PeakAPI`, `WireDoc`, `PeakAPIError`, `PeakLogin`, `PeakKeychain`/`PeakCredentials`.
 - `PeakSocial` (`FriendPerson`, `FriendLists`, `LeagueRow`, `SharedMax`, `NewsEvent`…), `SocialStore`, `Insights`.
-- `HealthService`, `WatchBridge` (messaggi da `../WatchShared/`), `WorkoutActivity` (attributi in `../Shared/`), `RestTimer`.
+- `HealthService` (anche `readProfile`: sesso, anno, altezza e ultimo peso da Salute, chiesti solo dal primo avvio), `WatchBridge` (messaggi da `../WatchShared/`), `WorkoutActivity` (attributi in `../Shared/`), `RestTimer`.
 
 ## Invariants
 - Se `AppStore.isFallback` è `true` niente esce dall'app: né backup automatico né sincronizzazione.

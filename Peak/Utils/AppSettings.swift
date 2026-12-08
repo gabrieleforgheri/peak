@@ -101,6 +101,9 @@ final class AppSettings {
         static let weekStart = Statistics.WeekStart.mon
         static let sex = ""
         static let birthYear = 0
+        static let height = 0
+        static let heardFrom = ""
+        static let welcomeLetterClosed = false
         static let photosOnAccount = false
         static let lengthUnit = Measurements.LengthUnit.cm
         // HEVY 1.10, 1.11, 1.17
@@ -156,6 +159,9 @@ final class AppSettings {
         static let weekStart = "settings.weekStart"
         static let sex = "settings.sex"
         static let birthYear = "settings.birthYear"
+        static let height = "settings.height"
+        static let heardFrom = "settings.heardFrom"
+        static let welcomeLetterClosed = "settings.welcomeLetterClosed"
         static let photosOnAccount = "settings.photosOnAccount"
         static let lengthUnit = "settings.lengthUnit"
         static let warmupSteps = "settings.warmupSteps"
@@ -330,6 +336,21 @@ final class AppSettings {
         didSet { defaults.set(birthYear, forKey: Key.birthYear) }
     }
 
+    /// Altezza in cm interi (`ProfileFacts.heightRange`); 0 = non detta. Privata come `sex`. Segue l'account.
+    var height: Int {
+        didSet { defaults.set(height, forKey: Key.height) }
+    }
+
+    /// La risposta a «Come ci hai conosciuto?» (un id di `ProfileFacts.heardFrom`); "" = non risposto. Segue l'account.
+    var heardFrom: String {
+        didSet { defaults.set(heardFrom, forKey: Key.heardFrom) }
+    }
+
+    /// La lettera di benvenuto in Amici è stata chiusa. Segue l'account.
+    var welcomeLetterClosed: Bool {
+        didSet { defaults.set(welcomeLetterClosed, forKey: Key.welcomeLetterClosed) }
+    }
+
     /// Le foto dei progressi vanno anche sull'account (di base restano su questo iPhone). Segue l'account.
     var photosOnAccount: Bool {
         didSet { defaults.set(photosOnAccount, forKey: Key.photosOnAccount) }
@@ -413,6 +434,9 @@ final class AppSettings {
         self.weekStart = Statistics.WeekStart(rawValue: defaults.string(forKey: Key.weekStart) ?? "") ?? Defaults.weekStart
         self.sex = ["m", "f"].contains(defaults.string(forKey: Key.sex) ?? "") ? defaults.string(forKey: Key.sex)! : Defaults.sex
         self.birthYear = defaults.object(forKey: Key.birthYear) as? Int ?? Defaults.birthYear
+        self.height = defaults.object(forKey: Key.height) as? Int ?? Defaults.height
+        self.heardFrom = defaults.string(forKey: Key.heardFrom) ?? Defaults.heardFrom
+        self.welcomeLetterClosed = defaults.object(forKey: Key.welcomeLetterClosed) as? Bool ?? Defaults.welcomeLetterClosed
         self.photosOnAccount = defaults.object(forKey: Key.photosOnAccount) as? Bool ?? Defaults.photosOnAccount
         self.lengthUnit = Measurements.LengthUnit(rawValue: defaults.string(forKey: Key.lengthUnit) ?? "") ?? Defaults.lengthUnit
         self.warmupSteps = (defaults.array(forKey: Key.warmupSteps) as? [[String: Int]])

@@ -7,6 +7,7 @@ Eseguibile Swift a riga di comando (`main.swift`) che applica i vettori di prova
 - `main.swift` (script): argomenti opzionali = percorso del JSON dei record (default `common/fixtures/records.json`) e di quello della progressione (default `common/fixtures/progression.json`).
 - Tipo `Vector` (`name`, `workouts`, `manual`, `sets`, `pr`), decodificato dal JSON.
 - Usa `RecordRules.personalRecordSets(manual:sets:)`, `RecordRules.ManualRecord`, `RecordRules.SetEntry` (da `Peak/Model/`).
+- `profile_checks.swift`: `common/fixtures/onboarding.json` su `ProfileFacts` (primo avvio, fase 11).
 - Lanciato da [scripts](../README.md) tramite `check_records.sh`.
 
 ## Invariants

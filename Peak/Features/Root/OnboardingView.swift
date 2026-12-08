@@ -1,9 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// Il primo avvio di un'app vuota, a tutto schermo e senza scorciatoie: benvenuto, quanti giorni, quali gruppi, quali macchinari,
-/// scheda pronta. Come `Onboarding.svelte`. I dati si creano entrando nell'ultima schermata (e si tolgono se torni indietro);
-/// finisce con `onFinish`, che fa partire il tutorial.
+/// Il primo avvio di un'app vuota, a tutto schermo e senza scorciatoie, come `Onboarding.svelte` (HEVY fase 11): benvenuto, tre pagine
+/// di presentazione, unità, Salute (11.4, solo se c'è), sesso, anno, altezza, peso (`ProfilePages.swift`, ognuna si salta), «Come ci
+/// hai conosciuto?», poi quanti giorni, quali gruppi, quali macchinari, la scheda pronta, «Trova amici» (solo collegati a yG) e «Sei
+/// pronto». Il ramo «guidato» del web qui non c'è ancora: l'allenatore (fase 10) sull'iPhone è da fare. La scheda si crea entrando nella
+/// sua schermata (e si toglie se torni indietro); finisce con `onFinish`, che fa partire il tutorial.
 struct OnboardingView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
@@ -11,7 +13,19 @@ struct OnboardingView: View {
 
     var onFinish: () -> Void
 
-    private let last = 4
+    enum Step { case welcome, intro, units, health, sex, birth, height, weight, heard, days, groups, machines, plan, friends, ready }
+
+    /// I passi di questo primo avvio: Salute solo dove esiste, gli amici solo con l'account yG collegato.
+    private var flow: [Step] {
+        var f: [Step] = [.welcome, .intro, .units]
+        if HealthService.isAvailable { f.append(.health) }
+        f += [.sex, .birth, .height, .weight, .heard, .days, .groups, .machines, .plan]
+        if SocialStore.shared.isAvailable { f.append(.friends) }
+        return f + [.ready]
+    }
+    private var last: Int { flow.count - 1 }
+    private var current: Step { flow[min(step, last)] }
+    /// L'indice in `flow` del passo mostrato.
     @State private var step = 0
     /// 1 = avanti, -1 = indietro: da che parte scorre lo schermo.
     @State private var dir: CGFloat = 1
@@ -34,6 +48,11 @@ struct OnboardingView: View {
     @State private var composed = false
     @State private var pending: Task<Void, Never>?
     @State private var connecting = false
+
+    @State private var page = 0
+    @State private var draft = ProfileDraft()
+    @State private var readingHealth = false
+    @State private var inviting = false
 
     private var picked: [MuscleGroup] { MuscleGroup.allCases.filter(groups.contains) }
     private func chosen(_ g: MuscleGroup) -> [CatalogEntry] { (Onboarding.suggested[g] ?? []).filter(on.contains).compactMap { Catalog.entry(id: $0) } }
@@ -62,6 +81,7 @@ struct OnboardingView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .background(Theme.background(accent: settings.accentColor))
+        .sheet(isPresented: $inviting) { InviteSheet() }
         .sheet(isPresented: $searching) {
             CatalogPickerSheet(title: "Cerca nel catalogo", allowsCustom: false) { entry, _ in
                 if let entry { add(entry) }
@@ -142,7 +162,7 @@ struct OnboardingView: View {
 
     private func back() {
         pending?.cancel()
-        if step == last, let plan {
+        if current == .plan, let plan {
             Onboarding.undoPlan(plan, context: context, settings: settings)
             self.plan = nil
             composed = false
@@ -154,19 +174,31 @@ struct OnboardingView: View {
     /// Il collegamento a yG, se ce n'è già uno: con dati sul server il primo avvio è finito, altrimenti si parte da zero.
     private func connected() {
         connecting = false
-        if Onboarding.hasData(context) { onFinish() } else { goal = settings.weeklyGoal; go(1) }
+        if Onboarding.hasData(context) { onFinish() } else { goal = settings.weeklyGoal; next() }
     }
+
+    private func next() { go(step + 1) }
 
     // MARK: - Gli schermi
 
     @ViewBuilder
     private func pane(geo: GeometryProxy, colW: CGFloat) -> some View {
-        switch step {
-        case 0: welcome(geo: geo, colW: colW)
-        case 1: days(geo: geo, colW: colW)
-        case 2: groupsStep(geo: geo, colW: colW)
-        case 3: machines(geo: geo, colW: colW)
-        default: ready(geo: geo, colW: colW)
+        switch current {
+        case .welcome: welcome(geo: geo, colW: colW)
+        case .intro: intro(geo: geo, colW: colW)
+        case .units: profile(.units, geo: geo, colW: colW)
+        case .health: health(geo: geo, colW: colW)
+        case .sex: profile(.sex, geo: geo, colW: colW)
+        case .birth: profile(.birth, geo: geo, colW: colW)
+        case .height: profile(.height, geo: geo, colW: colW)
+        case .weight: profile(.weight, geo: geo, colW: colW)
+        case .heard: heard(geo: geo, colW: colW)
+        case .days: days(geo: geo, colW: colW)
+        case .groups: groupsStep(geo: geo, colW: colW)
+        case .machines: machines(geo: geo, colW: colW)
+        case .plan: planStep(geo: geo, colW: colW)
+        case .friends: friends(geo: geo, colW: colW)
+        case .ready: ready(geo: geo, colW: colW)
         }
     }
 
@@ -238,7 +270,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity)
             }
             VStack(spacing: 6) {
-                foot("Iniziamo", colW: colW) { Haptics.tap(); go(1) }
+                foot("Iniziamo", colW: colW) { Haptics.tap(); next() }
                     .modifier(Rise(on: late >= 3, reduceMotion: reduceMotion))
                 // chi ha già un account yG lo ritrova qui: niente scelte sui dati, si prende quello che c'è sul server
                 Button("Ho già un account yG") { connecting = true }
@@ -280,7 +312,7 @@ struct OnboardingView: View {
             pending = Task {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
-                go(2)
+                next()
             }
         } label: {
             Text("\(n)")
@@ -355,7 +387,7 @@ struct OnboardingView: View {
             seeded.insert(g)
             for id in (Onboarding.suggested[g] ?? []).prefix(Onboarding.preselected) { on.insert(id) }
         }
-        go(3)
+        next()
     }
 
     // 4. i macchinari
@@ -458,10 +490,10 @@ struct OnboardingView: View {
         made = list.map { ($0.group, $0.name, $0.machines.count) }
         SoundFX.play(.goal)
         Haptics.success()
-        go(last)
+        next()
     }
 
-    private func ready(geo: GeometryProxy, colW: CGFloat) -> some View {
+    private func planStep(geo: GeometryProxy, colW: CGFloat) -> some View {
         VStack(spacing: 0) {
             scrolling(geo: geo, colW: colW) {
                 VStack(alignment: .leading, spacing: 0) {
@@ -473,9 +505,160 @@ struct OnboardingView: View {
                     .padding(.top, 24)
                 }
             }
-            foot("Fai il giro", colW: colW) { Haptics.tap(); onFinish() }
+            foot("Continua", colW: colW) { Haptics.tap(); next() }
         }
         .onAppear { composed = true }
+    }
+
+    // MARK: - Fase 11: presentazione, profilo, Salute, come ci hai conosciuto, amici, sei pronto
+
+    private func skip(_ action: @escaping () -> Void) -> some View {
+        Button("Salta", action: action)
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.horizontal, Theme.Space.xl)
+            .padding(.bottom, Theme.Space.s)
+    }
+
+    private static let slides: [(icon: String, title: String, sub: String)] = [
+        ("checklist.checked", "Registra ogni serie", "Peso, ripetizioni e recupero, con i numeri della volta scorsa accanto."),
+        ("chart.line.uptrend.xyaxis", "Guarda i tuoi progressi", "Record, grafici e il calendario di ogni allenamento."),
+        ("person.2.fill", "Allenati con gli amici", "Vedete gli allenamenti l'uno dell'altro e fate la classifica.")
+    ]
+
+    // 11.1 tre pagine che scorrono, con i puntini; «Salta» va dritto alle unità
+    private func intro(geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            TabView(selection: $page) {
+                ForEach(Self.slides.indices, id: \.self) { i in
+                    let s = Self.slides[i]
+                    VStack(spacing: Theme.Space.l) {
+                        Image(systemName: s.icon)
+                            .font(Theme.display(72))
+                            .foregroundStyle(settings.accentColor)
+                            .frame(width: 160, height: 160)
+                            .background(settings.accentColor.opacity(0.14), in: Circle())
+                        Text(s.title).font(Theme.Text.display).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+                        Text(s.sub).font(Theme.Text.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: colW)
+                    .padding(.horizontal, Theme.Space.xl)
+                    .tag(i)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .always))
+            foot("Continua", colW: colW) {
+                Haptics.tap()
+                if page < Self.slides.count - 1 { withAnimation { page += 1 } } else { next() }
+            }
+            skip { next() }
+        }
+    }
+
+    // 11.2-11.3 le pagine del profilo, le stesse di «Completa il profilo» in Me
+    private func profile(_ page: ProfileStep, geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            scrolling(geo: geo, colW: colW) {
+                VStack(alignment: .leading, spacing: 0) {
+                    title(page.title, geo.size.width)
+                    sub(page.subtitle)
+                    ProfilePageControl(step: page, draft: $draft, onPick: next)
+                        .padding(.top, Theme.Space.xl)
+                }
+            }
+            if page != .sex {
+                foot("Continua", colW: colW) { draft.save(page, settings: settings, context: context); Haptics.tap(); next() }
+            }
+            if page != .units { skip { next() } }
+        }
+    }
+
+    // 11.4 Salute: chiede il permesso e precompila le pagine dopo
+    private func health(geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            scrolling(geo: geo, colW: colW) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Image(systemName: "heart.fill").font(Theme.display(56)).foregroundStyle(Theme.negative)
+                        .padding(.bottom, Theme.Space.l)
+                    title("Apple Salute", geo.size.width)
+                    sub("Sesso, nascita, altezza e peso presi da Salute: li controlli nelle pagine dopo.")
+                }
+            }
+            foot(readingHealth ? "Un momento…" : "Collega Salute", enabled: !readingHealth, colW: colW) { readHealth() }
+            skip { next() }
+        }
+    }
+
+    private func readHealth() {
+        readingHealth = true
+        Task {
+            defer { readingHealth = false }
+            if let p = try? await HealthService.readProfile() {
+                if let v = p.sex { settings.sex = v }
+                if let v = p.birthYear, ProfileDraft.years.contains(v) { draft.birthYear = v; draft.fromHealth.insert(.birth) }
+                if let v = p.height { draft.height = v; draft.fromHealth.insert(.height) }
+                if let v = p.weight { draft.weight = v; draft.fromHealth.insert(.weight) }
+                if p.sex != nil { draft.fromHealth.insert(.sex) }
+            }
+            next()
+        }
+    }
+
+    private static let heardNames: [String: String] = [
+        "friend": "Da un amico", "social": "Dai social", "video": "Da un video", "web": "Cercando sul web", "altstore": "Da AltStore", "other": "Altro"
+    ]
+
+    // 11.6 facoltativa: la risposta va sul server con le impostazioni
+    private func heard(geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            scrolling(geo: geo, colW: colW) {
+                VStack(alignment: .leading, spacing: 0) {
+                    title("Come ci hai conosciuto?", geo.size.width)
+                    sub("Facoltativo. Ci aiuta a capire come arriva la gente.")
+                    VStack(spacing: Theme.Space.s) {
+                        ForEach(ProfileFacts.heardFrom, id: \.self) { id in
+                            Button(Self.heardNames[id] ?? "Altro") { settings.heardFrom = id; Haptics.tap(); next() }
+                                .buttonStyle(SexChoiceStyle(on: settings.heardFrom == id, tint: settings.accentColor))
+                        }
+                    }
+                    .padding(.top, Theme.Space.xl)
+                }
+            }
+            skip { next() }
+        }
+    }
+
+    // 11.7 il link d'invito di sempre
+    private func friends(geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            scrolling(geo: geo, colW: colW) {
+                VStack(alignment: .leading, spacing: 0) {
+                    title("Trova amici", geo.size.width)
+                    sub("Manda il link a chi si allena con te: aprendolo diventate amici.")
+                }
+            }
+            foot("Invita un amico", colW: colW) { inviting = true }
+            Button("Più tardi") { next() }
+                .buttonStyle(SecondaryButtonStyle())
+                .padding(.horizontal, Theme.Space.xl)
+                .padding(.bottom, Theme.Space.s)
+        }
+    }
+
+    // 11.1 in fondo: «Sei pronto»
+    private func ready(geo: GeometryProxy, colW: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            scrolling(geo: geo, colW: colW, hero: true) {
+                VStack(spacing: Theme.Space.l) {
+                    SummitDrawView(still: true)
+                        .frame(maxHeight: min(geo.size.height * 0.4, 360))
+                    title("Sei pronto", geo.size.width)
+                    sub("La tua scheda è nella scheda Allenamento. Buon allenamento.")
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            foot("Entra", colW: colW) { Haptics.success(); onFinish() }
+        }
     }
 
     /// I giorni si compongono uno dopo l'altro.
