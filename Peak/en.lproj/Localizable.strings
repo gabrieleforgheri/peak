@@ -12,6 +12,7 @@
 "%@ macchinari con massimale su %@" = "%@ machines with a max out of %@";
 "%@ macchinari e %@ allenamenti dal %@." = "%@ machines and %@ workouts from %@.";
 "%@ min" = "%@ min";
+"1 modifica in attesa di essere inviata" = "1 change waiting to be sent";
 "%@ modifiche in attesa di essere inviate" = "%@ changes waiting to be sent";
 "%@ rip" = "%@ reps";
 "%@ serie · %@" = "%@ sets · %@";

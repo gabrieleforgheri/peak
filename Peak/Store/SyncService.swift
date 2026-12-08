@@ -83,6 +83,8 @@ final class SyncService {
     private let photoCache = PhotoShaCache()
     /// Un salvataggio è arrivato durante un giro: ne serve un altro (l'istantanea potrebbe non averlo visto).
     private var needsAnotherRound = false
+    /// Giri falliti di fila per mancanza di rete.
+    private var offlineTries = 0
     /// Cresce quando lo stato cambia sotto un giro (sostituzione, collegamento): l'istantanea di prima non vale più.
     private var generation = 0
     /// Sha delle foto locali dell'ultima istantanea, solo durante un giro: evita di rileggerle tutte sul main.
@@ -116,8 +118,7 @@ final class SyncService {
         }
         NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { _ in
             Task { @MainActor in
-                let sync = SyncService.shared
-                if sync.isSyncing { sync.needsAnotherRound = true } else { sync.requestSync() }
+                SyncService.shared.requestSync()
             }
         }
     }
@@ -127,9 +128,13 @@ final class SyncService {
     /// Dopo una modifica si aspetta un attimo: una raffica di salvataggi fa un solo giro.
     func requestSync() {
         guard isConnected, !AppStore.isFallback else { return }
+        if isSyncing { needsAnotherRound = true } else { sync(in: 2) }
+    }
+
+    private func sync(in seconds: Int) {
         debounce?.cancel()
         debounce = Task {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(seconds))
             if !Task.isCancelled { await syncNow() }
         }
     }
@@ -167,11 +172,17 @@ final class SyncService {
             try await push(api, snapshot)
             try await pull(api)
             lastSync = Date()
+            offlineTries = 0
             lastError = rejected.isEmpty ? nil : String(format: "Rifiutati dal server: %d".tr, rejected.count)
         } catch PeakAPIError.unauthorized {
             state = .expired
         } catch {
             lastError = error.localizedDescription
+            // Niente rete per un attimo (in palestra capita): si riprova da soli, sempre più di rado. Poi basta riaprire l'app.
+            if case PeakAPIError.offline = error, offlineTries < 5 {
+                offlineTries += 1
+                sync(in: 10 << offlineTries)
+            }
         }
     }
 

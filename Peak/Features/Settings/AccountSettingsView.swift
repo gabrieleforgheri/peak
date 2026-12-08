@@ -46,7 +46,7 @@ struct AccountSettingsView: View {
                             .foregroundStyle(Theme.textTertiary)
                     }
                     if sync.pendingCount > 0 {
-                        Text("\(sync.pendingCount) modifiche in attesa di essere inviate")
+                        Text(sync.pendingCount == 1 ? "1 modifica in attesa di essere inviata" : "\(sync.pendingCount) modifiche in attesa di essere inviate")
                             .font(Theme.rounded(11, .medium))
                             .foregroundStyle(Theme.textTertiary)
                     }
