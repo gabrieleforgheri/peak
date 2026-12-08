@@ -58,9 +58,13 @@ final class Workout {
         setList.sorted { $0.order < $1.order }
     }
 
-    /// Volume totale (kg × ripetizioni), riscaldamento escluso.
+    /// Volume totale (kg × ripetizioni), riscaldamento escluso. Per gli esercizi misurati a ripetizioni, zavorra o assistenza conta
+    /// anche il peso corporeo del giorno (HEVY 5.4, `BodyVolume`); tutti gli altri restano peso × ripetizioni, come sempre.
     var totalVolume: Double {
-        setList.filter { !$0.isWarmup }.reduce(0) { $0 + $1.volume }
+        let body = BodyVolume.bodyWeight(on: date, BodyVolume.weighIns.withLock { $0 })
+        return setList.filter { !$0.isWarmup }.reduce(0) {
+            $0 + BodyVolume.volume(weight: $1.weight, reps: $1.reps, measure: $1.exercise?.measure ?? .weightReps, bodyKg: body)
+        }
     }
 
     var workingSetCount: Int {

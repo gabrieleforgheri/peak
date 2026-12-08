@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Volume di una sessione con il peso corporeo (HEVY 5.4). Gemello di `common/volume.ts`, provato sugli stessi vettori
 /// (`common/fixtures/volume.json`).
@@ -8,6 +9,9 @@ import Foundation
 enum BodyVolume {
 
     struct WeighIn { var date: Date; var weight: Double }
+
+    /// Le pesate che `Workout.totalVolume` consulta: le rimette `Insights` a ogni salvataggio. Vuota = peso x ripetizioni come prima.
+    static let weighIns = OSAllocatedUnfairLock<[WeighIn]>(initialState: [])
 
     /// Il peso corporeo di un giorno: l'ultima pesata fino a quell'istante (compreso), altrimenti la prima dopo, altrimenti nil.
     /// Si confrontano gli istanti, non i giorni di calendario: il risultato non dipende dal fuso del dispositivo.

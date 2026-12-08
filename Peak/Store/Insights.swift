@@ -33,6 +33,7 @@ final class Insights {
     func configure(container: ModelContainer, settings: AppSettings) {
         self.container = container
         self.settings = settings
+        StatisticsStore.shared.configure(container: container)
         if observer == nil {
             observer = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: .main) { note in
                 // dopo una cancellazione subito: le liste qui non devono tenere oggetti che non ci sono più
@@ -59,6 +60,9 @@ final class Insights {
         let context = container.mainContext
         let workouts = (try? context.fetch(FetchDescriptor<Workout>(sortBy: [SortDescriptor(\.date, order: .reverse)]))) ?? []
         let exercises = (try? context.fetch(FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.sortIndex)]))) ?? []
+        // il volume con il peso corporeo (5.4) legge le pesate da qui: vanno messe prima di calcolare `HomeStats`
+        let log = ((try? context.fetch(FetchDescriptor<BodyWeightEntry>())) ?? []).map { BodyVolume.WeighIn(date: $0.date, weight: $0.weight) }
+        BodyVolume.weighIns.withLock { $0 = log }
 
         stats = HomeStats(workouts: workouts, exercises: exercises, chosenGoal: settings.weeklyGoal)
         movers = Stats.topMovers(exercises: exercises, days: 90)
