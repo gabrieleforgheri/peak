@@ -19,6 +19,10 @@ export const GLYPHS = [
 ] as const
 export type GlyphName = (typeof GLYPHS)[number]
 
+/** L'attrezzo di un esercizio: lo usano il catalogo (`catalog.json`) e gli esercizi personalizzati (`ExerciseDoc.equipment`). 'cardio' = macchine e uscite di resistenza. */
+export const EQUIPMENT = ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'smith', 'plates', 'bodyweight', 'band', 'cardio', 'other'] as const
+export type Equipment = (typeof EQUIPMENT)[number]
+
 export const KINDS = ['setting', 'exercise', 'record', 'workout', 'set', 'bodyweight', 'template', 'program', 'measurement'] as const
 export type Kind = (typeof KINDS)[number]
 /**
@@ -89,6 +93,8 @@ export interface ExerciseDoc {
   measure?: Measure
   /** Timer di recupero spento per questo macchinario (`restSeconds` 0 continua a voler dire «quello generale»). Assente = acceso. */
   restOff?: true
+  /** L'attrezzo, solo per gli esercizi personalizzati (quelli del catalogo hanno il loro). Assente = non detto. */
+  equipment?: Equipment
 }
 /** `singleArm`: massimale a un braccio, una linea di record a parte (il peso è quello sul singolo manico). */
 export interface RecordDoc { exercise: string; date: string; weight: number; reps: number; note: string; singleArm: boolean }
@@ -357,13 +363,15 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       const limbs = (LIMBS as readonly unknown[]).includes(o.limbs) ? o.limbs as Limbs : undefined
       // 'weightReps' è il valore di base e un valore sconosciuto (client più nuovo) torna al valore di base: in entrambi i casi assente
       const measure = (MEASURES as readonly unknown[]).includes(o.measure) ? o.measure as Measure : undefined
+      // solo per i personalizzati: collegato al catalogo l'attrezzo è quello della voce; un valore sconosciuto (client più nuovo) è assente
+      const equipment = catalog === '' && (EQUIPMENT as readonly unknown[]).includes(o.equipment) ? o.equipment as Equipment : undefined
       return {
         data: {
           name, muscleGroup: o.muscleGroup as MuscleGroup, notes, incrementStep, sortIndex,
           isArchived: o.isArchived === true, createdAt: isoSec(createdAt), glyph: glyph as ExerciseDoc['glyph'],
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
-          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}),
+          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}), ...(equipment ? { equipment } : {}),
         },
       }
     }

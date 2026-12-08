@@ -1,0 +1,308 @@
+{
+ "nota": "Un giorno di programma salvato come riga di scheda. Gli id delle serie sono 00000000-0000-4000-8000-0000000000NN, NN = 01, 02… nell'ordine in cui si chiedono (una per serie, voce dopo voce).",
+ "esercizi": {
+  "squat-barbell": "11111111-1111-4111-8111-111111111111",
+  "dumbbell-curl": "22222222-2222-4222-8222-222222222222",
+  "triceps-pushdown": "33333333-3333-4333-8333-333333333333",
+  "plank": "44444444-4444-4444-8444-444444444444"
+ },
+ "giorno": {
+  "it": "Prova",
+  "en": "Test",
+  "items": [
+   {
+    "catalog": "squat-barbell",
+    "rows": [
+     {
+      "type": "warmup",
+      "repsMin": 8,
+      "repsMax": 8
+     },
+     {
+      "type": "normal",
+      "repsMin": 6,
+      "repsMax": 8
+     },
+     {
+      "type": "normal",
+      "repsMin": 5,
+      "repsMax": 8
+     },
+     {
+      "type": "failure",
+      "repsMin": 6,
+      "repsMax": 10
+     }
+    ],
+    "rest": 150
+   },
+   {
+    "catalog": "dumbbell-curl",
+    "rows": [
+     {
+      "type": "normal",
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "type": "drop",
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "superset": 1,
+    "note": {
+     "it": "Senza slancio",
+     "en": "No swinging"
+    }
+   },
+   {
+    "catalog": "triceps-pushdown",
+    "rows": [
+     {
+      "type": "normal",
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "type": "normal",
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "rest": 0,
+    "superset": 1
+   },
+   {
+    "catalog": "plank",
+    "rows": [
+     {
+      "type": "normal",
+      "repsMin": 0,
+      "repsMax": 0,
+      "seconds": 45
+     }
+    ],
+    "rest": 45
+   }
+  ]
+ },
+ "atteso": {
+  "it": [
+   {
+    "exercise": "11111111-1111-4111-8111-111111111111",
+    "sets": 3,
+    "repsMin": 5,
+    "repsMax": 10,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "warmup",
+      "weight": null,
+      "repsMin": 8,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 6,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 5,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "type": "failure",
+      "weight": null,
+      "repsMin": 6,
+      "repsMax": 10
+     }
+    ],
+    "rest": 150
+   },
+   {
+    "exercise": "22222222-2222-4222-8222-222222222222",
+    "sets": 2,
+    "repsMin": 10,
+    "repsMax": 12,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "type": "drop",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "note": "Senza slancio",
+    "superset": 1
+   },
+   {
+    "exercise": "33333333-3333-4333-8333-333333333333",
+    "sets": 2,
+    "repsMin": 10,
+    "repsMax": 12,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "rest": 0,
+    "superset": 1
+   },
+   {
+    "exercise": "44444444-4444-4444-8444-444444444444",
+    "sets": 1,
+    "repsMin": 0,
+    "repsMax": 0,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 0,
+      "repsMax": 0,
+      "seconds": 45
+     }
+    ],
+    "rest": 45
+   }
+  ],
+  "en": [
+   {
+    "exercise": "11111111-1111-4111-8111-111111111111",
+    "sets": 3,
+    "repsMin": 5,
+    "repsMax": 10,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "type": "warmup",
+      "weight": null,
+      "repsMin": 8,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 6,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 5,
+      "repsMax": 8
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "type": "failure",
+      "weight": null,
+      "repsMin": 6,
+      "repsMax": 10
+     }
+    ],
+    "rest": 150
+   },
+   {
+    "exercise": "22222222-2222-4222-8222-222222222222",
+    "sets": 2,
+    "repsMin": 10,
+    "repsMax": 12,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "type": "drop",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "note": "No swinging",
+    "superset": 1
+   },
+   {
+    "exercise": "33333333-3333-4333-8333-333333333333",
+    "sets": 2,
+    "repsMin": 10,
+    "repsMax": 12,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     },
+     {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 10,
+      "repsMax": 12
+     }
+    ],
+    "rest": 0,
+    "superset": 1
+   },
+   {
+    "exercise": "44444444-4444-4444-8444-444444444444",
+    "sets": 1,
+    "repsMin": 0,
+    "repsMax": 0,
+    "weight": null,
+    "rows": [
+     {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "type": "normal",
+      "weight": null,
+      "repsMin": 0,
+      "repsMax": 0,
+      "seconds": 45
+     }
+    ],
+    "rest": 45
+   }
+  ]
+ }
+}

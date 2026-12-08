@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanItems, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
+import { cleanItems, EQUIPMENT, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const item = { exercise: U(1), sets: 4, repsMin: 8, repsMax: 10, weight: 60 }
@@ -190,6 +190,17 @@ test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro 
   assert.equal(v('supersetScroll', false).data!.value, false)
   assert.equal(v('previousFrom', 'template').data!.value, 'template')
   for (const [k, bad] of [['rpeEnabled', 'sì'], ['supersetScroll', 1], ['previousFrom', 'altro'], ['previousFrom', '']] as const) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
+})
+
+test('esercizio: equipment solo per i personalizzati, valido o assente', () => {
+  const ex = { name: 'Mio', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (extra: object) => (parseDoc('exercise', U(1), { ...ex, ...extra }) as unknown as { data: Record<string, unknown> }).data
+  for (const e of EQUIPMENT) assert.equal(data({ equipment: e }).equipment, e)
+  for (const e of ['altro', '', null, 5]) assert.ok(!('equipment' in data({ equipment: e })), String(e))
+  assert.ok(!('equipment' in data({})))
+  // collegato al catalogo l'attrezzo è quello della voce: il campo non resta
+  assert.ok(!('equipment' in data({ equipment: 'band', catalog: 'band-row' })))
+  assert.ok(!KEEP_IF_ABSENT.exercise?.includes('equipment'), 'un client nuovo che lo toglie lo toglie davvero (vedi keepNew nel server)')
 })
 
 test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {

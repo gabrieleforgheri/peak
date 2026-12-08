@@ -4,9 +4,10 @@
 //
 // Un programma non contiene pesi: li sceglie chi lo salva. Ogni riga è la forma di `PlanRow` (vedi docs.ts, scheda per
 // serie) senza id e senza peso; chi salva il programma assegna gli id.
-import type { TemplateIcon } from './docs.ts'
+import type { TemplateIcon, TemplateItem } from './docs.ts'
 import type { CatalogEntry } from './catalog.ts'
 import type { Measure } from './domain.ts'
+import { summarizeRows } from './plan.ts'
 
 export const PROGRAM_LEVELS = ['beginner', 'intermediate', 'advanced'] as const
 export type ProgramLevel = (typeof PROGRAM_LEVELS)[number]
@@ -102,4 +103,23 @@ export function estimateMinutes(day: ProgramDay, defaultRest = 90): number {
     sec += group.reduce((a, x) => a + x.rows.reduce((b, r) => b + work(r), 0), 0) + rounds * longest
   }
   return Math.round(sec / 60)
+}
+
+/**
+ * Un giorno del programma come righe di scheda (quelle che si salvano nel `template`): una riga per voce, con le serie previste
+ * (id nuovi da `newId`, peso assente: lo sceglie chi lo salva) e `sets`, `repsMin`, `repsMax` calcolati da esse come per ogni scheda.
+ * `exerciseOf` dà l'uuid dell'esercizio che chi salva ha già, o ha appena creato, per quell'id del catalogo; `lang` sceglie la
+ * lingua della nota. Fixture condivisa con Swift: `fixtures/programs-save.json`.
+ */
+export function programDayItems(day: ProgramDay, exerciseOf: (catalog: string) => string, lang: 'it' | 'en', newId: () => string): TemplateItem[] {
+  return day.items.map((it) => {
+    const rows = it.rows.map((r) => ({
+      id: newId(), type: r.type, weight: null, repsMin: r.repsMin, repsMax: r.repsMax,
+      ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.distance !== undefined ? { distance: r.distance } : {}),
+    }))
+    return {
+      exercise: exerciseOf(it.catalog), ...summarizeRows(rows), rows,
+      ...(it.rest !== undefined ? { rest: it.rest } : {}), ...(it.note ? { note: it.note[lang] } : {}), ...(it.superset !== undefined ? { superset: it.superset } : {}),
+    }
+  })
 }
