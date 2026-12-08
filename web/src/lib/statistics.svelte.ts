@@ -13,7 +13,7 @@ const digests = $derived.by((): WorkoutDigest[] => {
 	}
 	// ponytail: durata = fine - inizio; con le pause della fase 1 si passa alla funzione comune di durata
 	return m.workouts.filter((w) => !w.isActive).map((w) => digestWorkout({
-		id: w.uuid, date: w.dateMs, seconds: w.endedMs ? Math.max(0, (w.endedMs - w.dateMs) / 1000) : 0,
+		id: w.uuid, date: w.dateMs, seconds: w.endedMs ? Math.max(0, (w.endedMs - w.dateMs) / 1000) : 0, volume: w.volume,
 		sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, seconds: s.seconds, distance: s.distance })),
 	}, lookup))
 })

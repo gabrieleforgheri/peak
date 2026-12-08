@@ -2,7 +2,7 @@
 
 import { hasOneRm, oneRepMax } from '@common/domain.ts'
 import { medals, tierDates, type Medal, type MedalId } from '@common/medals.ts'
-import { weeklyStreak, workoutVolume, type StatWorkout } from '@common/stats.ts'
+import { weeklyStreak, type StatWorkout } from '@common/stats.ts'
 import { V, W } from './fmt.ts'
 import { t } from './i18n.ts'
 import type { Model } from './types.ts'
@@ -49,7 +49,7 @@ export function medalsAt(m: Model, friends: number, until?: { ms: number; inclus
 		for (const s of ss) bestOneRm = Math.max(bestOneRm, oneRepMax(s.weight, s.reps))
 	}
 	return medals({
-		sessions: done.length, records, streak: weeklyStreak(stat, until?.ms), volumeKg: stat.reduce((v, w) => v + workoutVolume(w), 0),
+		sessions: done.length, records, streak: weeklyStreak(stat, until?.ms), volumeKg: done.reduce((v, w) => v + w.volume, 0),
 		bestOneRm, machines, friends,
 	})
 }

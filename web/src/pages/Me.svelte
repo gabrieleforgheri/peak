@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { medalTotals, type MedalId } from '@common/medals.ts'
-	import { weekStart, weeklyGoal, weeklyStreak, workoutVolume, type StatWorkout } from '@common/stats.ts'
+	import { weekStart, weeklyGoal, weeklyStreak, type StatWorkout } from '@common/stats.ts'
 	import { localDate, weeklyActivity } from '@common/statistics.ts'
 	import { V, duration, relDay } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalFrac, medalOrder, medalsAt } from '../lib/medalinfo.ts'
@@ -26,7 +26,7 @@
 	const finished = $derived(m.workouts.filter((w) => !w.isActive))
 	const stat = $derived<StatWorkout[]>(finished.map((w) => ({ date: w.dateMs, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) })))
 	const streak = $derived(weeklyStreak(stat))
-	const totalVolume = $derived(stat.reduce((v, w) => v + workoutVolume(w), 0))
+	const totalVolume = $derived(finished.reduce((v, w) => v + w.volume, 0))
 	const recordCount = $derived(m.exercises.reduce((n, e) => n + e.records.length, 0))
 	const friendCount = $derived(F.friends?.amici.length ?? 0)
 

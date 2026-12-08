@@ -76,7 +76,8 @@ export function nextBucket(start: string, bucket: Bucket): string {
 
 export interface StatsSetIn { exercise: string | null; weight: number; reps: number; isWarmup: boolean; seconds?: number; distance?: number }
 /** `seconds`: la durata dell'allenamento (0 se non è finito o non si sa). */
-export interface StatsWorkoutIn { id: string; date: number; seconds: number; sets: StatsSetIn[] }
+/** `volume`: se chi chiama ce l'ha già (col peso corporeo, `volume.ts`); assente = peso x ripetizioni. */
+export interface StatsWorkoutIn { id: string; date: number; seconds: number; volume?: number; sets: StatsSetIn[] }
 export interface StatsLookup {
   /** I muscoli dell'esercizio, il principale per primo (vuoto = non si sa). */
   musclesOf(exercise: string): readonly string[]
@@ -138,7 +139,7 @@ export function digestWorkout(w: StatsWorkoutIn, lk: StatsLookup): WorkoutDigest
     e.best = Math.max(e.best, round2(progressMetric(lk.measureOf(s.exercise), s)))
   }
   return {
-    id: w.id, date: w.date, day: dayKey(w.date), seconds: Math.max(0, w.seconds), volume: workoutVolume(w),
+    id: w.id, date: w.date, day: dayKey(w.date), seconds: Math.max(0, w.seconds), volume: w.volume ?? workoutVolume(w),
     reps: working.reduce((n, s) => n + s.reps, 0), sets: working.length, muscles, groups, exercises,
   }
 }
