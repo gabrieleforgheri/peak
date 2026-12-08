@@ -250,14 +250,16 @@ export function createSwitchboard(o: Options) {
       ur.pipe(res)
       ur.on('error', () => res.destroy())
     })
+    let gone = false // the client left halfway (lost network, closed page): not a fault of the version
     up.on('error', (e) => {
+      if (gone) return
       f.ready = false // the next request goes to the other one until the health check sees it again
       errors5xx[slot].add()
       if (res.headersSent) return void res.destroy()
       sendJson(res, 502, { error: 'version not reachable' }, { 'x-peak-slot': slot })
       log(`forwarding to ${slot}: ${e.message}`)
     })
-    res.on('close', () => { if (!res.writableFinished) up.destroy() })
+    res.on('close', () => { if (!res.writableFinished) { gone = true; up.destroy() } })
     req.pipe(up)
   }
 

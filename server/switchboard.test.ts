@@ -21,6 +21,7 @@ http.createServer((req, res) => {
     if (req.url === '/api/health') { res.setHeader('content-type', 'application/json'); return res.end('{"ok":true}') }
     if (req.url === '/boom') { res.statusCode = 500; return res.end('boom') }
     if (req.url === '/assets/only-blue.js') { res.statusCode = process.env.PEAK_SLOT === 'blue' ? 200 : 404; return res.end('js') }
+    if (req.url === '/slow') return setTimeout(() => res.end('late'), 600)
     if (req.url === '/lungo') { res.write('uno\\n'); return setTimeout(() => res.end('due\\n'), 300) }
     res.setHeader('content-type', 'application/json')
     res.setHeader('set-cookie', ['a=1', 'b=2'])
@@ -223,6 +224,21 @@ test('fail open: se la versione di un utente cade, va sull\'altra; poi riparte d
   assert.equal(s.children.green.restarts, 1)
   assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'green')
   s.release.users = []
+})
+
+test('a client that leaves halfway is not a fault of the version: it stays up and no error is counted', async () => {
+  const errors = async () => ((await (await call('/api/release', { h: asUser('anna') })).json()) as { slots: Record<string, { errors5xx: number }> }).slots.blue!.errors5xx
+  const before = await errors()
+  for (const path of ['/slow', '/lungo']) {
+    const gone = new AbortController()
+    const asked = fetch(base + path, { signal: gone.signal }).then((r) => r.text())
+    await wait(120)
+    gone.abort()
+    await assert.rejects(asked)
+    await wait(50)
+    assert.equal(s.children.blue.ready, true, path)
+  }
+  assert.equal(await errors(), before)
 })
 
 test('promuovi: i ruoli si scambiano senza riavviare, elenco e percentuale tornano a zero; la nuova giù non si promuove', async () => {
