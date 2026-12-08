@@ -73,6 +73,9 @@ export function openStore(dataDir: string) {
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
+  // A ogni apertura il contatore si porta almeno alla rev più alta dei documenti: una versione di prima (rev in memoria) può averne
+  // scritte di più mentre il database era qui; senza questo, tornando avanti si riassegnerebbero rev già usate. Una volta per apertura.
+  db.exec('UPDATE rev_counter SET rev = MAX(rev, (SELECT COALESCE(MAX(rev), 0) FROM docs)) WHERE id = 1')
   const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (version() < 1) db.exec('PRAGMA user_version = 1')
 

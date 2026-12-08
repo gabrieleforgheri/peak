@@ -63,6 +63,28 @@ test('un secondo processo scrive mentre questo legge: nessuna rev doppia, nessun
   store.close(); rmSync(dir, { recursive: true })
 })
 
+test('rollback e ritorno: una versione di prima scrive rev più alte del contatore, alla riapertura non si riusano', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'peak-rev-'))
+  const s = openStore(dir)
+  const u = s.upsertUser('sub', 'x@y.it', 'x', 'X').id
+  s.push(u, [doc('a', 1), doc('a', 2)])
+  const cursor = s.rev // 2: un client è qui
+  // il server vecchio (rev in memoria) scrive un documento con rev 50 e non conosce rev_counter
+  s.db.prepare("INSERT INTO docs (user_id, kind, uuid, data, m, rev, deleted) VALUES (?, 'exercise', ?, ?, 5, 50, 0)")
+    .run(u, doc('e', 1).uuid, JSON.stringify(doc('e', 1).data))
+  s.close()
+  const again = openStore(dir)
+  assert.equal(again.rev, 50, 'il contatore si è portato alla rev più alta')
+  const out = again.push(u, [doc('f', 1)])
+  assert.equal(out.rev, 51)
+  const pulled = again.pull(u, 2)
+  assert.equal(pulled.rev, 51)
+  assert.ok(pulled.docs.some((d) => d.uuid.toLowerCase() === doc('f', 1).uuid), 'chi aveva il cursore a 2 vede il documento nuovo')
+  assert.ok(pulled.docs.some((d) => d.uuid.toLowerCase() === doc('e', 1).uuid), 'e quello del server vecchio')
+  assert.equal(cursor, 2)
+  again.close(); rmSync(dir, { recursive: true })
+})
+
 test('un database che ha già documenti: il contatore parte dalla rev più alta', () => {
   const dir = mkdtempSync(join(tmpdir(), 'peak-rev-'))
   const s = openStore(dir)
