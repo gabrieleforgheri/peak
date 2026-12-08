@@ -28,6 +28,7 @@ Lista delle cose da fare, ricavata da tutte le 51 pagine di <https://www.hevyapp
 | 8. Fuori dall'app | Serie dalla schermata di blocco, widget, battito | sì | L |
 | 9. Amici | Allenamenti degli amici, confronto, mi piace e commenti | sì | L |
 | 10. Allenatore automatico | Programma generato e che si aggiorna da solo | sì | L |
+| 11. Primo avvio | Presentazione, unità, chi sei, percorso da solo o guidato, benvenuto | sì | M |
 
 L'ordine mette prima quello che si usa a ogni allenamento. Dopo le fasi 0 e 1, le fasi 2, 3 e 4 possono andare in qualsiasi ordine. Il report (7) usa i grafici della 3, l'allenatore (10) usa le schede della 6.
 
@@ -272,6 +273,27 @@ Peak ha amicizie reciproche, non un pubblico. Si prende quello che ha senso fra 
 - [ ] **10.5 Scarico e varietà.** Dati sì, i w, M.
   - Settimana di scarico ogni 6 (−40 %), spenta di base; rotazione degli esercizi a blocchi.
 
+## Fase 11. Primo avvio
+
+Dalle schermate del primo avvio di Hevy (8 dicembre 2026). Si prende disposizione e comportamento, non testi, icone o immagini. Il primo avvio di oggi (giorni, gruppi, macchinari, scheda pronta) resta: diventa il ramo «da solo».
+
+- [ ] **11.1 Presentazione.** Dati no, i w, S.
+  - Tre pagine scorrevoli dopo il benvenuto (registrare le serie, vedere i progressi, gli amici) con puntini e «Salta», disegni nostri fatti in codice. In fondo «Sei pronto» prima di entrare nell'app.
+- [ ] **11.2 Unità.** Dati no, i w, S.
+  - Peso kg/lb (`unit`) e lunghezze cm/in (`lengthUnit`): impostazioni che esistono già, scelte all'inizio.
+- [ ] **11.3 Chi sei.** Dati sì, i w s, M.
+  - Sesso e anno di nascita (esistono già, servono al livello di forza 2.6), altezza (impostazione nuova, in cm), peso corporeo (una misura della fase 5, in kg). Ognuna si può saltare, con «restano privati»: non escono mai verso gli amici.
+- [ ] **11.4 Apple Salute.** Dati no, i, S.
+  - Solo iPhone: una pagina che chiede il permesso e poi precompila sesso, nascita, altezza e peso con «presi da Salute».
+- [ ] **11.5 Da solo o guidato.** Dati no, i w, M.
+  - «Costruisco da solo» porta al primo avvio di oggi; «Voglio essere guidato» porta alle domande dell'allenatore (10.1) e alla scheda generata. Un percorso solo, niente domande ripetute.
+- [ ] **11.6 Come ci hai conosciuto.** Dati sì, i w s, S.
+  - Domanda facoltativa con «Salta»; la risposta va sul server e i conteggi si vedono nella pagina admin.
+- [ ] **11.7 Amici e benvenuto.** Dati sì, i w s, S.
+  - Nel primo avvio «Trova amici» con il link d'invito che esiste già (niente rubrica). In Amici una lettera di benvenuto dell'autore di Peak, chiudibile, con il pulsante per aggiungerlo come amico.
+- [ ] **11.8 Completa il profilo.** Dati no, i w, S.
+  - In Me un riquadro «Profilo completo al N %» finché mancano dati di 11.2-11.3; apre le stesse pagine. Serve anche a chi ha già l'account e il primo avvio non lo rivede.
+
 ## In fondo alla lista
 
 Si possono fare, ma rendono poco rispetto al lavoro. Da decidere quando il resto c'è.
@@ -285,6 +307,7 @@ Si possono fare, ma rendono poco rispetto al lavoro. Da decidere quando il resto
 - **Coach e piattaforma per allenatori** (`strength-coach`, `trainer-platform`): sono un prodotto a parte, per professionisti con clienti.
 - **Bacheca di sconosciuti e atleti consigliati** (`discovery-feed`): servono migliaia di utenti.
 - **Emoji nei commenti**: in Peak l'interfaccia non ne usa.
+- **Dal primo avvio di Hevy**: abbonamento, email promozionali, consenso alla pubblicità, rubrica dei contatti, atleti suggeriti, accesso con Apple o Google (l'accesso è già quello di yrb4g.com).
 
 ## Cosa Peak ha in più e resta
 
