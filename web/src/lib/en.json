@@ -1437,5 +1437,15 @@
   "No": "No",
   "Personalizzata": "Custom",
   "Sovraccarico progressivo": "Progressive overload",
-  "Sì, all'inizio": "Yes, at the beginning"
+  "Sì, all'inizio": "Yes, at the beginning",
+  "Cambia modo": "Switch mode",
+  "Creo io i miei allenamenti": "Build my own workouts",
+  "Generato in base alle tue preferenze.": "Generated based on your preferences.",
+  "Giorni del programma": "Program days",
+  "I pesi aumentano man mano che migliori.": "Weights increase as you improve.",
+  "Inizia con il Trainer": "Start with the Trainer",
+  "Programma personalizzato": "Personalized program",
+  "Segui un programma guidato con progressione.": "Follow a guided program with progression.",
+  "Workout": "Workout",
+  "Trainer": "Trainer"
 }

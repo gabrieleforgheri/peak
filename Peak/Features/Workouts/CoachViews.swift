@@ -4,6 +4,65 @@ import SwiftData
 // L'allenatore automatico (HEVY fase 10) sull'iPhone: come Coach.svelte, CoachQuestions.svelte, CoachPreview.svelte, CoachReport.svelte
 // e CoachCard.svelte. Le regole stanno in `Coach` (Peak/Model/Coach.swift), il salvataggio in `Programs.saveCoach`.
 
+/// I due modi del tab Allenamento (come il titolo con la freccia di Hevy): le tue schede, o il programma dell'allenatore.
+enum WorkoutMode: String { case workout, trainer }
+
+/// Il titolo «Workout» / «Trainer» con la freccia: un menu a due voci.
+struct WorkoutModeMenu: View {
+    @Environment(AppSettings.self) private var settings
+    @Binding var mode: WorkoutMode
+
+    var body: some View {
+        HStack {
+            Menu {
+                Button { mode = .workout; Haptics.tap() } label: { Label("Workout", systemImage: mode == .workout ? "checkmark" : "dumbbell") }
+                Button { mode = .trainer; Haptics.tap() } label: { Label("Trainer", systemImage: mode == .trainer ? "checkmark" : "bolt") }
+            } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Text(mode == .trainer ? "Trainer" : "Workout").font(Theme.Text.display).foregroundStyle(Theme.textPrimary)
+                    Image(systemName: "chevron.down").font(Theme.Text.subhead.weight(.bold)).foregroundStyle(settings.accentColor)
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityLabel("Cambia modo")
+            .accessibilityValue(Text(mode == .trainer ? "Trainer" : "Workout"))
+            Spacer(minLength: 0)
+        }
+    }
+}
+
+/// «Trainer» senza un programma: cosa fa e i due modi per andare avanti (come la pagina di presentazione di Hevy).
+struct TrainerIntro: View {
+    @Environment(AppSettings.self) private var settings
+    let start: () -> Void
+    let own: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.l) {
+            GlassCard {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    Text("Segui un programma guidato con progressione.").font(Theme.Text.headline).foregroundStyle(Theme.textPrimary)
+                    benefit("person.crop.rectangle", "Programma personalizzato", "Generato in base alle tue preferenze.")
+                    benefit("arrow.up.right", "Sovraccarico progressivo", "I pesi aumentano man mano che migliori.")
+                    benefit("lightbulb", "Consigli dell'allenatore", "Suggerimenti su quando cambiare o sostituire gli esercizi.")
+                }
+            }
+            Button("Inizia con il Trainer", action: start).buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
+            Button("Creo io i miei allenamenti", action: own).buttonStyle(SecondaryButtonStyle())
+        }
+    }
+
+    private func benefit(_ symbol: String, _ name: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            Image(systemName: symbol).font(Theme.Text.headline).foregroundStyle(settings.accentColor).frame(width: Theme.Space.xl)
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(name.tr).font(Theme.Text.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                Text(text.tr).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+            }
+        }
+    }
+}
+
 /// L'ingresso in «Allenamento»: senza allenatore invita a creare un programma, con l'allenatore apre la sua pagina.
 struct CoachCard: View {
     @Environment(AppSettings.self) private var settings

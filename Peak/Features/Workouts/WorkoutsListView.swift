@@ -25,6 +25,11 @@ struct WorkoutsListView: View {
     @State private var showingNewProgram = false
     @State private var choosingGoal = false
     @State private var workoutToDelete: Workout?
+    /// «Workout» (le tue schede) o «Trainer» (il programma dell'allenatore), come il titolo con la freccia di Hevy.
+    @AppStorage("peak.workoutMode") private var modeRaw = WorkoutMode.workout.rawValue
+    @State private var startingTrainer = false
+    private var mode: WorkoutMode { WorkoutMode(rawValue: modeRaw) ?? .workout }
+    private var trainer: Bool { mode == .trainer }
 
     private let nav = AppNav.shared
     private let insights = Insights.shared
@@ -47,6 +52,9 @@ struct WorkoutsListView: View {
         let finishedWorkouts = workouts.filter { !$0.isActive }
         NavigationStack(path: $path) {
             List {
+                Section { WorkoutModeMenu(mode: Binding(get: { mode }, set: { modeRaw = $0.rawValue })).plainListRow() }
+
+                if !trainer {
                 if let s = insights.stats {
                     Section {
                         WorkoutHero(name: displayName, streak: s.streak, weekSessions: s.weekSessions, goal: s.goal, onAvatar: { nav.tab = .me }, onChangeGoal: { choosingGoal = true })
@@ -59,14 +67,20 @@ struct WorkoutsListView: View {
                 Section {
                     ReportNoticeCards(openMonth: { reportMonth = $0 }, openYear: { reportYear = $0 }).plainListRow()
                 }
+                }
 
+                if !trainer || settings.coach != nil {
                 Section {
                     startCard
                         .appear(1)
                         .plainListRow()
                         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 10, trailing: 16))
                 }
+                }
 
+                if trainer {
+                    trainerSections
+                } else {
                 Section {
                     HStack(spacing: Theme.Space.m) {
                         Button("Nuova scheda") { showingNewProgram = true }.buttonStyle(SecondaryButtonStyle())
@@ -75,6 +89,9 @@ struct WorkoutsListView: View {
                     .plainListRow()
                     CoachCard().plainListRow()
                 }
+                }
+
+                if !trainer {
 
                 Section {
                     if blocks.isEmpty {
@@ -99,6 +116,7 @@ struct WorkoutsListView: View {
                 } header: {
                     SectionHeader(title: "Schede").textCase(nil)
                 }
+                }
             }
             .listStyle(.plain)
             .screenBackground(settings.accentColor)
@@ -109,6 +127,7 @@ struct WorkoutsListView: View {
                 WorkoutDestination(workout: workout)
             }
             .navigationDestination(isPresented: $exploring) { ExploreView { exploring = false } }
+            .navigationDestination(isPresented: $startingTrainer) { CoachQuestionsView(redo: false) { startingTrainer = false } }
             .navigationDestination(isPresented: Binding(get: { reportMonth != nil }, set: { if !$0 { reportMonth = nil } })) { MonthReportView(month: reportMonth) }
             .fullScreenCover(isPresented: Binding(get: { reportYear != nil }, set: { if !$0 { reportYear = nil } })) { YearReviewView(year: reportYear ?? 0) }
             .confirmationDialog("Eliminare questo allenamento e le sue serie?", isPresented: Binding(get: { workoutToDelete != nil }, set: { if !$0 { workoutToDelete = nil } }), titleVisibility: .visible) {
@@ -134,6 +153,22 @@ struct WorkoutsListView: View {
             .sheet(item: $sharing) { ShareLinkSheet(kind: $0.kind, uuid: $0.uuid, title: $0.name) }
             .sheet(item: $editingProgram) { ProgramEditorView(program: $0) }
             .sheet(isPresented: $showingNewProgram) { ProgramEditorView() }
+        }
+    }
+
+    /// Il modo «Trainer»: con un programma dell'allenatore, la sua scheda e i suoi giorni; senza, la pagina di presentazione.
+    @ViewBuilder
+    private var trainerSections: some View {
+        if let c = settings.coach {
+            Section { CoachCard().plainListRow() }
+            let coachProgram = programs.first { $0.uuid.uuidString == c.program }
+            if let coachProgram {
+                Section {
+                    ForEach(daysIn(coachProgram)) { d in dayCard(d, useDays: coachProgram.useDays).appear(key: "day-\(d.uuid)").plainListRow() }
+                } header: { SectionHeader(title: "Giorni del programma").textCase(nil) }
+            }
+        } else {
+            Section { TrainerIntro(start: { startingTrainer = true }, own: { modeRaw = WorkoutMode.workout.rawValue }).plainListRow() }
         }
     }
 
