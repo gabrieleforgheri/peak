@@ -23,7 +23,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            tabs
+            tabs.accessibilityHidden(onboarding || tour.phase == .ideas)
             // il primo avvio, a tutto schermo; chi ha già dei dati (un aggiornamento, un account ritrovato) non lo vede
             if onboarding {
                 OnboardingView { settings.didSeeWelcome = true; onboarding = false }

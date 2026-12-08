@@ -417,7 +417,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Circle().fill(g.tint).frame(width: 10, height: 10)
-                Text(g.title.uppercased())
+                Text(g.title.tr.uppercased())
                     .font(Theme.rounded(13, .heavy)).tracking(1)
                     .foregroundStyle(g.tint)
                 Spacer()

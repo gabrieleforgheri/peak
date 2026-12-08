@@ -436,7 +436,9 @@ struct TourOverlay: View {
         guard let window else { return nil }
         var buttons: [CGRect] = []
         func walk(_ view: UIView) {
-            if String(describing: type(of: view)).contains("TabBarButton") { buttons.append(view.convert(view.bounds, to: nil)) } else { view.subviews.forEach(walk) }
+            let name = String(describing: type(of: view))
+            // `UITabBarButton` fino a iOS 18, `_UITabButton` dalla barra flottante in poi
+            if name.contains("TabBarButton") || name.contains("TabButton") { buttons.append(view.convert(view.bounds, to: nil)) } else { view.subviews.forEach(walk) }
         }
         walk(window)
         if let first = buttons.first {

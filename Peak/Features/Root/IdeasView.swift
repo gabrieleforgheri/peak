@@ -168,6 +168,7 @@ private struct IdeaArt: View {
             .fixedSize()
             .alignmentGuide(.leading) { d in anchor == .start ? 0 : anchor == .end ? d.width : d.width / 2 }
             .alignmentGuide(.top) { d in d[.firstTextBaseline] }
+            .frame(width: 0, height: 0, alignment: .topLeading) // senza misure, se no sposta tutto ciò che ha accanto
             .offset(x: x, y: y)
     }
 
@@ -293,7 +294,7 @@ private struct IdeaArt: View {
                         .opacity(Curve.key(p, [(0, 0), (0.419, 0), (0.42, 1), (0.7, 1), (0.78, 0)], Curve.easeOut))
                 }
                 ZStack {
-                    box(-24, -13, 48, 26, r: 13, fill: Theme.positive.opacity(0.18))
+                    box(0, 0, 48, 26, r: 13, fill: Theme.positive.opacity(0.18)) // lo ZStack è centrato
                     label("PR", x: 0, y: 5, size: 14, weight: .black, color: Theme.positive, anchor: .middle)
                 }
                 .scaleEffect(max(0.0001, pop))

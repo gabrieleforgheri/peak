@@ -65,7 +65,7 @@ struct WorkoutHero: View {
                     }
                     .buttonStyle(PressStyle())
                     .tourTarget("avatar")
-                    .accessibilityLabel("Impostazioni")
+                    .accessibilityLabel("Me")
                 }
 
                 Text(Motivation.phrases[index].replacingOccurrences(of: ", ", with: ",\n"))
