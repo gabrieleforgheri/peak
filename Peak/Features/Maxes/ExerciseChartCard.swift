@@ -54,7 +54,7 @@ struct ExerciseChartCard: View {
                         ForEach(Range.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 220)
+                    .frame(maxWidth: 260)
                 }
 
                 if allPoints.isEmpty {
@@ -120,8 +120,13 @@ struct ExerciseChartCard: View {
 
     // MARK: Grafico
 
+    /// Il valore come si disegna: pesi e volumi nell'unità scelta, così i numeri dell'asse sono quelli che si leggono sopra.
+    private func plotted(_ value: Double) -> Double {
+        metric.kind == .weight || metric.kind == .volume ? unit.fromKilograms(value) : value
+    }
+
     private var yDomain: ClosedRange<Double> {
-        let values = points.map(\.value)
+        let values = points.map { plotted($0.value) }
         guard let lo = values.min(), let hi = values.max() else { return 0...1 }
         let pad = max((hi - lo) * 0.18, hi == lo ? max(1, abs(hi) * 0.1) : 0)
         return (lo - pad)...(hi + pad)
@@ -136,20 +141,20 @@ struct ExerciseChartCard: View {
     private var chart: some View {
         Chart {
             ForEach(points) { p in
-                LineMark(x: .value("Data", p.date), y: .value(metric.title, p.value))
+                LineMark(x: .value("Data", p.date), y: .value(metric.title, plotted(p.value)))
                     .foregroundStyle(tint)
                     .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
                     .interpolationMethod(.monotone)
                 // con migliaia di punti i pallini si fondono: restano la linea e il punto scelto
                 if points.count <= 120 {
-                    PointMark(x: .value("Data", p.date), y: .value(metric.title, p.value)).foregroundStyle(tint).symbolSize(30)
+                    PointMark(x: .value("Data", p.date), y: .value(metric.title, plotted(p.value))).foregroundStyle(tint).symbolSize(30)
                 }
             }
             if let i = selection {
                 RuleMark(x: .value("Data", points[i].date))
                     .foregroundStyle(Theme.strokeStrong)
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                PointMark(x: .value("Data", points[i].date), y: .value(metric.title, points[i].value))
+                PointMark(x: .value("Data", points[i].date), y: .value(metric.title, plotted(points[i].value)))
                     .foregroundStyle(tint).symbolSize(110)
             }
         }

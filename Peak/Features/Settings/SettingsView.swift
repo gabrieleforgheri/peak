@@ -44,6 +44,8 @@ struct SettingsPage<Content: View>: View {
                 .padding(.bottom, 28)
         }
         .screenBackground(settings.accentColor)
+        // le impostazioni non passano dal database: senza questo salirebbero solo alla prossima apertura
+        .onDisappear { SyncService.shared.requestSync() }
     }
 }
 

@@ -194,7 +194,7 @@ struct MeasurementsView: View {
             }
             .frame(height: 180)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(name(cur)): \(number(points.last?.1 ?? 0)) \(unit(cur))")
+            .accessibilityLabel("\(name(cur).tr): \(number(points.last?.1 ?? 0)) \(unit(cur))")
             .accessibilityValue("\(points.count) \("voci".tr)")
             if let avg = trend?.last {
                 HStack(spacing: Theme.Space.s) {

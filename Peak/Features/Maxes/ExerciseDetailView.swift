@@ -353,7 +353,7 @@ struct ExerciseDetailView: View {
                             Text(Fmt.setLine(weight: record.weight, reps: record.reps, unit: unit, singleArm: record.isOneLimbLine, group: exercise.muscleGroup))
                                 .font(Theme.rounded(14, .semibold))
                                 .foregroundStyle(Theme.textPrimary)
-                            Text(Fmt.date(record.date) + (record.isEstimated ? " · da allenamento" : ""))
+                            Text(Fmt.date(record.date) + (record.isEstimated ? " · da allenamento".tr : ""))
                                 .font(Theme.rounded(11, .medium))
                                 .foregroundStyle(Theme.textTertiary)
                         }
