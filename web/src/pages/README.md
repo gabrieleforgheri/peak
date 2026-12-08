@@ -8,6 +8,7 @@ Percorso -> pagina:
 - `#/home` -> `Home`; `#/invito/<codice>` -> `Invite` (prop `code`).
 - `#/macchinari` -> `Maxes`; `#/macchinari/<id>` -> `ExerciseDetail` (tre schede: Riepilogo, Storico, Come si fa; i corpi sono i componenti `Ex*`).
 - `#/allenamento` -> `Workouts`; `/<id>` -> `Session`; `/<id>/riepilogo` -> `Summary`.
+- `#/allenamento/allenatore` -> `Coach` (settimana e blocco, scarico, cambio degli esercizi secondari, esclusi); `/domande` e `/domande/rifai` -> `CoachQuestions` (domande e anteprima, `rifai` parte dalle risposte salvate); `/report` -> `CoachReport`.
 - `#/me` -> `Me`; `#/me/statistiche` -> `Statistics`; `#/me/calendario` -> `Calendar`; il pulsante Esercizi apre `#/macchinari`; `#/me/misure` -> `Measurements` (misure, media settimanale del peso, storico, foto dei progressi); `#/amici` -> `Friends`; `#/amici/<id>` -> `FriendProfile`.
 - `#/impostazioni` -> `Settings`; `#/impostazioni/archivio` -> `Archived`.
 - `FirstRun` (account vuoto, prop `onstart`), non legata a un percorso.
