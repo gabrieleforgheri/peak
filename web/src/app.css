@@ -264,7 +264,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 .rest { position: sticky; top: calc(env(safe-area-inset-top) + 6px); z-index: 10; margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
-.toast { position: fixed; left: calc(50% + var(--rail) / 2); translate: -50% 0; bottom: calc(var(--tabh) + 20px); z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 8px; }
+.toast { position: fixed; left: calc(50% + var(--rail) / 2); translate: -50% 0; bottom: calc(var(--tabh) + 20px); z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); width: max-content; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 8px; }
 
 /* ---- primo avvio e tutorial: schermi a tutta altezza (pages/Onboarding, components/Ideas). Sopra la pagina e il suo velo di stato (25), sotto fogli (40) ---- */
 .ob {

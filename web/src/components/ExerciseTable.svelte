@@ -174,7 +174,7 @@
 
 	const WIDTH: Record<Field, string> = { weight: '60px', reps: '52px', seconds: '84px', distance: '60px' }
 	const rpeOn = $derived(m.settings.rpeEnabled)
-	const grid = $derived(`34px minmax(0, 1fr) ${cols.map((c) => (c === 'seconds' && !active ? '64px' : WIDTH[c])).join(' ')}${rpeOn ? ' 40px' : ''} 44px`)
+	const grid = $derived(`40px minmax(0, 1fr) ${cols.map((c) => (c === 'seconds' && !active ? '64px' : WIDTH[c])).join(' ')}${rpeOn ? ' 40px' : ''} 44px`)
 	const unitName = $derived(unit().toUpperCase())
 	const HEAD: Record<Field, string> = $derived({
 		weight: ex.measure === 'weighted' || ex.measure === 'durationWeight' ? `+${unitName}` : ex.measure === 'assisted' ? `−${unitName}` : unitName,
@@ -218,11 +218,14 @@
 			</div>
 		{/if}
 
-		{#if active && m.settings.restTimerEnabled}
-			<button class="restline small" onclick={() => (resting = true)} aria-label={t('Cambia il recupero')}>
-				<Icon name="timer" size={14} />{t('Recupero')}: <b class="num">{restNow > 0 ? clock(restNow) : t('spento')}</b>
-			</button>
-		{/if}
+		<div class="row between">
+			{#if active && m.settings.restTimerEnabled}
+				<button class="restline small" onclick={() => (resting = true)} aria-label={t('Cambia il recupero')}>
+					<Icon name="timer" size={14} />{t('Recupero')}: <b class="num">{restNow > 0 ? clock(restNow) : t('spento')}</b>
+				</button>
+			{/if}
+			{#if either && cols.includes('weight')}<SideSegment value={arm} group={ex.muscleGroup} onchange={onArm} />{/if}
+		</div>
 		{#if hintLine}<div class="row small num" style="gap:var(--s-xs);font-weight:600"><Icon name={hint?.up ? 'arrow-up' : 'equal'} size={14} />{hintLine}</div>{/if}
 
 		<div class="table" role="table" aria-label={ex.name}>
@@ -239,9 +242,6 @@
 				{#if rpeOn}<span role="columnheader">{t('RPE')}</span>{/if}
 				<span role="columnheader" aria-label={t('Fatta')}><Icon name="check" size={14} /></span>
 			</div>
-			{#if either && cols.includes('weight')}
-				<div class="arm"><SideSegment value={arm} group={ex.muscleGroup} onchange={onArm} /></div>
-			{/if}
 
 			{#each trows as r, i (r.id)}
 				{@const ty = types[i]!}
@@ -258,17 +258,17 @@
 							<span role="cell" class="cell">
 								{#if c === 'seconds'}
 									{@const live = swSeconds(r)}
-									<NumField kind="time" max={86400} label={HEAD[c]} dataKey="{ex.uuid}:{r.id}:{c}" value={live ?? own(r, c)} placeholder={e.seconds ? clock(e.seconds) : '0:00'} tone={r.set ? 'on' : 'muted'}
+									<NumField kind="time" max={86400} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={live ?? own(r, c)} placeholder={e.seconds ? clock(e.seconds) : '0:00'} tone={r.set ? 'on' : 'muted'}
 										oncommit={(v) => commitField(r, c, v)} />
 									{#if active}<button class="sw" class:on={live !== null} onclick={() => stopwatch(r)} aria-label={live !== null ? t('Ferma il cronometro') : t('Avvia il cronometro')}><Icon name={live !== null ? 'x' : 'timer'} size={16} /></button>{/if}
 								{:else if c === 'weight'}
-									<NumField kind="decimal" max={9999} label={HEAD[c]} dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c) === null ? null : codec.toField(own(r, c)!)} placeholder={e.weight !== null ? num(codec.toField(e.weight)) : ''} tone={r.set ? 'on' : 'muted'}
+									<NumField kind="decimal" max={9999} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c) === null ? null : codec.toField(own(r, c)!)} placeholder={e.weight !== null ? num(codec.toField(e.weight)) : ''} tone={r.set ? 'on' : 'muted'}
 										oncommit={(v) => commitField(r, c, v)} />
 								{:else if c === 'reps'}
-									<NumField kind="int" max={1000} label={HEAD[c]} dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.reps ? String(e.reps) : it.repsMax > it.repsMin && it.repsMin > 0 && !r.set ? `${it.repsMin}–${it.repsMax}` : ''} tone={r.set ? 'on' : 'muted'}
+									<NumField kind="int" max={1000} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.reps ? String(e.reps) : it.repsMax > it.repsMin && it.repsMin > 0 && !r.set ? `${it.repsMin}–${it.repsMax}` : ''} tone={r.set ? 'on' : 'muted'}
 										oncommit={(v) => commitField(r, c, v)} />
 								{:else}
-									<NumField kind="decimal" max={1e6} label={HEAD[c]} dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.distance ? num(e.distance) : ''} tone={r.set ? 'on' : 'muted'}
+									<NumField kind="decimal" max={1e6} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.distance ? num(e.distance) : ''} tone={r.set ? 'on' : 'muted'}
 										oncommit={(v) => commitField(r, c, v)} />
 								{/if}
 							</span>
@@ -328,7 +328,8 @@
 {/if}
 
 <style>
-	.ex { position: relative; overflow: hidden; padding: var(--s-m); }
+	/* scroll-margin: lo scorrimento dei superset si ferma sotto la testata fissa (SessionHeader) */
+	.ex { position: relative; overflow: hidden; padding: var(--s-m); scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 8.5rem); }
 	.ex.hasss { border-left: 4px solid var(--ss); }
 	.content { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--s-s); }
 	.head { display: flex; align-items: center; gap: var(--s-m); }
@@ -343,12 +344,13 @@
 	.th { min-height: 28px; font-size: var(--fs-micro); font-weight: 800; letter-spacing: .02em; color: var(--text-3); text-align: center; }
 	.th > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.th .l { text-align: center; }
-	.th .hc { display: flex; justify-content: center; }
-	.hb { background: none; border: 0; padding: 0; min-height: 28px; font: inherit; color: var(--text-2); display: inline-flex; flex-direction: column; align-items: center; line-height: 1.1; }
+	.th .hc { display: flex; align-items: center; justify-content: center; }
+	.hb { background: none; border: 0; padding: 0; min-height: 28px; font: inherit; color: var(--text-2); display: inline-flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
 	.hb i { font-style: normal; font-size: var(--fs-micro); font-weight: 600; letter-spacing: 0; color: var(--accent); }
-	.arm { display: flex; justify-content: flex-end; padding: 0 var(--s-xs) var(--s-xs); }
 	.tr-wrap { position: relative; border-radius: var(--r-xs); overflow: hidden; touch-action: pan-y; --reveal: 0; }
-	.reveal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: var(--s-l); background: var(--neg); color: var(--on-accent); opacity: var(--reveal); }
+	.reveal { position: absolute; pointer-events: none; inset: 0; display: flex; align-items: center; justify-content: flex-end; padding-right: var(--s-l); background: var(--neg); color: var(--on-accent); opacity: var(--reveal); }
+	/* sopra .reveal, che è posizionato: senza, lo sfondo «elimina» invisibile si prende i tocchi della riga */
+	.swipe-in { position: relative; }
 	.tr-wrap:global([data-sw]) .swipe-in { background: var(--bg); }
 	.tr.done { background: color-mix(in srgb, var(--pos) 16%, transparent); }
 	.tr-wrap:global([data-sw]) .tr.done { background: color-mix(in srgb, var(--pos) 16%, var(--bg)); }
@@ -358,7 +360,7 @@
 	.no.warmup { color: var(--set-warmup); }
 	.no.failure { color: var(--set-failure); }
 	.no.drop { color: var(--set-drop); }
-	.pv { height: 44px; min-width: 0; padding: 0; border: 0; background: none; text-align: center; color: var(--text-3); font-size: var(--fs-footnote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.pv { height: 44px; line-height: 44px; min-width: 0; padding: 0; border: 0; background: none; text-align: center; color: var(--text-3); font-size: var(--fs-footnote); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	button.pv:active { color: var(--text); }
 	.cell { display: flex; align-items: center; gap: var(--s-xs); min-width: 0; }
 	.sw { width: 28px; height: 40px; flex: none; display: grid; place-items: center; border: 0; background: none; color: var(--text-3); padding: 0; }

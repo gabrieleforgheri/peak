@@ -56,7 +56,8 @@
 		text = show(value)
 		input.value = text
 		// su iOS select() da solo non basta, e vale solo dopo che il campo ha preso il fuoco
-		requestAnimationFrame(() => { try { input.select(); input.setSelectionRange(0, input.value.length) } catch { /* il campo è già sparito */ } })
+		input.select()
+		requestAnimationFrame(() => { if (document.activeElement === input) input.setSelectionRange(0, input.value.length) })
 	}}
 	oninput={(e) => (text = e.currentTarget.value)}
 	onblur={done}
