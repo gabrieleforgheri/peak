@@ -374,3 +374,32 @@ test('backup: importare in «unisci» non toglie i campi nuovi all\'esercizio ch
     assert.equal((s.live(uid).find((d) => d.uuid === U(1))!.data as { measure?: string }).measure, 'distanceDuration')
   } finally { done() }
 })
+
+test('allenamento con foto e visibilità: esporta e reimporta, un file vecchio resta com\'era; sweepPhotos le protegge', () => {
+  const { s, done } = store()
+  try {
+    const uid = s.upsertUser('s', 'a@b.it', 'a', 'A').id
+    const J = (n: number) => Buffer.from([0xff, 0xd8, 0xff, 0xdb, n, 2, 3, 4]).toString('base64')
+    const file = sample()
+    file.workouts[0] = { ...file.workouts[0], photos: [J(5), J(6), J(5), 'non-un-jpeg'], visibility: 'friends' }
+    const plan = planImport(parse(file), [], 'sostituisci')
+    const w = plan.put.find((p) => p.kind === 'workout')!.data as { photos: string[]; visibility: string }
+    assert.equal(w.photos.length, 2, 'doppioni e file non JPEG scartati')
+    assert.equal(w.visibility, 'friends')
+    const old3 = Date.now() - 3 * 24 * 3600 * 1000
+    s.applyPlan(uid, plan, old3)
+    s.sweepPhotos()
+    const out = exportBackup(s.live(uid), photoOf(s, uid))
+    assert.deepEqual(out.workouts[0].photos?.slice().sort(), [J(5), J(6)].sort(), 'le foto dell\'allenamento sopravvivono alla pulizia')
+    assert.equal(out.workouts[0].visibility, 'friends')
+    // un file senza i campi nuovi: niente foto, niente visibilità
+    const old = planImport(parse(sample()), [], 'sostituisci').put.find((p) => p.kind === 'workout')!.data as Record<string, unknown>
+    assert.ok(!('photos' in old) && !('visibility' in old))
+    // un valore di visibilità sconosciuto vale «solo tu»
+    const odd = sample(); odd.workouts[0] = { ...odd.workouts[0], visibility: 'tutti' }
+    assert.ok(!('visibility' in (planImport(parse(odd), [], 'sostituisci').put.find((p) => p.kind === 'workout')!.data as object)))
+    // cancellato l'allenamento, le sue foto vanno via
+    s.applyPlan(uid, { photos: new Map(), put: [], del: [{ kind: 'workout', uuid: U(10) }] }, old3)
+    assert.equal(s.sweepPhotos() >= 2, true)
+  } finally { done() }
+})

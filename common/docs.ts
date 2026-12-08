@@ -134,7 +134,14 @@ export interface ProgramDoc { name: string; sortIndex: number; createdAt: string
 /** `template`: la scheda da cui è partito (uuid o ''); `plan`: copia delle sue righe, poi modificata in sessione. */
 export interface WorkoutDoc {
   date: string; endedAt: string | null; note: string; name: string; focus: string; template: string; plan: TemplateItem[]
+  /** Fino a 3 foto (sha256 di JPEG) dell'allenamento; assente = nessuna. Non sono le foto dei progressi (`measurement`). */
+  photos?: string[]
+  /** Chi lo vede oltre a te: assente = solo tu (valore di base, non si scrive mai; i vecchi allenamenti restano privati). */
+  visibility?: Visibility
 }
+export const VISIBILITIES = ['friends'] as const
+export type Visibility = (typeof VISIBILITIES)[number]
+export const MAX_WORKOUT_PHOTOS = 3
 export type SetType = 'failure' | 'drop'
 export const SET_TYPES: readonly SetType[] = ['failure', 'drop']
 export interface SetDoc {
@@ -213,6 +220,10 @@ export const SETTING_DEFAULTS = {
   previousFrom: 'any',
   /** Dopo la spunta di un superset la pagina scorre da sola all'esercizio successivo del gruppo. */
   supersetScroll: true,
+  /** Chi vede gli allenamenti nuovi: '' = non l'hai ancora deciso (si chiede una volta; fino ad allora come 'me'). */
+  defaultVisibility: '',
+  /** Gli amici (username) di cui non vuoi notifiche di mi piace o commenti. */
+  mutedFriends: [] as string[],
   /** L'allenatore automatico (fase 10): null = non l'hai mai usato. */
   coach: null as CoachSetting | null,
   /** «Non proporre più»: id del catalogo che l'allenatore non deve più suggerire (al massimo 300). */
@@ -241,6 +252,11 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
     case 'rpeEnabled': case 'supersetScroll':
       return typeof v === 'boolean' ? v : undefined
+    case 'defaultVisibility': return v === '' || v === 'me' || v === 'friends' ? v : undefined
+    case 'mutedFriends': {
+      if (!Array.isArray(v) || v.length > 500 || !v.every((x) => str(x, 64, 1) !== null)) return undefined
+      return [...new Set(v as string[])]
+    }
     case 'previousFrom': return v === 'any' || v === 'template' ? v : undefined
     case 'restSeconds': return int(v, 15, 600) ?? undefined
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
@@ -441,7 +457,18 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       if (focus === null) return fail('focus')
       if (template === null) return fail('template')
       if (plan === null) return fail('plan')
-      return { data: { date: isoSec(date), endedAt: endedAt === null ? null : isoSec(endedAt), note, name, focus, template, plan } }
+      // foto e visibilità restano assenti al valore di base; un valore sconosciuto (client più nuovo) vale «solo tu»
+      let photos: string[] | undefined
+      if (o.photos != null) {
+        if (!Array.isArray(o.photos) || o.photos.length > MAX_WORKOUT_PHOTOS || !o.photos.every((p) => typeof p === 'string' && /^[0-9a-f]{64}$/.test(p))) return fail('photos')
+        photos = [...new Set(o.photos as string[])]
+      }
+      return {
+        data: {
+          date: isoSec(date), endedAt: endedAt === null ? null : isoSec(endedAt), note, name, focus, template, plan,
+          ...(photos?.length ? { photos } : {}), ...(o.visibility === 'friends' ? { visibility: 'friends' as const } : {}),
+        },
+      }
     }
     case 'set': {
       const workout = normUuid(o.workout)

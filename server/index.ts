@@ -69,15 +69,20 @@ function versionLinks(files: Map<string, { body: Buffer; type: string; cache: st
   }
 }
 
-export interface AppOptions { dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string; /** Per i test: al posto della vera chiamata al servizio push. */ send?: Send }
+export interface AppOptions {
+  dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string
+  /** Per i test: al posto della vera chiamata al servizio push. */ send?: Send
+  /** Per i test: attesa e pausa degli avvisi sociali, in ms. */ socialTiming?: { delay: number; cooldown: number }
+}
 
 /** Costruisce il server senza metterlo in ascolto (i test lo avviano su una porta a caso). */
-export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, 'web/dist'), send }: AppOptions) {
+export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, 'web/dist'), send, socialTiming }: AppOptions) {
   const store = openStore(dataDir)
   store.migrateCatalog() // collega al catalogo gli esercizi che non hanno ancora l'id (una volta per esercizio)
   const auth = createAuth(store, loadAuthConfig(env), dataDir)
-  const push = createPush(store, dataDir, (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, ''), send)
-  const api = createApi(store, auth, push, commitOf)
+  const baseUrl = (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, '')
+  const push = createPush(store, dataDir, baseUrl, send, socialTiming)
+  const api = createApi(store, auth, push, commitOf, baseUrl)
   const files = loadStatic(staticDir)
   const portal = createPortal(store, env.YG_PORTAL_TOKEN)
 
@@ -98,6 +103,12 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
     // il link d'invito: con la sessione va dritto all'app, senza si ricorda il codice (un'ora) e lo riprende dopo il login
     const invite = /^\/invito\/([A-Za-z0-9_-]{20,64})$/.exec(path)
     if (invite) return me ? go(`/#/invito/${invite[1]}`) : go('/benvenuto.html', auth.cookie('peak_invito', invite[1], '/', 3600))
+    // il link di una scheda condivisa: stessa strada (con la sessione all'app, senza si ricorda un'ora); il piano si legge anche senza account da /api/c/<token>
+    const SHARE_TOKEN = /^\d{1,12}\.[A-Za-z0-9_-]{43}$/
+    const shared = /^\/scheda\/([^/]{1,80})$/.exec(path)
+    if (shared && SHARE_TOKEN.test(shared[1])) return me ? go(`/#/scheda/${shared[1]}`) : go('/benvenuto.html', auth.cookie('peak_scheda', shared[1], '/', 3600))
+    const pendingShare = cookies(req).peak_scheda
+    if (isShell && me && pendingShare && SHARE_TOKEN.test(pendingShare)) return go(`/#/scheda/${pendingShare}`, auth.cookie('peak_scheda', '', '/', 0))
     const pending = cookies(req).peak_invito
     if (isShell && me && pending && /^[A-Za-z0-9_-]{20,64}$/.test(pending)) return go(`/#/invito/${pending}`, auth.cookie('peak_invito', '', '/', 0))
     if (isShell && !me) {
