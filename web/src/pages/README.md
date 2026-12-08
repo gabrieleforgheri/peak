@@ -6,7 +6,7 @@ Le schermate di Peak, una per percorso a hash. `../App.svelte` sceglie quale mon
 ## Interface
 Percorso -> pagina:
 - `#/home` -> `Home`; `#/invito/<codice>` -> `Invite` (prop `code`).
-- `#/macchinari` -> `Maxes`; `#/macchinari/<id>` -> `ExerciseDetail`.
+- `#/macchinari` -> `Maxes`; `#/macchinari/<id>` -> `ExerciseDetail` (tre schede: Riepilogo, Storico, Come si fa; i corpi sono i componenti `Ex*`).
 - `#/allenamento` -> `Workouts`; `/<id>` -> `Session`; `/<id>/riepilogo` -> `Summary`.
 - `#/me` -> `Me`; `#/me/statistiche` -> `Statistics`; `#/me/calendario` -> `Calendar`; `#/me/misure` -> `Measures` (per ora il peso corporeo); il pulsante Esercizi apre `#/macchinari`; `#/amici` -> `Friends`; `#/amici/<id>` -> `FriendProfile`.
 - `#/impostazioni` -> `Settings`; `#/impostazioni/archivio` -> `Archived`.

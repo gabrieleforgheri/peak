@@ -145,7 +145,7 @@
     "web/src/components/TemplateEditor.svelte": 2,
     "web/src/components/Tour.svelte": 3,
     "web/src/components/WeekBars.svelte": 1,
-    "web/src/pages/ExerciseDetail.svelte": 2,
+    "web/src/pages/ExerciseDetail.svelte": 1,
     "web/src/pages/Maxes.svelte": 1,
     "web/src/pages/Me.svelte": 5,
     "web/src/pages/Onboarding.svelte": 7,

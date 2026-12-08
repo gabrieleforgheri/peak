@@ -5,8 +5,10 @@
 	import { t } from '../lib/i18n.ts'
 
 	/** La figura dei muscoli: solo la zona che lavora, come nelle foto dei macchinari. Con `ontap` si toccano i muscoli. */
-	let { muscles, view = '', zoom = true, box: boxIn, ontap, label = '' }: {
+	let { muscles, view = '', zoom = true, box: boxIn, ontap, label = '', split = false }: {
 		muscles: readonly Muscle[]; view?: '' | View; zoom?: boolean; box?: Box; ontap?: (m: Muscle) => void; label?: string
+		/** Il primo muscolo è il principale, pieno e luminoso; gli altri sono secondari, più tenui e senza alone. */
+		split?: boolean
 	} = $props()
 
 	const GROUP_COLOR = { petto: '#ff7a6b', schiena: '#6cc4ff', gambe: '#a4e66f', spalle: '#ffd062', braccia: '#d6a0ff', core: '#7fefdc' } as const
@@ -38,12 +40,13 @@
 	{#each ANATOMY[fig.view] as piece}
 		{#if piece.muscle}
 			{@const on = hot.has(piece.muscle)}
+			{@const strong = on && (!split || piece.muscle === muscles[0])}
 			{#each piece.paths as d}
-				{#if on}<path {d} fill={GROUP_COLOR[MUSCLE_INFO[piece.muscle].group]} opacity=".7" filter="url(#fig-glow)" pointer-events="none" />{/if}
+				{#if strong}<path {d} fill={GROUP_COLOR[MUSCLE_INFO[piece.muscle].group]} opacity=".7" filter="url(#fig-glow)" pointer-events="none" />{/if}
 				<path
 					{d}
 					fill={on ? GROUP_COLOR[MUSCLE_INFO[piece.muscle].group] : '#4b5159'}
-					opacity={on ? 1 : 0.55}
+					opacity={strong ? 1 : on ? 0.5 : 0.55}
 					stroke="#1c1f25"
 					stroke-width="1.6"
 					vector-effect="non-scaling-stroke"
@@ -52,7 +55,7 @@
 					role={ontap ? 'button' : undefined}
 					aria-label={ontap ? t(MUSCLE_INFO[piece.muscle].it) : undefined}
 				/>
-				{#if on}<path {d} fill="url(#fig-sheen)" pointer-events="none" />{/if}
+				{#if strong}<path {d} fill="url(#fig-sheen)" pointer-events="none" />{/if}
 			{/each}
 		{:else}
 			{#each piece.paths as d}

@@ -24,6 +24,15 @@
 	const WEEK_START: [string, number][] = [['mon', 0], ['sun', 6], ['sat', 5]]
 	const ACCENT_NAME: Record<string, string> = { lime: t('Lime'), ember: t('Brace'), ice: t('Ghiaccio'), violet: t('Viola'), coral: t('Corallo') }
 
+	/** L'anno di nascita: vuoto = non detto; fuori da 1900..2025 (i limiti di parseDoc) si ignora e si rimette quello salvato. */
+	function saveBirthYear(e: Event) {
+		const input = e.currentTarget as HTMLInputElement
+		const raw = input.value.trim()
+		const y = raw === '' ? 0 : Number(raw)
+		if (y === 0 || (Number.isInteger(y) && y >= 1900 && y <= 2025)) setSetting('birthYear', y)
+		else input.value = s.birthYear ? String(s.birthYear) : ''
+	}
+
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
 	const loadDevices = async () => { try { const r = await call('/api/dispositivi'); if (r.ok) devices = (await r.json()).dispositivi } catch { /* offline */ } }
 	let push = $state<PushState>('unsupported')
@@ -157,6 +166,10 @@
 			<div class="small muted" style="margin:6px 4px 0">{t('Vale solo per il calendario: serie di settimane e obiettivo restano da lunedì.')}</div></div>
 		<label class="row between"><span>{t('Suoni')}<br /><span class="small muted">{t('Effetti sonori per serie, record e fine allenamento.')}</span></span>
 			<input class="toggle" type="checkbox" checked={sounds} onchange={(e) => { sounds = e.currentTarget.checked; setSounds(sounds); play('set') }} /></label>
+		<div class="field"><span class="sec-title" style="margin:0 4px 2px">{t('Livello di forza')}</span>
+			<p class="small muted" style="margin:0 4px 8px">{t('Facoltativo: serve solo a stimare il livello su panca, squat e stacco. Resta tuo, gli amici non lo vedono.')}</p>
+			<div class="seg" role="group" aria-label={t('Sesso')}>{#each [['', t('Non dico')], ['m', t('Uomo')], ['f', t('Donna')]] as [v, label]}<button class:on={s.sex === v} aria-pressed={s.sex === v} onclick={() => setSetting('sex', v)}>{label}</button>{/each}</div>
+			<label class="field" style="margin-top:12px"><span>{t('Anno di nascita')}</span><input class="input" inputmode="numeric" placeholder={t('Non detto')} value={s.birthYear || ''} onchange={saveBirthYear} /></label></div>
 		<button class="btn block" onclick={() => setSetting('tutorialDone', false)}>{t('Rivedi il tutorial')}</button>
 	</div>
 

@@ -46,6 +46,8 @@ export interface Settings {
 	unit: 'kg' | 'lb'; accent: (typeof ACCENTS)[number]
 	restTimerEnabled: boolean; restSeconds: number; warmupRestPercent: number; progressionEnabled: boolean; repRangeMin: number; repRangeMax: number
 	plateCalculatorEnabled: boolean; availablePlates: number[]; tutorialDone: boolean; tourSeen: number; machineTipsSeen: boolean; weeklyGoal: number; language: '' | 'it' | 'en'; activeProgram: string; weekStart: 'mon' | 'sun' | 'sat'
+	/** Solo per il livello di forza: private, mai agli amici. '' e 0 = non detti. */
+	sex: '' | 'm' | 'f'; birthYear: number
 }
 export interface Model {
 	exercises: Ex[]
