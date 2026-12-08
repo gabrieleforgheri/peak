@@ -17,7 +17,7 @@ Componenti Svelte 5 riusabili dell'app Peak: fogli modali, selettori, grafici e 
 - Report e immagini: `ReportNotice` (l'avviso «Il report del mese e' pronto» / «Il tuo anno e' pronto» in `Workouts`, si chiude con la X o aprendo il report; il «gia' visto» e' `fx.celebrated.reports`, solo su questo dispositivo), `WorkoutPhotos` (fino a 3 foto di un allenamento, scatto o libreria come le foto dei macchinari; senza `onchange` solo da guardare), `ShareImageSheet` (anteprima della scheda con sfondo chiaro, scuro o trasparente e pulsante Condividi, sopra `lib/share-image.ts`).
 - Allenatore automatico: `CoachCard` (ingresso in Esplora e Allenamento), `CoachPreview` (anteprima di una scheda generata).
 - Icone e miniature: `Icon` (nome -> glifo), `Glyph`, `TemplateIcon`, `Thumb`, `FigThumb`; `solid-icons.ts` (set di icone); licenze in `Icon.LICENSE.txt` e `solid-icons.LICENSE.txt`.
-- Altro: `Tour` (tutorial al primo avvio, ancorato agli attributi `data-tour`), `InstallBanner`, `FriendsList`.
+- Altro: `Tour` (tutorial al primo avvio, ancorato agli attributi `data-tour`), `InstallBanner`, `FriendsList`. Amici (fase 9): `FeedCard` (un allenamento nel feed), `Comments` e `CommentsSheet` (commenti di un allenamento), `ShareLinkSheet` (crea, mostra una volta e revoca i link a una scheda o a un giorno, dal menu di `Workouts`).
 - Le pagine che li montano sono in [../pages](../pages/README.md); logica e stato in [../lib](../lib/README.md).
 
 ## Invariants

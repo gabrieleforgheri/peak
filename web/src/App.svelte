@@ -31,6 +31,11 @@
 	import Friends from './pages/Friends.svelte'
 	import FriendProfile from './pages/FriendProfile.svelte'
 	import Invite from './pages/Invite.svelte'
+	import SharedPlan from './pages/SharedPlan.svelte'
+	import Notifications from './pages/Notifications.svelte'
+	import Leaderboards from './pages/Leaderboards.svelte'
+	import FriendWorkout from './pages/FriendWorkout.svelte'
+	import Compare from './pages/Compare.svelte'
 	import Tour from './components/Tour.svelte'
 	import GoalPicker from './components/GoalPicker.svelte'
 	import Settings from './pages/Settings.svelte'
@@ -38,7 +43,7 @@
 
 	const m = $derived(getModel())
 	const TABS = ['allenamento', 'macchinari', 'me', 'amici', 'impostazioni']
-	const tab = $derived(TABS.includes(route.parts[0] ?? '') ? route.parts[0]! : route.parts[0] === 'invito' ? 'invito' : 'allenamento')
+	const tab = $derived(TABS.includes(route.parts[0] ?? '') ? route.parts[0]! : route.parts[0] === 'invito' ? 'invito' : route.parts[0] === 'scheda' ? 'scheda' : 'allenamento')
 	const deep = $derived(route.parts.length > 1)
 	const tabs = [
 		{ id: 'allenamento', icon: 'dumbbell', label: 'Allenamento' },
@@ -90,6 +95,8 @@
 		<div class="view" use:pageIn={route.dir}>
 			{#if tab === 'invito'}
 				<Invite code={route.parts[1] ?? ''} />
+			{:else if tab === 'scheda'}
+				<SharedPlan token={route.parts[1] ?? ''} />
 			{:else if tab === 'macchinari'}
 				{#if route.parts[1]}<ExerciseDetail id={route.parts[1]} />{:else}<Maxes />{/if}
 			{:else if tab === 'allenamento'}
@@ -109,7 +116,11 @@
 				{:else if route.parts[1] === 'misure'}<Measurements />
 				{:else}<Me />{/if}
 			{:else if tab === 'amici'}
-				{#if route.parts[1]}<FriendProfile id={route.parts[1]} />{:else}<Friends />{/if}
+				{#if route.parts[1] === 'notifiche'}<Notifications />
+				{:else if route.parts[1] === 'classifiche'}<Leaderboards />
+				{:else if route.parts[2] === 'allenamenti' && route.parts[3]}<FriendWorkout owner={route.parts[1]!} uuid={route.parts[3]} />
+				{:else if route.parts[2] === 'confronto'}<Compare id={route.parts[1]!} />
+				{:else if route.parts[1]}<FriendProfile id={route.parts[1]} />{:else}<Friends />{/if}
 			{:else if route.parts[1] === 'archivio'}
 				<Archived />
 			{:else}

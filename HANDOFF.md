@@ -13,7 +13,7 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 6 Schede | fatto | da fare | 6.4 |
 | 7 Fine allenamento | fatto | da fare | 7.1 dati |
 | 8 Fuori dall'app | — | da fare | — |
-| 9 Amici | pagine da fare | da fare | 9.1-9.7 API |
+| 9 Amici | fatto | da fare | 9.1-9.7 API |
 | 10 Allenatore | fatto | da fare | — |
 
 - Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.

@@ -2,15 +2,18 @@
 	import { onMount } from 'svelte'
 	import { copyTemplate } from '../lib/actions.ts'
 	import { entryName, loadCatalog } from '../lib/catalog.ts'
-	import { GROUP_NAMES, W, relDay } from '../lib/fmt.ts'
+	import { W, duration, relDay, V } from '../lib/fmt.ts'
 	import { t, tn } from '../lib/i18n.ts'
 	import { back, go } from '../lib/router.svelte.ts'
 	import { getModel } from '../lib/store.svelte.ts'
-	import { getProfile, removeFriend, type Max, type Profile } from '../lib/social.svelte.ts'
+	import { getProfile, getStats, getWorkouts, removeFriend, type FeedItem, type FriendStats, type Max, type Profile } from '../lib/social.svelte.ts'
+	import { setSetting } from '../lib/actions.ts'
 	import { toast } from '../lib/toast.svelte.ts'
 	import { hasOneRm, oneRepMax } from '@common/domain.ts'
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
+	import MonthGroups from '../components/MonthGroups.svelte'
+	import WeekBars from '../components/WeekBars.svelte'
 
 	let { id }: { id: string } = $props()
 	let profile = $state<Profile | null>(null)
@@ -18,12 +21,36 @@
 	let names = $state(new Map<string, { name: string; group: string }>())
 	const m = $derived(getModel())
 
+	let stats = $state<FriendStats | null>(null)
+	let workouts = $state<FeedItem[] | null>(null)
+	let next = $state<string | null>(null)
+	let metric = $state<'workouts' | 'volume' | 'seconds'>('workouts')
 	onMount(async () => {
+		void getStats(Number(id)).then((r) => (stats = r))
+		void getWorkouts(Number(id), null).then((r) => { workouts = r?.allenamenti ?? []; next = r?.prossimo ?? null })
 		const [p, cat] = await Promise.all([getProfile(Number(id)), loadCatalog().catch(() => [])])
 		if (!p) failed = true
 		profile = p
 		names = new Map(cat.map((c) => [c.id, { name: entryName(c), group: c.group }]))
 	})
+	async function more() {
+		const r = await getWorkouts(Number(id), next)
+		if (!r) return
+		workouts = [...(workouts ?? []), ...r.allenamenti]
+		next = r.prossimo
+	}
+	// le 12 settimane: il lunedì come data locale (il server manda «aaaa-mm-gg»)
+	const weekMs = (w: string) => { const [y, mo, d] = w.split('-').map(Number); return new Date(y!, mo! - 1, d).getTime() }
+	const FORMAT = { workouts: (n: number) => String(n), volume: (n: number) => V(n), seconds: (n: number) => (n ? duration(n) : '0') }
+	const LABEL = { workouts: () => t('Allenamenti'), volume: () => t('Volume'), seconds: () => t('Tempo') }
+	const weeks = $derived((stats?.weeks ?? []).map((w) => ({ ws: weekMs(w.week), value: w[metric] })))
+	// silenziare: l'impostazione (sincronizzata) che il server legge per non mandarti avvisi di questa persona
+	const muted = $derived(profile ? m.settings.mutedFriends.some((u) => u.toLowerCase() === profile!.username.toLowerCase()) : false)
+	function mute(on: boolean) {
+		const u = profile!.username.toLowerCase()
+		const rest = m.settings.mutedFriends.filter((x) => x.toLowerCase() !== u)
+		setSetting('mutedFriends', on ? [...rest, profile!.username] : rest)
+	}
 	const label = (x: { catalog: string; name: string }) => names.get(x.catalog)?.name ?? x.name
 	// i tuoi, per confrontare: il migliore 1RM fra i tuoi esercizi con lo stesso id
 	const mine = $derived.by(() => {
@@ -58,6 +85,41 @@
 	{:else if !profile}
 		<div class="empty span">…</div>
 	{:else}
+		<div class="blk span">
+			{#if stats}
+				<div class="card stack">
+					<div class="nums">
+						<span><span class="tiny muted">{t('Allenamenti condivisi')}</span><b class="num">{stats.shared.workouts}</b></span>
+						<span><span class="tiny muted">{t('Serie')}</span><b class="num">{stats.shared.sets}</b></span>
+						<span><span class="tiny muted">{t('Ultimo')}</span><b class="num">{stats.shared.last ? relDay(stats.shared.last) : '–'}</b></span>
+					</div>
+					<div class="chips">{#each ['workouts', 'volume', 'seconds'] as k}<button class="chip" class:on={metric === k} onclick={() => (metric = k as typeof metric)}>{LABEL[k as typeof metric]()}</button>{/each}</div>
+					<WeekBars {weeks} format={FORMAT[metric]} label={t('Attività delle ultime 12 settimane')} />
+				</div>
+			{/if}
+			<button class="btn block" style="margin-top:var(--s-m)" onclick={() => go(`amici/${profile!.id}/confronto`)}><Icon name="chart" size={20} />{t('Confronta')}</button>
+			<label class="card row between" style="margin-top:var(--s-m)"><span>{t('Silenzia gli avvisi')}<br /><span class="small muted">{t('Niente avvisi per i suoi mi piace e commenti.')}</span></span>
+				<input class="toggle" type="checkbox" checked={muted} onchange={(e) => mute(e.currentTarget.checked)} /></label>
+		</div>
+
+		<div class="blk">
+		<div class="sec-title">{t('Allenamenti')}</div>
+		{#if workouts === null}<div class="empty">…</div>
+		{:else if !workouts.length}<div class="empty">{t('Nessun allenamento condiviso.')}</div>
+		{:else}
+			<MonthGroups items={workouts} dateOf={(w) => Date.parse(w.endedAt)} count={(n) => tn(n, '1 allenamento', '{0} allenamenti')}>
+				{#snippet row(w)}
+					<button class="item" onclick={() => go(`amici/${profile!.id}/allenamenti/${w.uuid}`)}>
+						<div class="grow" style="min-width:0"><b class="ellipsis" style="display:block">{w.name}</b><div class="small muted ellipsis">{relDay(Date.parse(w.endedAt))} · {tn(w.sets, '1 serie', '{0} serie')}{w.volume ? ' · ' + V(w.volume) : ''}</div></div>
+						<span class="small muted num"><Icon name="heart" size={14} /> {w.likes.n}</span>
+						<Icon name="right" size={20} />
+					</button>
+				{/snippet}
+			</MonthGroups>
+			{#if next}<button class="btn block" style="margin-top:var(--s-m)" onclick={more}>{t('Carica altri')}</button>{/if}
+		{/if}
+		</div>
+
 		<div class="blk">
 		<div class="sec-title">{t('Massimali')}</div>
 		{#if !profile.maxes.length}<div class="empty">{t('Ancora nessun massimale.')}</div>{:else}
@@ -100,6 +162,8 @@
 </main>
 
 <style>
+	.nums { display: flex; gap: var(--s-xl); }
+	.nums > span { display: flex; flex-direction: column; }
 	.btn.out { margin-top: 20px; }
 	/* a schermo largo il bottone non si stira su tutta la riga */
 	@media (min-width: 900px) { .btn.out { width: auto; min-width: 260px; justify-self: start; margin-top: 0; } }

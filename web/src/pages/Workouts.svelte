@@ -21,6 +21,7 @@
 	import ProgramEditor from '../components/ProgramEditor.svelte'
 	import ReorderSheet from '../components/ReorderSheet.svelte'
 	import Sheet from '../components/Sheet.svelte'
+	import ShareLinkSheet from '../components/ShareLinkSheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
 
 	const m = $derived(getModel())
@@ -52,6 +53,7 @@
 	let progMenu = $state<Prg | null>(null)
 	let dayMenu = $state<Tpl | null>(null)
 	let movingDay = $state<Tpl | null>(null)
+	let sharing = $state<{ kind: 'template' | 'program'; uuid: string; name: string } | null>(null)
 	let reordering = $state(false)
 	// l'elenco piatto che si trascina: ogni scheda con i suoi giorni; le intestazioni non si spostano (vedi `placeDays`)
 	const flat = $derived(blocks.flatMap((p) => (p ? [{ id: p.uuid, name: p.name }, ...daysIn(p).map((d) => ({ id: d.uuid, name: d.name }))] : [])))
@@ -193,6 +195,7 @@
 			{#if p.uuid !== prog?.uuid}<button class="btn block" onclick={() => { setActiveProgram(p.uuid); progMenu = null }}><Icon name="check" size={18} />{t('Usa questa scheda')}</button>{/if}
 			<button class="btn block" onclick={() => { editing = { tpl: null, where: p.uuid }; progMenu = null }}><Icon name="plus" size={18} />{t('Nuovo giorno')}</button>
 			<button class="btn block" onclick={() => { duplicateProgram(p.uuid, (n) => t('{0} (copia)', n)); progMenu = null }}><Icon name="plus" size={18} />{t('Duplica scheda')}</button>
+			<button class="btn block" onclick={() => { sharing = { kind: 'program', uuid: p.uuid, name: p.name }; progMenu = null }}><Icon name="share" size={18} />{t('Condividi con un link')}</button>
 			{#if flat.length - m.programs.length > 1 || m.programs.length > 1}<button class="btn block" onclick={() => { reordering = true; progMenu = null }}><Icon name="list" size={18} />{t('Riordina i giorni')}</button>{/if}
 		</div>
 	</Sheet>
@@ -203,11 +206,13 @@
 		<div class="stack">
 			<button class="btn block" onclick={() => { editing = { tpl: d }; dayMenu = null }}><Icon name="edit" size={18} />{t('Modifica')}</button>
 			<button class="btn block" onclick={() => { duplicateTemplate(d.uuid, (n) => t('{0} (copia)', n)); dayMenu = null }}><Icon name="plus" size={18} />{t('Duplica giorno')}</button>
+			<button class="btn block" onclick={() => { sharing = { kind: 'template', uuid: d.uuid, name: d.name }; dayMenu = null }}><Icon name="share" size={18} />{t('Condividi con un link')}</button>
 			{#if m.programs.length > 1}<button class="btn block" onclick={() => { movingDay = d; dayMenu = null }}><Icon name="repeat" size={18} />{t('Sposta in un\'altra scheda')}</button>{/if}
 			{#if flat.length - m.programs.length > 1}<button class="btn block" onclick={() => { reordering = true; dayMenu = null }}><Icon name="list" size={18} />{t('Riordina i giorni')}</button>{/if}
 		</div>
 	</Sheet>
 {/if}
+{#if sharing}<ShareLinkSheet kind={sharing.kind} uuid={sharing.uuid} title={sharing.name} onclose={() => (sharing = null)} />{/if}
 {#if movingDay}
 	{@const d = movingDay}
 	<Sheet title={t('Sposta in un\'altra scheda')} onclose={() => (movingDay = null)}>

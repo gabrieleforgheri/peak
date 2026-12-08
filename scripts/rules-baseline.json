@@ -116,7 +116,7 @@
     "web/src/components/Tip.svelte": 2,
     "web/src/components/Tour.svelte": 4,
     "web/src/pages/ExerciseDetail.svelte": 1,
-    "web/src/pages/Friends.svelte": 3,
+    "web/src/pages/Friends.svelte": 1,
     "web/src/pages/Settings.svelte": 2,
     "web/src/pages/Summary.svelte": 1
   },

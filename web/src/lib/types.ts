@@ -56,6 +56,8 @@ export interface Settings {
 	bars: { id: string; name: string; weight: number }[]
 	/** Chi vede gli allenamenti nuovi: '' = non l'hai ancora deciso (si chiede una volta; fino ad allora come 'me'). */
 	defaultVisibility: '' | 'me' | 'friends'
+	/** Amici silenziati (fase 9): username, niente avvisi da loro. */
+	mutedFriends: string[]
 	keepAwake: boolean; warmupInStats: boolean; timerVolume: number; checkVolume: number; recordVolume: number
 	/** L'allenatore automatico (fase 10): null = mai usato; `excludedExercises` = «non proporre più», id del catalogo. */
 	coach: CoachSetting | null; excludedExercises: string[]

@@ -112,6 +112,7 @@
 			<div class="sec-title">{t('Report')}</div>
 			<div class="card list">
 				{#if months}<button class="item" onclick={() => go('me/statistiche/mese')}><Icon name="chart" size={22} /><div class="grow"><b>{t('Report del mese')}</b><div class="small muted">{t('Numeri, record e muscoli di un mese')}</div></div><Icon name="right" size={20} /></button>{/if}
+				<button class="item" onclick={() => go('amici/classifiche')}><Icon name="users" size={22} /><div class="grow"><b>{t('Classifiche con gli amici')}</b><div class="small muted">{t('Gli esercizi in classifica fra te e i tuoi amici')}</div></div><Icon name="right" size={20} /></button>
 				{#each years as y (y)}<button class="item" onclick={() => go(`me/statistiche/anno/${y}`)}><Icon name="trophy" size={22} /><div class="grow"><b>{t('Il tuo {0}', String(y))}</b><div class="small muted">{t('Il riepilogo dell\'anno, da sfogliare')}</div></div><Icon name="right" size={20} /></button>{/each}
 			</div>
 		</div>

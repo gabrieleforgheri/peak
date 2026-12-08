@@ -69,17 +69,46 @@ self.addEventListener('fetch', (e) => {
 	}
 })
 
-/* Web Push: il server manda un avviso senza testo quando finisce il recupero; il testo è qui, tradotto. */
+/* Web Push: il server manda un avviso senza testo; il testo è qui, tradotto. Gli avvisi sono due: la fine del recupero e (solo per chi li ha
+ * accesi, «/social» in «peak-pref») i mi piace e i commenti degli amici. Sono uguali sul filo: è recupero se la pagina ha detto che finiva
+ * adesso («/recupero» = ora di fine, scritta da src/lib/push.ts), altrimenti sono novità e il testo viene da /api/notifiche. */
+const pref = (name) => caches.open('peak-pref').then((c) => c.match(name)).then((r) => (r ? r.text() : null)).catch(() => null)
+
+async function socialText(it) {
+	try {
+		const res = await fetch('/api/notifiche', { credentials: 'same-origin' })
+		const { nuove } = await res.json()
+		const likes = nuove.reduce((n, g) => n + g.likes, 0), comments = nuove.reduce((n, g) => n + g.comments, 0)
+		if (!likes && !comments) throw new Error('niente')
+		const who = [...new Set(nuove.flatMap((g) => g.people.map((p) => p.name || '@' + p.username)))].slice(0, 2).join(', ')
+		const parts = []
+		if (likes) parts.push(it ? (likes === 1 ? '1 mi piace' : likes + ' mi piace') : (likes === 1 ? '1 like' : likes + ' likes'))
+		if (comments) parts.push(it ? (comments === 1 ? '1 commento' : comments + ' commenti') : (comments === 1 ? '1 comment' : comments + ' comments'))
+		return (who ? who + ': ' : '') + parts.join(', ')
+	} catch { return it ? 'Novità sui tuoi allenamenti.' : 'News on your workouts.' }
+}
+
 self.addEventListener('push', (e) => {
 	const it = (self.navigator.language || 'it').toLowerCase().startsWith('it')
 	// suoni spenti nell'app (la pagina lo scrive in «peak-pref», vedi src/lib/sound.ts): avviso muto
-	e.waitUntil(caches.open('peak-pref').then((c) => c.match('/suoni')).then((r) => (r ? r.text() : '1')).catch(() => '1').then((on) =>
-		self.registration.showNotification(it ? 'Recupero finito' : 'Rest over', {
-			body: it ? 'Tocca alla prossima serie.' : 'Time for your next set.', tag: 'recupero', icon: '/icon-192.png', silent: on === '0',
-		})))
+	e.waitUntil(Promise.all([pref('/suoni'), pref('/social'), pref('/recupero')]).then(async ([sound, social, rest]) => {
+		const silent = sound === '0'
+		const ends = Number(rest)
+		if (social === '1' && !(ends && Math.abs(Date.now() - ends) < 90_000)) {
+			return self.registration.showNotification('Peak', { body: await socialText(it), tag: 'social', icon: '/icon-192.png', silent, data: { url: '/#/amici/notifiche' } })
+		}
+		return self.registration.showNotification(it ? 'Recupero finito' : 'Rest over', {
+			body: it ? 'Tocca alla prossima serie.' : 'Time for your next set.', tag: 'recupero', icon: '/icon-192.png', silent,
+		})
+	}))
 })
 
 self.addEventListener('notificationclick', (e) => {
 	e.notification.close()
-	e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs.length ? cs[0].focus() : self.clients.openWindow('/'))))
+	const url = e.notification.data && e.notification.data.url
+	e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async (cs) => {
+		if (!cs.length) return self.clients.openWindow(url || '/')
+		const c = await cs[0].focus()
+		if (url && c && c.navigate) await c.navigate(url).catch(() => {})
+	}))
 })
