@@ -511,6 +511,62 @@ export function alternatives(
   return scored.slice(0, 4).map((x) => x.e)
 }
 
+// ---- 10.5 scarico e varietà --------------------------------------------------------------------------------------------------------
+
+/** Di quanto scende il peso nella settimana di scarico: -40 %. */
+export const DELOAD_FACTOR = 0.6
+
+type CoachClock = Pick<CoachSetting, 'startedAt'>
+
+/** La settimana dell'allenatore, da 0 (la prima dopo `startedAt`): giorni di calendario locale, non multipli di 24 ore. null senza allenatore o data. */
+export function coachWeek(coach: CoachClock | null, now = Date.now()): number | null {
+  const start = coach ? parseIso(coach.startedAt) : null
+  if (start === null) return null
+  return Math.floor(daysBetween(dayKey(start), dayKey(now)) / 7)
+}
+
+/** Il blocco di 6 settimane in corso (0 = il primo); 0 se non c'è l'allenatore o la data è futura. */
+export function coachBlock(coach: CoachClock | null, now = Date.now()): number {
+  const w = coachWeek(coach, now)
+  return w === null || w < 0 ? 0 : Math.floor(w / BLOCK_WEEKS)
+}
+
+/** È la settimana di scarico? Ogni sesta da `startedAt` (la 6ª, la 12ª...), solo se `deload` è acceso (di base è spento). */
+export function deloadWeek(coach: (CoachClock & Pick<CoachSetting, 'deload'>) | null, now = Date.now()): boolean {
+  if (!coach || coach.deload !== true) return false
+  const w = coachWeek(coach, now)
+  return w !== null && w >= 0 && (w + 1) % BLOCK_WEEKS === 0
+}
+
+const roundHalfAway = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x))
+
+/** Un peso (kg) della settimana di scarico: -40 % arrotondato al passo dell'esercizio, mai sopra il peso di partenza né a zero. */
+export function deloadWeight(weight: number, step: number): number {
+  if (!(weight > 0)) return weight
+  const raw = weight * DELOAD_FACTOR
+  if (!(step > 0)) return round2(raw)
+  const r = round2(roundHalfAway(raw / step) * step)
+  return Math.min(weight, r > 0 ? r : step)
+}
+
+/**
+ * Il piano di un allenamento della settimana di scarico: i pesi previsti (della riga e delle serie previste) scendono; il resto resta.
+ * Non modifica l'ingresso: si applica alla COPIA di piano del nuovo allenamento e ai carichi proposti (con `deloadWeight` per quelli che
+ * non sono scritti nel piano, come il consiglio di `nextLoad`), mai alla scheda.
+ */
+export function deloadPlan(plan: readonly TemplateItem[], stepOf: (exercise: string) => number): TemplateItem[] {
+  return plan.map((item) => {
+    const step = stepOf(item.exercise)
+    const down = (w: number | null): number | null => (w === null ? null : deloadWeight(w, step))
+    const rows: PlanRow[] | undefined = item.rows?.map((r) => ({ ...r, weight: down(r.weight) }))
+    return { ...item, weight: down(item.weight), ...(rows ? { rows } : {}) }
+  })
+}
+
+/** Rotazione a blocchi: la stessa scheda del blocco `block`, con altri accessori. Gli esercizi principali di ogni giorno non cambiano. */
+export const rotate = (block: number, answers: CoachAnswers, catalog: readonly CatalogEntry[], owned: readonly string[] = []): GeneratedProgram =>
+  generateProgram({ ...answers, block }, catalog, owned)
+
 // ---- 10.4 il report ---------------------------------------------------------------------------------------------------------------------
 
 export interface CoachReport {

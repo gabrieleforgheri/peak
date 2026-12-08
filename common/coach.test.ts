@@ -10,9 +10,11 @@ import {
   alternatives, type AlternativesContext,
   loadStatus, type LoadStatus,
   coachReport,
+  BLOCK_WEEKS, coachBlock, coachWeek, deloadPlan, deloadWeek, deloadWeight, rotate,
 } from './coach.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { EQUIPMENT, type Equipment } from './docs.ts'
+import type { TemplateItem } from './docs.ts'
 import type { Muscle } from './muscle-info.ts'
 import {
   estimateMinutes, isTimed, PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramDay, type ProgramItem, type ProgramLevel,
@@ -56,9 +58,14 @@ interface Fx {
   generate: { name: string; answers: CoachAnswers; owned: string[]; expected: ReturnType<typeof compactProgram> }[]
   alternatives: { name: string; exercise: { id: string; muscles: string[] }; context: AlternativesContext; expected: string[] }[]
   loadStatus: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number]; expected: LoadStatus }[]
+  coachWeek: { name: string; coach: { startedAt: string; deload: boolean } | null; now: string; week: number | null; block: number; deload: boolean }[]
+  deloadWeight: { weight: number; step: number; expected: number }[]
+  deloadPlan: { name: string; plan: TemplateItem[]; steps: Record<string, number>; expected: TemplateItem[] }[]
   report: { name: string; weeklyGoal: number; focus: Muscle[]; now: string; expected: unknown }[]
 }
 
+const A = 'A0000000-0000-4000-8000-000000000001', B = 'A0000000-0000-4000-8000-000000000002'
+const R = (n: number) => `B0000000-0000-4000-8000-00000000000${n}`
 
 const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateTo?: number }[] = [
   { name: 'principiante, forma fisica, 3 giorni, solo manubri, 45 minuti', answers: answers({ level: 'beginner', goal: 'fitness', equipment: ['dumbbell'], days: 3, minutes: 45 }) },
@@ -71,8 +78,10 @@ const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateT
   { name: 'intermedio, forza, 1 giorno, 20 minuti', answers: answers({ goal: 'strength', days: 1, minutes: 20 }) },
   { name: 'intermedio, massa, 3 giorni, elastici, 45 minuti, glutei e polpacci da curare', answers: answers({ equipment: ['band'], days: 3, minutes: 45, focus: ['gluteal', 'calves'] }) },
   { name: 'intermedio, massa, 5 giorni, macchine e cavi, 60 minuti, addominali da curare', answers: answers({ equipment: ['machine', 'cable'], days: 5, focus: ['abs'] }) },
+  { name: 'rotazione: la scheda del caso 2 nel secondo blocco', answers: answers({ focus: ['biceps'] }), rotateTo: 1 },
+  { name: 'rotazione: la scheda del caso 2 nel terzo blocco', answers: answers({ focus: ['biceps'] }), rotateTo: 2 },
 ]
-const build = (c: (typeof GENERATE)[number]): GeneratedProgram => generateProgram(c.answers, CATALOG, c.owned)
+const build = (c: (typeof GENERATE)[number]): GeneratedProgram => (c.rotateTo === undefined ? generateProgram(c.answers, CATALOG, c.owned) : rotate(c.rotateTo, c.answers, CATALOG, c.owned))
 
 const ALTERNATIVES: { name: string; exercise: { id: string; muscles: string[] }; context: AlternativesContext }[] = [
   { name: 'panca con bilanciere, tutta la palestra', exercise: { id: 'bench-press-barbell', muscles: ['chest', 'triceps'] }, context: { equipment: GYM } },
@@ -94,11 +103,39 @@ const LOAD: { name: string; history: { weight: number; reps: number }[][]; range
   { name: 'a corpo libero (peso 0): niente da far salire', history: [[{ weight: 0, reps: 20 }], [{ weight: 0, reps: 25 }]] },
 ]
 
+const COACH = { startedAt: '2026-01-05T09:00:00Z', deload: true } // un lunedì
+const WEEKS: { name: string; coach: { startedAt: string; deload: boolean } | null; now: string }[] = [
+  { name: 'la prima settimana', coach: COACH, now: '2026-01-07T12:00:00Z' },
+  { name: 'la quinta, ultimo giorno', coach: COACH, now: '2026-02-08T12:00:00Z' },
+  { name: 'la sesta (indice 5): scarico', coach: COACH, now: '2026-02-09T12:00:00Z' },
+  { name: 'la sesta, ultimo giorno: scarico', coach: COACH, now: '2026-02-15T22:30:00Z' },
+  { name: 'la settima: nuovo blocco, niente scarico', coach: COACH, now: '2026-02-16T12:00:00Z' },
+  { name: 'la dodicesima: scarico', coach: COACH, now: '2026-03-29T12:00:00Z' },
+  { name: 'scarico spento (di base)', coach: { ...COACH, deload: false }, now: '2026-02-11T12:00:00Z' },
+  { name: 'senza allenatore', coach: null, now: '2026-02-11T12:00:00Z' },
+  { name: 'prima della data di partenza', coach: COACH, now: '2025-12-20T12:00:00Z' },
+]
+
+const DELOAD_WEIGHT: [number, number][] = [[100, 2.5], [80, 2.5], [60, 5], [32.5, 2.5], [2.5, 5], [1.25, 2.5], [40, 0], [0, 2.5], [22, 1.25]]
+const DELOAD_PLAN: { name: string; plan: TemplateItem[]; steps: Record<string, number> }[] = [{
+  name: 'peso della riga, serie previste (riscaldamento compreso), peso mancante e un esercizio senza passo',
+  plan: [
+    { exercise: A, sets: 3, repsMin: 8, repsMax: 10, weight: 100, rest: 120, note: 'ok', superset: 1, rows: [
+      { id: R(1), type: 'warmup', weight: 60, repsMin: 8, repsMax: 8 }, { id: R(2), type: 'normal', weight: 100, repsMin: 8, repsMax: 10 }, { id: R(3), type: 'normal', weight: null, repsMin: 8, repsMax: 10 },
+    ] },
+    { exercise: B, sets: 3, repsMin: 10, repsMax: 12, weight: null },
+  ],
+  steps: { [A]: 2.5 },
+}]
+
 const writeFixture = (): void => {
   const fx: Fx = {
     generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
     alternatives: ALTERNATIVES.map((c) => ({ ...c, expected: alternatives(c.exercise, CATALOG, c.context).map((e) => e.id) })),
     loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
+    coachWeek: WEEKS.map((c) => ({ ...c, week: coachWeek(c.coach, Date.parse(c.now)), block: coachBlock(c.coach, Date.parse(c.now)), deload: deloadWeek(c.coach, Date.parse(c.now)) })),
+    deloadWeight: DELOAD_WEIGHT.map(([weight, step]) => ({ weight, step, expected: deloadWeight(weight, step) })),
+    deloadPlan: DELOAD_PLAN.map((c) => ({ ...c, expected: deloadPlan(c.plan, (id) => c.steps[id] ?? 0) })),
     report: REPORT.map((c) => ({ ...c, expected: coachReport(ds, { weeklyGoal: c.weeklyGoal, focus: c.focus, now: Date.parse(c.now) }) })),
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
@@ -267,6 +304,28 @@ test('coach: le schede della fixture (da leggere come specifica per Swift)', () 
   })
 })
 
+// ---- 10.5 rotazione --------------------------------------------------------------------------------------------------------------
+
+test('rotazione: il blocco cambia gli accessori e tiene gli esercizi principali; il blocco 0 è la scheda di base', () => {
+  const a = answers({ focus: ['biceps'] })
+  const b0 = generateProgram(a, CATALOG)
+  assert.deepEqual(rotate(0, a, CATALOG), b0)
+  assert.deepEqual(rotate(1, a, CATALOG), rotate(1, a, CATALOG))
+  let changed = 0
+  for (const block of [1, 2, 3, 5]) {
+    const p = rotate(block, a, CATALOG)
+    check(p, a, `blocco ${block}`)
+    p.days.forEach((d, i) => {
+      assert.equal(d.items[0]!.catalog, b0.days[i]!.items[0]!.catalog, `blocco ${block}: il principale di ${d.it} resta`)
+      const before = new Set(b0.days[i]!.items.map((it) => it.catalog))
+      changed += d.items.filter((it) => !before.has(it.catalog)).length
+    })
+  }
+  assert.ok(changed >= 20, `${changed} accessori cambiati in quattro blocchi`)
+  // ogni scheda ha gli stessi giorni e le stesse serie per muscolo del blocco 0, circa: la scheda non diventa un'altra
+  assert.equal(rotate(2, a, CATALOG).days.length, b0.days.length)
+})
+
 // ---- 10.2 ------------------------------------------------------------------------------------------------------------------------
 
 test('loadStatus: in apprendimento, sale o resta (il carico resta nextLoad)', () => {
@@ -296,6 +355,48 @@ test('alternatives: fino a quattro, stesso muscolo principale e movimento simile
   assert.deepEqual(alternatives({ id: 'x', muscles: [] }, CATALOG), [])
   // «tuo» viene prima, a parità di famiglia
   assert.ok(fx.alternatives[2]!.expected.includes('push-up') && !fx.alternatives[2]!.expected.includes('bench-press-dumbbell'))
+})
+
+// ---- 10.5 scarico ------------------------------------------------------------------------------------------------------------------
+
+test('scarico: ogni sesta settimana da startedAt, spento di base, e il blocco', () => {
+  for (const c of fx.coachWeek) {
+    const now = Date.parse(c.now)
+    assert.equal(coachWeek(c.coach, now), c.week, c.name)
+    assert.equal(coachBlock(c.coach, now), c.block, c.name)
+    assert.equal(deloadWeek(c.coach, now), c.deload, c.name)
+  }
+  assert.deepEqual(fx.coachWeek.map((c) => c.deload), [false, false, true, true, false, true, false, false, false])
+  assert.deepEqual(fx.coachWeek.map((c) => c.block), [0, 0, 0, 0, 1, 1, 0, 0, 0])
+  assert.equal(BLOCK_WEEKS, 6)
+})
+
+test('scarico: -40 % arrotondato al passo dell\'esercizio, mai sopra il peso né a zero', () => {
+  for (const c of fx.deloadWeight) assert.equal(deloadWeight(c.weight, c.step), c.expected, `${c.weight} / ${c.step}`)
+  assert.deepEqual(fx.deloadWeight.map((c) => c.expected), [60, 47.5, 35, 20, 2.5, 1.25, 24, 0, 13.75])
+  for (let w = 0.5; w <= 300; w += 0.5) for (const step of [1.25, 2.5, 5]) {
+    const d = deloadWeight(w, step)
+    assert.ok(d > 0 && d <= w, `${w}/${step} → ${d}`)
+    if (w >= step * 2) assert.ok(Math.abs(d / step - Math.round(d / step)) < 1e-6, `${w}/${step} → ${d} non è sul passo`)
+  }
+})
+
+test('scarico: cambia solo il piano proposto, mai l\'ingresso (la scheda)', () => {
+  for (const c of fx.deloadPlan) {
+    const frozen = structuredClone(c.plan)
+    const deep = (o: unknown): void => { if (o && typeof o === 'object') { Object.freeze(o); Object.values(o).forEach(deep) } }
+    deep(c.plan)
+    const out = deloadPlan(c.plan, (id) => c.steps[id] ?? 0)
+    assert.deepEqual(out, c.expected, c.name)
+    assert.deepEqual(c.plan, frozen, 'la scheda non cambia')
+    assert.notEqual(out, c.plan)
+    // il resto della riga resta com'è
+    const [a, b] = [out[0]!, c.plan[0]!]
+    assert.deepEqual({ ...a, weight: 0, rows: [] }, { ...b, weight: 0, rows: [] })
+    assert.deepEqual(a.rows!.map((r) => ({ ...r, weight: 0 })), b.rows!.map((r) => ({ ...r, weight: 0 })))
+  }
+  const o = fx.deloadPlan[0]!.expected
+  assert.deepEqual([o[0]!.weight, o[0]!.rows!.map((r) => r.weight), o[1]!.weight], [60, [35, 60, null], null])
 })
 
 // ---- 10.4 report ------------------------------------------------------------------------------------------------------------------
