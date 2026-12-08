@@ -21,7 +21,7 @@ enum SyncDocs {
     // MARK: - Impostazioni condivise
 
     /// Le impostazioni che seguono l'account. Quelle del Watch, di Salute e dei dati interni restano del dispositivo.
-    static let settingKeys = [
+    nonisolated static let settingKeys = [
         "unit", "accent", "restTimerEnabled", "restSeconds", "warmupRestPercent", "progressionEnabled", "repRangeMin",
         "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram"
     ]
@@ -47,6 +47,36 @@ enum SyncDocs {
         case "activeProgram": return settings.activeProgram
         default: return NSNull()
         }
+    }
+
+    /// Il valore di base di una chiave (`AppSettings.Defaults`), nel formato del documento.
+    nonisolated private static func settingDefault(_ name: String) -> Any {
+        typealias D = AppSettings.Defaults
+        switch name {
+        case "unit": return D.unit.rawValue
+        case "accent": return D.accent.rawValue
+        case "restTimerEnabled": return D.restTimerEnabled
+        case "restSeconds": return D.restSeconds
+        case "warmupRestPercent": return D.warmupRestPercent
+        case "progressionEnabled": return D.progressionEnabled
+        case "repRangeMin": return D.repRangeMin
+        case "repRangeMax": return D.repRangeMax
+        case "plateCalculatorEnabled": return D.plateCalculatorEnabled
+        case "availablePlates": return D.availablePlates
+        case "tutorialDone": return D.tutorialDone
+        case "tourSeen": return D.tourSeen
+        case "machineTipsSeen": return D.machineTipsSeen
+        case "weeklyGoal": return D.weeklyGoal
+        case "language": return D.language
+        case "activeProgram": return D.activeProgram
+        default: return NSNull()
+        }
+    }
+
+    /// L'hash del documento `setting:<name>` col valore di base: se l'impostazione locale lo ha uguale, è ancora intatta.
+    nonisolated static func defaultSettingHash(_ name: String) -> String? {
+        guard settingKeys.contains(name) else { return nil }
+        return hash(["value": settingDefault(name)])
     }
 
     private static func applySetting(_ name: String, _ value: Any?, to settings: AppSettings) -> Bool {

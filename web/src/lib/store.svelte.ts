@@ -191,6 +191,8 @@ function compute(): Model {
 			uuid: e.uuid, glyphName: glyphOf(x, catalog.glyphs.get(x.catalog)), records, best: bestOf(records, x.measure), armRecords, armBest: bestOf(armRecords, x.measure),
 			// la figura: quella della voce del catalogo se è collegato, altrimenti quella che hai toccato tu
 			figure: x.catalog ? (catalog.figures.get(x.catalog) ?? { muscles: [], view: '' as const }) : { muscles: x.muscles, view: x.view },
+			// l'attrezzo: quello della voce del catalogo se è collegato (finché il catalogo non è arrivato, nessuno), altrimenti quello scelto
+			...((x.catalog ? entry?.equipment : x.equipment) ? { equipment: x.catalog ? entry?.equipment : x.equipment } : {}),
 			sets: (setsByEx.get(e.uuid) ?? []).sort((a, b) => b.createdAt - a.createdAt || b.order - a.order),
 		}
 	}).sort((a, b) => a.sortIndex - b.sortIndex || a.name.localeCompare(b.name))

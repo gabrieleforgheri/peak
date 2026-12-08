@@ -1,6 +1,6 @@
 import type { AnyRecord } from '@common/records.ts'
 import type { Limbs } from '@common/domain.ts'
-import type { ExerciseDoc, GlyphName, MeasurementDoc, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
+import type { CoachSetting, ExerciseDoc, GlyphName, MeasurementDoc, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
 import type { ACCENTS } from '@common/docs.ts'
 import type { Muscle, View } from '@common/muscle-info.ts'
 
@@ -55,6 +55,8 @@ export interface Settings {
 	warmupSteps: { percent: number; reps: number }[]
 	bars: { id: string; name: string; weight: number }[]
 	keepAwake: boolean; warmupInStats: boolean; timerVolume: number; checkVolume: number; recordVolume: number
+	/** L'allenatore automatico (fase 10): null = mai usato; `excludedExercises` = «non proporre più», id del catalogo. */
+	coach: CoachSetting | null; excludedExercises: string[]
 }
 export interface Model {
 	exercises: Ex[]

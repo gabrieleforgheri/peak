@@ -3,6 +3,7 @@
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
 import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure, type Unit } from './domain.ts'
+import { PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramGoal, type ProgramLevel } from './programs.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
@@ -18,6 +19,10 @@ export const GLYPHS = [
   'plate',
 ] as const
 export type GlyphName = (typeof GLYPHS)[number]
+
+/** L'attrezzo di un esercizio: lo usano il catalogo (`catalog.json`) e gli esercizi personalizzati (`ExerciseDoc.equipment`). 'cardio' = macchine e uscite di resistenza. */
+export const EQUIPMENT = ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'smith', 'plates', 'bodyweight', 'band', 'cardio', 'other'] as const
+export type Equipment = (typeof EQUIPMENT)[number]
 
 export const KINDS = ['setting', 'exercise', 'record', 'workout', 'set', 'bodyweight', 'template', 'program', 'measurement'] as const
 export type Kind = (typeof KINDS)[number]
@@ -91,6 +96,8 @@ export interface ExerciseDoc {
   restOff?: true
   /** Unita' solo per questo macchinario (1.17); assente = quella generale. I pesi restano sempre in kg. */
   unit?: Unit
+  /** L'attrezzo, solo per gli esercizi personalizzati (quelli del catalogo hanno il loro). Assente = non detto. */
+  equipment?: Equipment
 }
 /** `singleArm`: massimale a un braccio, una linea di record a parte (il peso è quello sul singolo manico). */
 export interface RecordDoc { exercise: string; date: string; weight: number; reps: number; note: string; singleArm: boolean }
@@ -158,6 +165,16 @@ export type LengthField = (typeof LENGTH_FIELDS)[number]
 export type MeasurementDoc = { date: string; bodyFat?: number; leanMass?: number; note?: string; photo?: string } & { [K in LengthField]?: number }
 export interface SettingDoc { value: unknown }
 
+/**
+ * L'allenatore automatico (fase 10): le risposte con cui è nata la scheda generata e le due opzioni che la riguardano. `program` = la
+ * scheda creata (uuid); `equipment` = gli attrezzi che hai (il corpo libero c'è sempre); `deload` = settimana di scarico ogni 6, spenta di base;
+ * `startedAt` = da quando si contano le settimane. Una scheda generata è una scheda come le altre: questa impostazione serve solo a rigenerarla.
+ */
+export interface CoachSetting {
+  program: string; level: ProgramLevel; goal: ProgramGoal; equipment: Equipment[]
+  days: number; minutes: number; focus: Muscle[]; deload: boolean; startedAt: string
+}
+
 export interface DocDataMap {
   exercise: ExerciseDoc; record: RecordDoc; workout: WorkoutDoc; set: SetDoc
   bodyweight: BodyWeightDoc; setting: SettingDoc; template: TemplateDoc; program: ProgramDoc; measurement: MeasurementDoc
@@ -210,6 +227,10 @@ export const SETTING_DEFAULTS = {
   warmupInStats: false,
   /** Volumi 0..100 (`common/sound.ts`): quelli di base danno esattamente i suoni di prima. */
   timerVolume: 100, checkVolume: 80, recordVolume: 80,
+  /** L'allenatore automatico (fase 10): null = non l'hai mai usato. */
+  coach: null as CoachSetting | null,
+  /** «Non proporre più»: id del catalogo che l'allenatore non deve più suggerire (al massimo 300). */
+  excludedExercises: [] as string[],
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -244,6 +265,10 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'weeklyGoal': return int(v, 0, 7) ?? undefined
     case 'sex': return v === '' || v === 'm' || v === 'f' ? v : undefined
     case 'birthYear': return v === 0 || int(v, 1900, 2025) !== null ? v : undefined
+    case 'coach': return v === null ? null : cleanCoach(v)
+    case 'excludedExercises':
+      if (!Array.isArray(v) || v.length > 300 || !v.every((id) => typeof id === 'string' && id.length <= 80 && CATALOG_ID_RE.test(id))) return undefined
+      return [...new Set(v as string[])]
     case 'tourSeen': return int(v, 1, 10) ?? undefined
     case 'repRangeMin': case 'repRangeMax': return int(v, 1, 30) ?? undefined
     case 'warmupSteps':
@@ -265,6 +290,25 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'availablePlates':
       return Array.isArray(v) && v.length <= 20 && v.every((p) => num(p, 0.01, 100) !== null) ? v : undefined
     default: return undefined
+  }
+}
+
+/** `coach` pulito: tutti i campi con tipo e intervallo giusti, altrimenti undefined (rifiutato); le chiavi sconosciute si perdono. */
+function cleanCoach(v: unknown): CoachSetting | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined
+  const o = v as Record<string, unknown>
+  const program = normUuid(o.program)
+  const startedAt = parseIso(o.startedAt)
+  const days = int(o.days, 1, 7), minutes = int(o.minutes, 20, 120)
+  const equipment = o.equipment
+  const focus = cleanMuscles(o.focus)
+  if (!program || startedAt === null || days === null || minutes === null || typeof o.deload !== 'boolean') return undefined
+  if (!(PROGRAM_LEVELS as readonly unknown[]).includes(o.level) || !(PROGRAM_GOALS as readonly unknown[]).includes(o.goal)) return undefined
+  if (!Array.isArray(equipment) || equipment.length > EQUIPMENT.length || !equipment.every((e) => (EQUIPMENT as readonly unknown[]).includes(e))) return undefined
+  if (focus === null || focus.length > 4) return undefined
+  return {
+    program, level: o.level as ProgramLevel, goal: o.goal as ProgramGoal, equipment: EQUIPMENT.filter((e) => equipment.includes(e)),
+    days, minutes, focus, deload: o.deload, startedAt: isoSec(startedAt),
   }
 }
 
@@ -388,13 +432,15 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       const limbs = (LIMBS as readonly unknown[]).includes(o.limbs) ? o.limbs as Limbs : undefined
       // 'weightReps' è il valore di base e un valore sconosciuto (client più nuovo) torna al valore di base: in entrambi i casi assente
       const measure = (MEASURES as readonly unknown[]).includes(o.measure) ? o.measure as Measure : undefined
+      // solo per i personalizzati: collegato al catalogo l'attrezzo è quello della voce; un valore sconosciuto (client più nuovo) è assente
+      const equipment = catalog === '' && (EQUIPMENT as readonly unknown[]).includes(o.equipment) ? o.equipment as Equipment : undefined
       return {
         data: {
           name, muscleGroup: o.muscleGroup as MuscleGroup, notes, incrementStep, sortIndex,
           isArchived: o.isArchived === true, createdAt: isoSec(createdAt), glyph: glyph as ExerciseDoc['glyph'],
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
-          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}),
+          muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}), ...(equipment ? { equipment } : {}),
           ...(o.unit === 'kg' || o.unit === 'lb' ? { unit: o.unit as Unit } : {}),
         },
       }

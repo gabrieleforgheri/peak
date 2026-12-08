@@ -123,7 +123,7 @@
 			<button class="btn primary block" style="margin-top:12px" onclick={() => (starting = true)} data-tour="start"><Icon name="plus" size={20} />{t('Avvia allenamento')}</button>
 		{/if}
 
-		<div class="row between sec-row"><div class="sec-title">{t('Scheda')}</div><button class="link small" onclick={() => (editingProg = 'new')}>{t('Nuova scheda')}</button></div>
+		<div class="row between sec-row"><div class="sec-title">{t('Scheda')}</div><span class="row" style="gap:var(--s-l)"><button class="link small" onclick={() => go('allenamento/esplora')}>{t('Esplora')}</button><button class="link small" onclick={() => (editingProg = 'new')}>{t('Nuova scheda')}</button></span></div>
 		{#if m.programs.length > 1}
 			<div class="chips" style="margin-bottom:10px">
 				{#each m.programs as p (p.uuid)}<button class="chip" class:on={p.uuid === prog?.uuid} onclick={() => setActiveProgram(p.uuid)}>{p.name}</button>{/each}

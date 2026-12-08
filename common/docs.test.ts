@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { cleanItems, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
+import { cleanItems, EQUIPMENT, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const item = { exercise: U(1), sets: 4, repsMin: 8, repsMax: 10, weight: 60 }
@@ -69,6 +69,34 @@ test('sesso e anno di nascita (livello di forza): facoltativi, vuoto e 0 = non d
   for (const bad of ['M', 'x', 1, null]) assert.deepEqual(parseDoc('setting', 'sex', { value: bad }), { error: 'value' })
   for (const ok of [0, 1900, 1990, 2025]) assert.deepEqual(parseDoc('setting', 'birthYear', { value: ok }), { data: { value: ok } })
   for (const bad of [-1, 1899, 2026, 1990.5, '1990', null]) assert.deepEqual(parseDoc('setting', 'birthYear', { value: bad }), { error: 'value' })
+})
+
+test('allenatore (coach): vuoto o completo, con intervalli stretti; le chiavi sconosciute si perdono', () => {
+  assert.equal(SETTING_DEFAULTS.coach, null); assert.deepEqual(SETTING_DEFAULTS.excludedExercises, [])
+  const ok = { program: 'a0000000-0000-4000-8000-000000000001', level: 'intermediate', goal: 'muscle', equipment: ['cable', 'barbell'], days: 4, minutes: 60, focus: ['chest', 'biceps'], deload: false, startedAt: '2026-01-05T09:00:00Z' }
+  assert.deepEqual(parseDoc('setting', 'coach', { value: null }), { data: { value: null } })
+  // maiuscolo come gli altri uuid, attrezzi nell'ordine canonico, data a secondi interi, chiavi in più scartate
+  assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, extra: 1, startedAt: '2026-01-05T09:00:00.500Z' } }), {
+    data: { value: { ...ok, program: 'A0000000-0000-4000-8000-000000000001', equipment: ['barbell', 'cable'], startedAt: '2026-01-05T09:00:00Z' } },
+  })
+  const bad: Record<string, unknown>[] = [
+    { program: '' }, { program: 'x' }, { level: 'expert' }, { goal: 'endurance' }, { equipment: ['spoon'] }, { equipment: 'cable' }, { equipment: [...Array(12).fill('cable')] },
+    { days: 0 }, { days: 8 }, { days: 2.5 }, { days: '3' }, { minutes: 19 }, { minutes: 121 }, { minutes: 45.5 },
+    { focus: ['chest', 'biceps', 'triceps', 'abs', 'calves'] }, { focus: ['foot'] }, { focus: 'chest' }, { deload: 'no' }, { deload: undefined }, { startedAt: '2026-01-05' }, { startedAt: 5 },
+  ]
+  for (const b of bad) assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, ...b } }), { error: 'value' }, JSON.stringify(b))
+  for (const missing of Object.keys(ok)) { const { [missing]: _x, ...rest } = ok as Record<string, unknown>; assert.deepEqual(parseDoc('setting', 'coach', { value: rest }), { error: 'value' }, missing) }
+  for (const v of ['x', 1, [], undefined]) assert.deepEqual(parseDoc('setting', 'coach', { value: v }), { error: 'value' })
+  for (const days of [1, 7]) for (const minutes of [20, 120]) assert.ok('data' in parseDoc('setting', 'coach', { value: { ...ok, days, minutes } }))
+})
+
+test('esercizi esclusi dall\'allenatore: id del catalogo, senza doppioni, al massimo 300', () => {
+  assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: [] }), { data: { value: [] } })
+  assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: ['bench-press-barbell', 'push-up', 'push-up'] }), { data: { value: ['bench-press-barbell', 'push-up'] } })
+  assert.ok('data' in parseDoc('setting', 'excludedExercises', { value: Array.from({ length: 300 }, (_, i) => `ex-${i}`) }))
+  for (const bad of [Array.from({ length: 301 }, (_, i) => `ex-${i}`), ['Bench Press'], [''], ['a'.repeat(81)], [1], 'push-up', null, undefined]) {
+    assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: bad }), { error: 'value' })
+  }
 })
 
 test('recupero dopo il riscaldamento: intero da 0 a 100, predefinito 50', () => {
@@ -241,6 +269,17 @@ test('fase 1: impostazione bars: fino a 12 sbarre con nome (30) e peso 0..200, i
   assert.equal((v(Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 }))).data!.value as unknown[]).length, 12)
   const bad: unknown[] = [Array.from({ length: 13 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 })), [{ ...ez, name: '' }], [{ ...ez, name: '   ' }], [{ ...ez, name: 'x'.repeat(31) }], [{ ...ez, weight: -1 }], [{ ...ez, weight: 201 }], [{ ...ez, id: '' }], [ez, ez], [5], 'x', null]
   for (const b of bad) assert.deepEqual(v(b), { error: 'value' }, JSON.stringify(b))
+})
+
+test('esercizio: equipment solo per i personalizzati, valido o assente', () => {
+  const ex = { name: 'Mio', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (extra: object) => (parseDoc('exercise', U(1), { ...ex, ...extra }) as unknown as { data: Record<string, unknown> }).data
+  for (const e of EQUIPMENT) assert.equal(data({ equipment: e }).equipment, e)
+  for (const e of ['altro', '', null, 5]) assert.ok(!('equipment' in data({ equipment: e })), String(e))
+  assert.ok(!('equipment' in data({})))
+  // collegato al catalogo l'attrezzo è quello della voce: il campo non resta
+  assert.ok(!('equipment' in data({ equipment: 'band', catalog: 'band-row' })))
+  assert.ok(!KEEP_IF_ABSENT.exercise?.includes('equipment'), 'un client nuovo che lo toglie lo toglie davvero (vedi keepNew nel server)')
 })
 
 test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {

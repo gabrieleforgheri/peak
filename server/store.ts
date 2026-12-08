@@ -147,13 +147,13 @@ export function openStore(dataDir: string) {
 
   /**
    * Un client senza `formato` >= 2 non conosce i campi della fase 0, quindi la loro assenza non vuol dire «valore di base»:
-   * si tiene quello salvato (serie: type, seconds, distance; esercizio: measure; righe di scheda e di piano: recupero, nota,
+   * si tiene quello salvato (serie: type, seconds, distance; esercizio: measure, equipment; righe di scheda e di piano: recupero, nota,
    * superset, today, e le serie previste solo se obiettivo invariato). Le righe si abbinano per esercizio, l'n-esima con l'n-esima:
    * così riordinare o togliere righe non sposta i campi su un altro esercizio.
    */
   const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
     if (!before) return
-    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff', 'unit'] : kind === 'workout' ? ['paused', 'pausedAt'] : []
+    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff', 'unit', 'equipment'] : kind === 'workout' ? ['paused', 'pausedAt'] : []
     for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return
