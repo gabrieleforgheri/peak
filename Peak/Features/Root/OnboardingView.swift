@@ -13,13 +13,15 @@ struct OnboardingView: View {
 
     var onFinish: () -> Void
 
-    enum Step { case welcome, intro, units, health, sex, birth, height, weight, heard, days, groups, machines, plan, friends, ready }
+    enum Step { case welcome, intro, units, health, sex, birth, height, weight, heard, path, days, groups, machines, plan, friends, ready }
 
     /// I passi di questo primo avvio: Salute solo dove esiste, gli amici solo con l'account yG collegato.
     private var flow: [Step] {
         var f: [Step] = [.welcome, .intro, .units]
         if HealthService.isAvailable { f.append(.health) }
-        f += [.sex, .birth, .height, .weight, .heard, .days, .groups, .machines, .plan]
+        f += [.sex, .birth, .height, .weight, .heard, .path]
+        // 11.5: da solo si compone la scheda qui; guidato la fa l'allenatore (o non si è ancora scelto)
+        if guided == false { f += [.days, .groups, .machines, .plan] }
         if SocialStore.shared.isAvailable { f.append(.friends) }
         return f + [.ready]
     }
@@ -27,6 +29,9 @@ struct OnboardingView: View {
     private var current: Step { flow[min(step, last)] }
     /// L'indice in `flow` del passo mostrato.
     @State private var step = 0
+    /// nil = non ancora scelto; false = da solo; true = guidato (la scheda l'ha fatta l'allenatore).
+    @State private var guided: Bool?
+    @State private var coaching = false
     /// 1 = avanti, -1 = indietro: da che parte scorre lo schermo.
     @State private var dir: CGFloat = 1
     /// La montagna si disegna una volta sola; tornando al benvenuto è già finita.
@@ -82,6 +87,15 @@ struct OnboardingView: View {
         }
         .background(Theme.background(accent: settings.accentColor))
         .sheet(isPresented: $inviting) { InviteSheet() }
+        .fullScreenCover(isPresented: $coaching) {
+            NavigationStack {
+                CoachQuestionsView(onBack: { coaching = false }) {
+                    coaching = false
+                    guided = true
+                    next()
+                }
+            }
+        }
         .sheet(isPresented: $searching) {
             CatalogPickerSheet(title: "Cerca nel catalogo", allowsCustom: false) { entry, _ in
                 if let entry { add(entry) }
@@ -193,6 +207,7 @@ struct OnboardingView: View {
         case .height: profile(.height, geo: geo, colW: colW)
         case .weight: profile(.weight, geo: geo, colW: colW)
         case .heard: heard(geo: geo, colW: colW)
+        case .path: pathStep(geo: geo, colW: colW)
         case .days: days(geo: geo, colW: colW)
         case .groups: groupsStep(geo: geo, colW: colW)
         case .machines: machines(geo: geo, colW: colW)
@@ -624,6 +639,38 @@ struct OnboardingView: View {
             }
             skip { next() }
         }
+    }
+
+    // 11.5 da solo o guidato
+    private func pathStep(geo: GeometryProxy, colW: CGFloat) -> some View {
+        scrolling(geo: geo, colW: colW) {
+            VStack(alignment: .leading, spacing: 0) {
+                title("Come vuoi cominciare?", geo.size.width)
+                VStack(spacing: Theme.Space.m) {
+                    pathOption("Costruisco da solo", "Scegli i giorni, i gruppi e i macchinari: la scheda la componi tu.") {
+                        guided = false
+                        next()
+                    }
+                    pathOption("Voglio essere guidato", "Qualche domanda e l'allenatore prepara una scheda su misura.") { coaching = true }
+                }
+                .padding(.top, Theme.Space.xl)
+            }
+        }
+    }
+
+    private func pathOption(_ title: LocalizedStringKey, _ hint: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+        Button { Haptics.tap(); action() } label: {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(title).font(Theme.Text.headline).foregroundStyle(Theme.textPrimary)
+                Text(hint).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Theme.Space.l)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous).strokeBorder(Theme.stroke, lineWidth: 2))
+        }
+        .buttonStyle(PressStyle())
+        .disabled(busy)
     }
 
     // 11.7 il link d'invito di sempre

@@ -210,6 +210,8 @@ struct CoachQuestionsView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     var redo = false
+    /// Indietro dalla prima domanda, dove non c'è una pagina sotto (primo avvio, 11.5).
+    var onBack: (() -> Void)? = nil
     let done: () -> Void
 
     @State private var step = 0
@@ -249,11 +251,11 @@ struct CoachQuestionsView: View {
         .screenBackground(settings.accentColor)
         .navigationTitle("Il tuo programma su misura")
         .navigationBarTitleDisplayMode(.inline)
-        .navigationBarBackButtonHidden(step > 0)
+        .navigationBarBackButtonHidden(step > 0 || onBack != nil)
         .toolbar {
-            if step > 0 {
+            if step > 0 || onBack != nil {
                 ToolbarItem(placement: .topBarLeading) {
-                    Button { go(step - 1) } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Indietro")
+                    Button { if step > 0 { go(step - 1) } else { onBack?() } } label: { Image(systemName: "chevron.left") }.accessibilityLabel("Indietro")
                 }
             }
         }
