@@ -19,7 +19,7 @@ before(() => {
 after(() => { store.close(); rmSync(dir, { recursive: true, force: true }) })
 
 const doc = (kind: string, uuid: string, data: unknown, m: number, deleted = false) => ({ kind, uuid, data, m, deleted }) as WireDoc
-/** `formato`: 2 = client nuovo; assente = vecchio. */
+/** `formato`: 2 = iPhone (campi della fase 0), 3 = web; assente = vecchio. */
 const send = (docs: WireDoc[], formato?: unknown, now = T0 + 10_000_000) => store.push(uid, docs, now, formato)
 const stored = (kind: string, uuid: string) => {
   const d = store.pull(uid, 0).docs.find((x) => x.kind === kind && x.uuid === uuid)!
@@ -41,9 +41,9 @@ test('un client nuovo scrive i campi nuovi, e senza il campo li cancella', () =>
   assert.equal(stored('exercise', U(11)).data!.measure, 'duration')
   send([doc('exercise', U(11), ex, T0 + 1)], 2)
   assert.ok(!('measure' in stored('exercise', U(11)).data!))
-  send([doc('exercise', U(13), { ...ex, equipment: 'band' }, T0)], 2)
+  send([doc('exercise', U(13), { ...ex, equipment: 'band' }, T0)], 3)
   assert.equal(stored('exercise', U(13)).data!.equipment, 'band')
-  send([doc('exercise', U(13), ex, T0 + 1)], 2)
+  send([doc('exercise', U(13), ex, T0 + 1)], 3)
   assert.ok(!('equipment' in stored('exercise', U(13)).data!))
   send([doc('template', U(12), { name: 'A', items: [plus(1)], createdAt: ex.createdAt }, T0)], 2)
   send([doc('template', U(12), { name: 'A', items: [item(1)], createdAt: ex.createdAt }, T0 + 1)], 2)
@@ -57,8 +57,8 @@ test('un client vecchio che rimanda una serie o un esercizio non cancella i camp
   send([doc('exercise', U(21), { ...ex, measure: 'assisted' }, T0)], 2)
   send([doc('exercise', U(21), { ...ex, name: 'Trazioni 2' }, T0 + 1)])
   assert.deepEqual([stored('exercise', U(21)).data!.name, stored('exercise', U(21)).data!.measure], ['Trazioni 2', 'assisted'])
-  send([doc('exercise', U(22), { ...ex, equipment: 'cable' }, T0)], 2)
-  send([doc('exercise', U(22), { ...ex, name: 'Trazioni 3' }, T0 + 1)])
+  send([doc('exercise', U(22), { ...ex, equipment: 'cable' }, T0)], 3)
+  send([doc('exercise', U(22), { ...ex, name: 'Trazioni 3' }, T0 + 1)], 2)
   assert.deepEqual([stored('exercise', U(22)).data!.name, stored('exercise', U(22)).data!.equipment], ['Trazioni 3', 'cable'])
 })
 
@@ -134,11 +134,11 @@ test('fase 1, client vecchio: la nota di oggi e il timer spento di un macchinari
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [tdy(1), tdy(2)] }, T0)], 2)
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', note: 'x', plan: [item(2), item(1)] }, T0 + 1)])
   assert.deepEqual(stored('workout', U(70)).data!.plan, [tdy(2), tdy(1)], 'la nota segue l\'esercizio')
-  send([doc('exercise', U(71), { ...ex, restOff: true, unit: 'lb' }, T0)], 2)
+  send([doc('exercise', U(71), { ...ex, restOff: true, unit: 'lb' }, T0)], 3)
   send([doc('exercise', U(71), { ...ex, name: 'Trazioni 2' }, T0 + 1)])
   assert.deepEqual([stored('exercise', U(71)).data!.name, stored('exercise', U(71)).data!.restOff, stored('exercise', U(71)).data!.unit], ['Trazioni 2', true, 'lb'])
   // un client nuovo che la toglie la toglie davvero
-  send([doc('exercise', U(71), ex, T0 + 2)], 2)
+  send([doc('exercise', U(71), ex, T0 + 2)], 3)
   assert.ok(!('restOff' in stored('exercise', U(71)).data!) && !('unit' in stored('exercise', U(71)).data!))
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [plus(1)] }, T0 + 2)], 2)
   assert.ok(!('today' in stored('workout', U(70)).data!.plan[0]))
@@ -146,10 +146,10 @@ test('fase 1, client vecchio: la nota di oggi e il timer spento di un macchinari
 
 test('fase 1, client vecchio: le pause di un allenamento non spariscono; un client nuovo che riprende le toglie', () => {
   const pausa = { date: '2026-01-01T10:00:00Z', paused: 300, pausedAt: '2026-01-01T10:30:00Z' }
-  send([doc('workout', U(72), pausa, T0)], 2)
-  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', note: 'x' }, T0 + 1)])
+  send([doc('workout', U(72), pausa, T0)], 3)
+  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', note: 'x' }, T0 + 1)], 2)
   assert.deepEqual([stored('workout', U(72)).data!.paused, stored('workout', U(72)).data!.pausedAt, stored('workout', U(72)).data!.note], [300, '2026-01-01T10:30:00Z', 'x'])
-  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', paused: 900 }, T0 + 2)], 2)
+  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', paused: 900 }, T0 + 2)], 3)
   assert.deepEqual([stored('workout', U(72)).data!.paused, 'pausedAt' in stored('workout', U(72)).data!], [900, false])
 })
 
@@ -203,12 +203,37 @@ test('riepilogo yG: i record seguono il tipo di misura dell\'esercizio', () => {
   assert.equal(s.trentaGiorni.record, 2, '30 s e 60 s sono record, 45 s no')
 })
 
-test('un client vecchio che rimanda un allenamento non cancella foto e visibilità; uno nuovo sì', () => {
+test('formato per campo: l\'iPhone (2) non cancella i campi del 3, il web (3) sì, e senza formato valgono le regole di prima', () => {
   const sha = 'a'.repeat(64)
   const wk = { date: '2026-01-01T10:00:00Z', endedAt: '2026-01-01T11:00:00Z', note: '', name: 'Push', focus: '' }
-  send([doc('workout', U(40), { ...wk, photos: [sha], visibility: 'friends' }, T0)], 2)
-  send([doc('workout', U(40), { ...wk, name: 'Push 2' }, T0 + 1)])
-  assert.deepEqual([stored('workout', U(40)).data!.name, stored('workout', U(40)).data!.photos, stored('workout', U(40)).data!.visibility], ['Push 2', [sha], 'friends'])
-  send([doc('workout', U(40), wk, T0 + 2)], 2)
-  assert.ok(!('photos' in stored('workout', U(40)).data!) && !('visibility' in stored('workout', U(40)).data!), 'client nuovo: assente = privato, senza foto')
+  const full = { ...wk, photos: [sha], visibility: 'friends', paused: 300, pausedAt: '2026-01-01T10:30:00Z' }
+  const keys = ['photos', 'visibility', 'paused', 'pausedAt']
+  const got = (id: string) => keys.map((k) => stored('workout', id).data![k])
+  // formato 2: l'iPhone rimanda l'allenamento senza foto, visibilità e pause
+  send([doc('workout', U(40), full, T0)], 3)
+  send([doc('workout', U(40), { ...wk, name: 'Push 2' }, T0 + 1)], 2)
+  assert.equal(stored('workout', U(40)).data!.name, 'Push 2')
+  assert.deepEqual(got(U(40)), [[sha], 'friends', 300, '2026-01-01T10:30:00Z'])
+  // formato 3: assente = privato, senza foto né pause
+  send([doc('workout', U(40), wk, T0 + 2)], 3)
+  assert.deepEqual(got(U(40)), [undefined, undefined, undefined, undefined], 'client 3: i campi del 3 si cancellano')
+  // formato 1 (o mancante): tiene anche quelli della fase 0, come prima
+  send([doc('workout', U(141), { ...full, plan: [plus(1)] }, T0)], 3)
+  for (const old of [undefined, 1]) {
+    send([doc('workout', U(141), { ...wk, plan: [item(1)] }, T0 + 1 + (old ?? 0))], old)
+    assert.deepEqual(got(U(141)), [[sha], 'friends', 300, '2026-01-01T10:30:00Z'], `formato ${old}`)
+    assert.deepEqual(stored('workout', U(141)).data!.plan, [plus(1)], `formato ${old}: anche le righe`)
+  }
+  // un campo del 3 che il client manda di suo vale quello che manda
+  send([doc('workout', U(141), { ...wk, visibility: 'friends', plan: [] }, T0 + 5)], 2)
+  assert.equal(stored('workout', U(141)).data!.visibility, 'friends')
+})
+
+test('tipi per formato: una misura arriva (pull e rifiutati) solo a chi ha formato >= 2', () => {
+  const meas = { date: '2026-01-01T00:00:00Z', waist: 80 }
+  send([doc('measurement', U(110), meas, T0 + 100)], 2)
+  const has = (formato?: unknown) => store.pull(uid, 0, formato).docs.some((d) => d.kind === 'measurement')
+  assert.deepEqual([has(), has(1), has('2'), has(2), has(3)], [false, false, false, true, true])
+  assert.equal(send([doc('measurement', U(110), meas, T0)], 2).rifiutati.length, 1)
+  assert.equal(send([doc('measurement', U(110), meas, T0)], 1).rifiutati.length, 0, 'il client che non lo conosce non lo riceve nemmeno nel rifiutato')
 })

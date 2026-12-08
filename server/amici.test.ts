@@ -9,6 +9,7 @@ import type { AddressInfo } from 'node:net'
 import { createHash } from 'node:crypto'
 import { createApp } from './index.ts'
 import type { WireDoc } from './store.ts'
+import { FORMATO } from '../common/docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const iso = (ms: number) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z')
@@ -50,7 +51,7 @@ let mCounter = 0
 /** Scrive documenti dell'utente direttamente (stessa strada di `POST /api/sync`: parseDoc compreso). */
 function put(who: Who, docs: { kind: string; uuid: string; data: unknown; deleted?: boolean }[]) {
   const wire = docs.map((d) => ({ kind: d.kind, uuid: d.uuid, data: d.data, m: NOW + ++mCounter, deleted: d.deleted ?? false }) as WireDoc)
-  const out = app.store.push(who.user.id, wire, NOW + 10_000, 2)
+  const out = app.store.push(who.user.id, wire, NOW + 10_000, FORMATO)
   assert.deepEqual(out.scartati, [], JSON.stringify(out.scartati))
 }
 const exercise = (extra: object = {}) => ({ name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 0, isArchived: false, createdAt: iso(NOW - 90 * DAY), catalog: 'bench-press-barbell', ...extra })

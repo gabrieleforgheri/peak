@@ -1,7 +1,7 @@
 // Sincronizzazione: prima le foto in coda, poi i documenti modificati, poi la pull. Mai due giri insieme.
 // Se non c'è rete o la sessione è scaduta la coda resta com'è e si riprova al prossimo segnale.
 
-import type { Kind, MeasurementDoc } from '@common/docs.ts'
+import { FORMATO, kindsNewerThan, type Kind, type MeasurementDoc } from '@common/docs.ts'
 import { forWire, keepLocalPhoto } from '@common/measurements.ts'
 import * as idb from './idb.ts'
 import { S, applyRemote, countDirty, getModel, load, onWrite, put, rows, wipeLocal } from './store.svelte.ts'
@@ -9,9 +9,8 @@ import { loadCatalog } from './catalog.ts'
 import { lang } from './i18n.ts'
 
 const PUSH_BATCH = 500
-/** Dice al server che questo client conosce i campi della fase 0 (serie previste, tipo di serie, misura...): ciò che manca è il valore di base, non «non so». */
-const FORMATO = 2
-/** Con `formato` mancante o < 2 il server non mandava le misure e il cursore le ha saltate: una lettura da 0, una volta sola. */
+// `FORMATO` (common/docs.ts) dice al server che questo client conosce tutti i campi nati fino a quel numero: ciò che manca è il valore di base, non «non so».
+/** Se il formato salvato e' piu' vecchio di un tipo (`KIND_FORMATO`), il server non lo mandava e il cursore l'ha saltato: una lettura da 0, una volta sola. */
 let fullPull = false
 let running: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -306,7 +305,7 @@ export async function boot() {
 	if (!sub) { S.error = 'offline'; S.ready = true; return }
 	await load(sub)
 	cursor = (await idb.getMeta<number>('cursor')) ?? 0
-	fullPull = cursor > 0 && ((await idb.getMeta<number>('formato')) ?? 0) < FORMATO
+	fullPull = cursor > 0 && kindsNewerThan((await idb.getMeta<number>('formato')) ?? 0).length > 0
 	S.synced = (await idb.getMeta<boolean>('synced')) ?? (import.meta.env.DEV ? true : false)
 	S.ready = true
 

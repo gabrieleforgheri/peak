@@ -6,7 +6,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  KEEP_IF_ABSENT, KINDS, KINDS_FORMATO_2, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc, type SetDoc, type WorkoutDoc,
+  FIELD_FORMATO, KEEP_IF_ABSENT, KIND_FORMATO, KINDS, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc, type SetDoc, type WorkoutDoc,
   type MuscleGroup,
 } from '../common/docs.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -76,8 +76,10 @@ export interface PushResult {
 }
 
 const DAY = 86_400_000
-/** `formato` viene dal client: conta solo un intero >= 2 (il client conosce i campi e i tipi della fase 0 e seguenti). */
-export const isFormato2 = (formato: unknown): boolean => Number.isInteger(formato) && (formato as number) >= 2
+/** `formato` viene dal client e non e' fidato: conta solo un intero > 1, altrimenti 1 (il client piu' vecchio). */
+const formatoOf = (formato: unknown): number => (Number.isInteger(formato) && (formato as number) > 1 ? (formato as number) : 1)
+/** Il client con questo formato conosce il tipo? */
+const knowsKind = (kind: Kind, formato: number): boolean => (KIND_FORMATO[kind] ?? 1) <= formato
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
 /** Una m dal futuro bloccherebbe per sempre il documento: si rifiuta oltre due giorni. */
@@ -119,8 +121,6 @@ export function openStore(dataDir: string) {
     putDoc: db.prepare(`INSERT INTO docs (user_id, kind, uuid, data, m, rev, deleted) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (user_id, kind, uuid) DO UPDATE SET data = excluded.data, m = excluded.m, rev = excluded.rev, deleted = excluded.deleted`),
     pull: db.prepare('SELECT kind, uuid, data, m, deleted FROM docs WHERE user_id = ? AND rev > ? ORDER BY rev'),
-    // per i client che non dichiarano `formato` >= 2: senza i tipi nati dopo di loro (vedi KINDS_FORMATO_2)
-    pullOld: db.prepare(`SELECT kind, uuid, data, m, deleted FROM docs WHERE user_id = ? AND rev > ? AND kind NOT IN (${KINDS_FORMATO_2.map((k) => `'${k}'`).join(', ')}) ORDER BY rev`),
     live: db.prepare('SELECT kind, uuid, data FROM docs WHERE user_id = ? AND deleted = 0'),
     hasData: db.prepare("SELECT 1 FROM docs WHERE user_id = ? AND deleted = 0 AND kind != 'setting' LIMIT 1"),
     insertPhoto: db.prepare('INSERT OR IGNORE INTO photos (user_id, sha, data, created_at) VALUES (?, ?, ?, ?)'),
@@ -208,15 +208,14 @@ export function openStore(dataDir: string) {
   }
 
   /**
-   * Un client senza `formato` >= 2 non conosce i campi della fase 0, quindi la loro assenza non vuol dire «valore di base»:
-   * si tiene quello salvato (serie: type, seconds, distance; esercizio: measure, equipment; righe di scheda e di piano: recupero, nota,
-   * superset, today, e le serie previste solo se obiettivo invariato). Le righe si abbinano per esercizio, l'n-esima con l'n-esima:
-   * così riordinare o togliere righe non sposta i campi su un altro esercizio.
+   * Un client con `formato` N non conosce i campi nati dopo N (`FIELD_FORMATO`), quindi la loro assenza non vuol dire «valore di base»:
+   * si tiene quello salvato. Nelle righe di scheda e di piano le serie previste (`rows`) solo se l'obiettivo e' invariato. Le righe si
+   * abbinano per esercizio, l'n-esima con l'n-esima: così riordinare o togliere righe non sposta i campi su un altro esercizio.
    */
-  const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
+  const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null, formato: number) => {
     if (!before) return
-    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff', 'unit', 'equipment'] : kind === 'workout' ? ['photos', 'visibility', 'paused', 'pausedAt'] : []
-    for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
+    const newer = (of: keyof typeof FIELD_FORMATO) => Object.entries(FIELD_FORMATO[of] ?? {}).filter(([, n]) => n > formato).map(([key]) => key)
+    for (const key of newer(kind)) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return
     type Item = Record<string, unknown>
@@ -228,9 +227,8 @@ export function openStore(dataDir: string) {
       const old = stored.filter((x) => x.exercise === it.exercise)[n]
       const was = sent[i]
       if (!old || !was) return
-      for (const key of ['rest', 'note', 'superset', 'today']) if (!(key in was) && key in old) it[key] = old[key]
       const sameTargets = ['sets', 'repsMin', 'repsMax', 'weight'].every((k) => it[k] === old[k])
-      if (!('rows' in was) && 'rows' in old && sameTargets) it.rows = old.rows
+      for (const key of newer('item')) if (!(key in was) && key in old && (key !== 'rows' || sameTargets)) it[key] = old[key]
     })
   }
 
@@ -360,12 +358,13 @@ export function openStore(dataDir: string) {
 
     // ---- documenti ----
     /**
-     * `formato` (1 se manca): un client che non lo dichiara non riceve i tipi in KINDS_FORMATO_2. Il suo cursore salta
+     * `formato` (1 se manca): un client non riceve i tipi nati dopo di lui (`KIND_FORMATO`). Il suo cursore salta
      * comunque quelle revisioni: se poi si aggiorna deve rileggere tutto da 0 (lo fanno web e iPhone).
      */
     pull(userId: number, dopo: number, formato?: unknown): { rev: number; docs: WireDoc[] } {
-      const stmt = isFormato2(formato) ? q.pull : q.pullOld
-      return { rev, docs: (stmt.all(userId, dopo) as Record<string, unknown>[]).map(toWire) }
+      const f = formatoOf(formato)
+      const docs = (q.pull.all(userId, dopo) as Record<string, unknown>[]).filter((r) => knowsKind(r.kind as Kind, f))
+      return { rev, docs: docs.map(toWire) }
     },
 
     /**
@@ -374,7 +373,7 @@ export function openStore(dataDir: string) {
      * `formato`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
      */
     push(userId: number, docs: WireDoc[], now = Date.now(), formato?: unknown): PushResult {
-      const nuovo = isFormato2(formato)
+      const f = formatoOf(formato)
       const out: PushResult = { rev: 0, rifiutati: [], scartati: [] }
       tx(() => {
         for (let d of docs) {
@@ -395,11 +394,11 @@ export function openStore(dataDir: string) {
           }
           const row = q.getDoc.get(userId, d.kind, uuid) as Record<string, unknown> | undefined
           // anche il rifiutato è una pull: un tipo che il client non conosce non gli si manda (resta scartato dal giro, il server tiene il suo)
-          if (row && d.m < Number(row.m)) { if (nuovo || !KINDS_FORMATO_2.includes(d.kind)) out.rifiutati.push(toWire(row)); continue }
+          if (row && d.m < Number(row.m)) { if (knowsKind(d.kind, f)) out.rifiutati.push(toWire(row)); continue }
           if (data) {
             const raw = d.data as Record<string, unknown>
             data = keepMissing(d.kind, raw, data as Record<string, unknown>, row)
-            if (!nuovo) keepNew(d.kind, raw, data as Record<string, unknown>, row?.data ? JSON.parse(row.data as string) : null)
+            keepNew(d.kind, raw, data as Record<string, unknown>, row?.data ? JSON.parse(row.data as string) : null, f)
           }
           write(userId, d.kind, uuid, data, d.m, d.deleted)
         }
