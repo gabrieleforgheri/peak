@@ -1,3 +1,27 @@
+# Hevy su `feature/hevy` (8 dicembre 2026)
+
+Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Codice scritto da subagenti Sonnet nei worktree `.claude/worktrees/agent-*`, rivisto e unito qui. Ultimi controlli su `feature/hevy`: `npm test` 442/442, typecheck, `svelte-check` 0 errori, `check-i18n` e `check-i18n-ios` 0 mancanti, `check_rules` ok, `check_records.sh` 145 + 153 controlli, `swift_typecheck.sh` 0 errori, 34 avvisi (baseline). Niente provato sull'iPhone né nel simulatore; il web e' stato provato dagli agenti con Chrome senza finestra a 375x812 e dati di prova.
+
+| Fase | Web | iPhone | Server |
+|---|---|---|---|
+| 0 Basi | fatto | fatto | fatto |
+| 1 Allenamento | 1.1-1.18 | 1.1-1.9, 1.12, 1.13, 1.16; mancano 1.10, 1.11, 1.14, 1.15, 1.17, 1.18 | — |
+| 2 Pagina dell'esercizio | fatto | fatto | — |
+| 3 Me e statistiche | fatto | fatto | — |
+| 4 Calendario | 4.1, 4.5; mancano 4.2-4.4 | 4.1, 4.5; mancano 4.2-4.4 | — |
+| 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: provare la migrazione sul telefono con una copia del backup) | fatto |
+| 6 Schede | 6.1-6.7; manca 6.8 | da fare | 6.4 |
+| 7 Fine allenamento | 7.3 (immagine), 7.4, 7.5; mancano 7.1 (pagina), 7.2 | da fare | 7.1 dati |
+| 8 Fuori dall'app | — | da fare | — |
+| 9 Amici | pagine da fare | da fare | 9.1-9.7 API |
+| 10 Allenatore | fatto | da fare | — |
+
+- Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
+- Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.
+- Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
+
+---
+
 # Watch: gestire tutto dal polso (31 ottobre 2026)
 
 iPhone + Watch. Codice scritto da un subagente Sonnet, da rivedere. Compilano `Peak`, `PeakWatch` e `build-for-testing`, `check-i18n-ios` 0 mancanti. Nel simulatore iPhone (nessun simulatore watchOS, nessun orologio vero) provato solo il foglio «Terminare l'allenamento?» e la chiusura col riepilogo; il resto (Watch, comandi, avvio automatico) non è provato su dispositivo.
