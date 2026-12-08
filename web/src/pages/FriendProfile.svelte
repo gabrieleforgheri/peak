@@ -124,7 +124,7 @@
 		<div class="sec-title">{t('Massimali')}</div>
 		{#if !profile.maxes.length}<div class="empty">{t('Ancora nessun massimale.')}</div>{:else}
 			<div class="card list">
-				{#each profile.maxes as x (x.catalog + x.name)}
+				{#each profile.maxes as x}
 					{@const d = diff(x)}
 					<div class="item">
 						<span style="width:10px;height:10px;border-radius:50%;flex:none;background:var(--{names.get(x.catalog)?.group ?? 'core'})"></span>
