@@ -162,3 +162,52 @@ export function leaveSuperset(list: TemplateItem[], exercise: string): TemplateI
   const at = last < 0 ? i : last + 1
   return dropLoneSupersets([...rest.slice(0, at), me, ...rest.slice(at)])
 }
+
+// ---- le serie previste di un giorno, scritte dall'editor ----------------------------------------------------------------
+
+/** L'esercizio con le sue serie previste: i vecchi campi seguono (`summarizeRows`); senza serie `rows` si toglie. */
+export function withRows(item: TemplateItem, rows: PlanRow[]): TemplateItem {
+  const { rows: _old, ...rest } = item
+  return { ...rest, ...summarizeRows(rows), ...(rows.length ? { rows } : {}) }
+}
+
+/** La serie che «Aggiungi serie» mette in fondo: i valori dell'ultima, come serie normale; senza righe, una vuota. */
+export function nextRow(rows: PlanRow[], id: string = newUuid()): PlanRow {
+  const last = rows.at(-1)
+  if (!last) return { id, type: 'normal', weight: null, repsMin: 0, repsMax: 0 }
+  const { id: _id, type: _type, ...values } = last
+  return { id, type: 'normal', ...values }
+}
+
+// ---- schede e giorni: dove finisce un giorno spostato ---------------------------------------------------------------------
+
+export interface DayPlace { id: string; program: string; weekday: number; sortIndex: number }
+
+/** Il giorno della settimana che un giorno spostato in un'altra scheda può tenere: solo se quella ha giorni fissi e nessun altro lo ha già. */
+export const weekdayFor = (weekday: number, useDays: boolean, taken: number[]): number => (useDays && weekday >= 0 && !taken.includes(weekday) ? weekday : -1)
+
+/**
+ * Dopo un riordino: `order` è l'elenco piatto delle schede (intestazioni) e dei loro giorni, nell'ordine che si vede. Ogni giorno
+ * va nella scheda dell'intestazione sopra di lui (prima della prima, nella prima scheda); `sortIndex` è la sua posizione fra i
+ * giorni. Un giorno che cambia scheda tiene il giorno della settimana solo se la nuova lo permette (`weekdayFor`), gli altri non cambiano.
+ * Restituisce tutti i giorni nell'ordine nuovo: chi chiama scrive solo quelli diversi da prima.
+ */
+export function placeDays(order: string[], days: { id: string; program: string; weekday: number }[], programs: { id: string; useDays: boolean }[]): DayPlace[] {
+  const progs = new Map(programs.map((p) => [p.id, p]))
+  const byId = new Map(days.map((d) => [d.id, d]))
+  let current = programs[0]?.id ?? ''
+  const placed: { id: string; program: string }[] = []
+  for (const id of order) {
+    if (progs.has(id)) current = id
+    else if (byId.has(id)) placed.push({ id, program: current })
+  }
+  const taken = new Map<string, number[]>()
+  for (const p of placed) if (byId.get(p.id)!.program === p.program) taken.set(p.program, [...(taken.get(p.program) ?? []), byId.get(p.id)!.weekday])
+  return placed.map((p, sortIndex) => {
+    const d = byId.get(p.id)!
+    if (d.program === p.program) return { id: p.id, program: p.program, weekday: d.weekday, sortIndex }
+    const weekday = weekdayFor(d.weekday, progs.get(p.program)?.useDays ?? false, taken.get(p.program) ?? [])
+    taken.set(p.program, [...(taken.get(p.program) ?? []), weekday])
+    return { id: p.id, program: p.program, weekday, sortIndex }
+  })
+}

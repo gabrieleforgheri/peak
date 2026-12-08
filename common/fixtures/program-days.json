@@ -1,0 +1,28 @@
+{
+  "withRows": [
+    {"name":"le serie nuove aggiornano i vecchi campi; restano recupero, nota e superset",
+     "item":{"exercise":"A","sets":3,"repsMin":8,"repsMax":10,"weight":60,"rest":90,"note":"presa stretta","superset":2},
+     "rows":[{"id":"00000000-0000-4000-8000-000000000001","type":"warmup","weight":20,"repsMin":12,"repsMax":12},{"id":"00000000-0000-4000-8000-000000000002","type":"normal","weight":60,"repsMin":6,"repsMax":8},{"id":"00000000-0000-4000-8000-000000000003","type":"failure","weight":65,"repsMin":4,"repsMax":6}],
+     "expected":{"exercise":"A","sets":2,"repsMin":4,"repsMax":8,"weight":65,"rest":90,"note":"presa stretta","superset":2,"rows":[{"id":"00000000-0000-4000-8000-000000000001","type":"warmup","weight":20,"repsMin":12,"repsMax":12},{"id":"00000000-0000-4000-8000-000000000002","type":"normal","weight":60,"repsMin":6,"repsMax":8},{"id":"00000000-0000-4000-8000-000000000003","type":"failure","weight":65,"repsMin":4,"repsMax":6}]}},
+    {"name":"senza serie `rows` si toglie e i vecchi campi tornano a zero; il recupero 0 (timer spento) resta",
+     "item":{"exercise":"A","sets":1,"repsMin":8,"repsMax":8,"weight":50,"rows":[{"id":"00000000-0000-4000-8000-000000000001","type":"normal","weight":50,"repsMin":8,"repsMax":8}],"rest":0},
+     "rows":[],
+     "expected":{"exercise":"A","sets":0,"repsMin":0,"repsMax":0,"weight":null,"rest":0}}
+  ],
+  "nextRow": [
+    {"name":"senza righe: una vuota","rows":[],"id":"00000000-0000-4000-8000-000000000009","expected":{"id":"00000000-0000-4000-8000-000000000009","type":"normal","weight":null,"repsMin":0,"repsMax":0}},
+    {"name":"copia i valori dell'ultima, sempre come serie normale",
+     "rows":[{"id":"00000000-0000-4000-8000-000000000001","type":"warmup","weight":20,"repsMin":10,"repsMax":10,"seconds":30},{"id":"00000000-0000-4000-8000-000000000002","type":"drop","weight":40,"repsMin":8,"repsMax":12,"distance":500}],
+     "id":"00000000-0000-4000-8000-000000000009",
+     "expected":{"id":"00000000-0000-4000-8000-000000000009","type":"normal","weight":40,"repsMin":8,"repsMax":12,"distance":500}}
+  ],
+  "place": [
+    {"name":"nessun cambio: stesso ordine, stesse schede, stessi giorni","programs":[["P1",true],["P2",false]],"days":[["a","P1",0],["b","P1",2],["c","P2",-1]],"order":["P1","a","b","P2","c"],"expected":[["a","P1",0,0],["b","P1",2,1],["c","P2",-1,2]]},
+    {"name":"riordino dentro la scheda","programs":[["P1",true]],"days":[["a","P1",0],["b","P1",2],["c","P1",-1]],"order":["P1","c","a","b"],"expected":[["c","P1",-1,0],["a","P1",0,1],["b","P1",2,2]]},
+    {"name":"da una scheda con giorni fissi a una senza: il giorno della settimana si perde","programs":[["P1",true],["P2",false]],"days":[["a","P1",0],["b","P1",2]],"order":["P1","a","P2","b"],"expected":[["a","P1",0,0],["b","P2",-1,1]]},
+    {"name":"verso una scheda con giorni fissi: lo tiene se è libero","programs":[["P1",false],["P2",true]],"days":[["a","P1",3],["b","P2",1]],"order":["P1","P2","b","a"],"expected":[["b","P2",1,0],["a","P2",3,1]]},
+    {"name":"verso una scheda con giorni fissi: se è occupato lo perde","programs":[["P1",false],["P2",true]],"days":[["a","P1",1],["b","P2",1]],"order":["P1","P2","a","b"],"expected":[["a","P2",-1,0],["b","P2",1,1]]},
+    {"name":"un giorno sopra la prima intestazione sta nella prima scheda","programs":[["P1",true],["P2",true]],"days":[["a","P1",0],["b","P2",0]],"order":["b","P1","P2","a"],"expected":[["b","P1",0,0],["a","P2",0,1]]},
+    {"name":"una scheda svuotata resta senza giorni","programs":[["P1",false],["P2",false]],"days":[["a","P1",-1]],"order":["P1","P2","a"],"expected":[["a","P2",-1,0]]}
+  ]
+}
