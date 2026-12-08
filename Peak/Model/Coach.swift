@@ -46,7 +46,10 @@ enum Coach {
         var excluded: [String] = []
         /// Il blocco di 6 settimane (0 = il primo): cambia gli accessori, mai gli esercizi principali.
         var block = 0
+        /// Il cardio in ogni giorno. Senza risposta vale la regola di prima (in fondo, solo per `fitness` da 45 minuti).
+        var cardio: Cardio?
     }
+    enum Cardio: String, Codable, CaseIterable { case none, start, end }
 
     /// Le risposte con cui è nata la scheda generata e le due opzioni che la riguardano (`CoachSetting` in common/docs.ts): serve a rigenerarla
     /// e a contare le settimane. `program` = uuid della scheda creata.
@@ -430,7 +433,8 @@ enum Coach {
         var usedWeek = Set<String>()
         var out: [ProgramDay] = []
         var outKinds: [DayKind] = []
-        let finisherSeconds = goal == .fitness && minutes >= 45 ? (minutes >= 60 ? 600 : 480) : 0
+        let wantCardio = answers.cardio ?? (goal == .fitness && minutes >= 45 ? .end : Cardio.none)
+        let finisherSeconds = wantCardio == .none ? 0 : minutes >= 60 ? 600 : minutes >= 45 ? 480 : 300
         let cardio = finisherSeconds == 0 ? [] : cardioOrder.compactMap { byId[$0] }.filter {
             $0.equipment == "cardio" && ReadyPrograms.isTimed($0.measure) && allows(answers.equipment, $0) && !excluded.contains($0.id)
         }
@@ -440,7 +444,7 @@ enum Coach {
             var families = Set<String>()
             var day: [String: Double] = [:], direct: [String: Double] = [:] // `direct`: solo le serie in cui il muscolo è il principale
             var loaded = 0
-            // il cardio si aggiunge in fondo, ma il suo tempo conta subito
+            // il suo tempo conta subito; se serve all'inizio, passa davanti alla fine
             let fin = cardio.isEmpty ? nil : ProgramItem(catalog: cardio[(d + block) % cardio.count].id,
                                                          rows: [ProgramRow(type: .normal, repsMin: 0, repsMax: 0, seconds: finisherSeconds)], rest: 0)
             func fits(_ list: [ProgramItem]) -> Bool { ReadyPrograms.estimateMinutes(list + (fin.map { [$0] } ?? [])) <= minutes }
@@ -491,6 +495,7 @@ enum Coach {
             for (m, v) in day { week[m, default: 0] += v }
             // il primo esercizio è sempre un composto
             if let lead = items.firstIndex(where: { byId[$0.catalog]?.isCompound == true }), lead > 0 { items.insert(items.remove(at: lead), at: 0) }
+            if wantCardio == .start, let fin, items.count > 1, items.last == fin { items.insert(items.removeLast(), at: 0) }
             if items.isEmpty { continue }
             out.append(ProgramDay(it: kind.name.it, en: kind.name.en, icon: kind.name.icon, items: items))
             outKinds.append(kind)

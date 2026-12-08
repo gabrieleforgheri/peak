@@ -87,7 +87,8 @@ func runCoachChecks(days: String, programs: String, reports: String, coach: Stri
     for c in cases("generate", co) {
         let a = c["answers"] as! [String: Any]
         let answers = Coach.Answers(level: Coach.Level(rawValue: a["level"] as! String)!, goal: Coach.Goal(rawValue: a["goal"] as! String)!, equipment: a["equipment"] as! [String],
-                                    days: int(a["days"])!, minutes: int(a["minutes"])!, focus: a["focus"] as! [String], excluded: a["excluded"] as? [String] ?? [], block: int(a["block"]) ?? 0)
+                                    days: int(a["days"])!, minutes: int(a["minutes"])!, focus: a["focus"] as! [String], excluded: a["excluded"] as? [String] ?? [], block: int(a["block"]) ?? 0,
+                                    cardio: (a["cardio"] as? String).flatMap(Coach.Cardio.init(rawValue:)))
         let p = Coach.generate(answers, catalog: entries, suggested: suggested, owned: Set(c["owned"] as! [String]))
         let compact: [String: Any] = [
             "split": p.split.rawValue, "kinds": p.kinds.map(\.rawValue), "daysPerWeek": p.days.count, "name": ["it": p.it.name, "en": p.en.name], "minutes": p.minutes, "weeklySets": p.weeklySets,

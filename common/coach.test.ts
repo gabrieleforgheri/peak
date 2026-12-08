@@ -78,6 +78,10 @@ const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateT
   { name: 'intermedio, forza, 1 giorno, 20 minuti', answers: answers({ goal: 'strength', days: 1, minutes: 20 }) },
   { name: 'intermedio, massa, 3 giorni, elastici, 45 minuti, glutei e polpacci da curare', answers: answers({ equipment: ['band'], days: 3, minutes: 45, focus: ['gluteal', 'calves'] }) },
   { name: 'intermedio, massa, 5 giorni, macchine e cavi, 60 minuti, addominali da curare', answers: answers({ equipment: ['machine', 'cable'], days: 5, focus: ['abs'] }) },
+  { name: 'cardio all\'inizio: intermedio, massa, 4 giorni, palestra completa, 60 minuti', answers: answers({ cardio: 'start' }) },
+  { name: 'cardio alla fine: avanzato, forza, 3 giorni, 45 minuti', answers: answers({ level: 'advanced', goal: 'strength', days: 3, minutes: 45, cardio: 'end' }) },
+  { name: 'cardio alla fine, 40 minuti: principiante, massa, 3 giorni, solo manubri (cardio all\'aperto)', answers: answers({ level: 'beginner', equipment: ['dumbbell'], days: 3, minutes: 40, cardio: 'end' }) },
+  { name: 'nessun cardio: forma fisica, 60 minuti (spegne quello di base)', answers: answers({ goal: 'fitness', cardio: 'none' }) },
   { name: 'rotazione: la scheda del caso 2 nel secondo blocco', answers: answers({ focus: ['biceps'] }), rotateTo: 1 },
   { name: 'rotazione: la scheda del caso 2 nel terzo blocco', answers: answers({ focus: ['biceps'] }), rotateTo: 2 },
 ]
@@ -188,7 +192,8 @@ function check(p: GeneratedProgram, a: CoachAnswers, tag: string): void {
       }
       for (const r of it.rows) sets.push({ muscles: e.muscles, isWarmup: r.type === 'warmup' })
     }
-    assert.ok(isCompoundMovement(d.items[0]!.catalog), `${dt}: il primo esercizio è ${d.items[0]!.catalog}, non un composto`)
+    const lead = a.cardio === 'start' && movementOf(d.items[0]!.catalog) === 'cardio' ? d.items[1] ?? d.items[0]! : d.items[0]!
+    assert.ok(isCompoundMovement(lead.catalog), `${dt}: il primo esercizio è ${lead.catalog}, non un composto`)
     const min = estimateMinutes(d)
     assert.equal(min, p.minutes[i], dt)
     assert.ok(min <= a.minutes + 5, `${dt}: ${min} minuti su ${a.minutes}`)

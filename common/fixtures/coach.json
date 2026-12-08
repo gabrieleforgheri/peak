@@ -3326,6 +3326,1271 @@
       }
     },
     {
+      "name": "cardio all'inizio: intermedio, massa, 4 giorni, palestra completa, 60 minuti",
+      "answers": {
+        "level": "intermediate",
+        "goal": "muscle",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ],
+        "days": 4,
+        "minutes": 60,
+        "focus": [],
+        "cardio": "start"
+      },
+      "owned": [],
+      "expected": {
+        "split": "upper-lower",
+        "kinds": [
+          "upper",
+          "lower",
+          "upper",
+          "lower"
+        ],
+        "daysPerWeek": 4,
+        "name": {
+          "it": "Upper / Lower 4 Giorni",
+          "en": "Upper / Lower 4 Days"
+        },
+        "minutes": [
+          58,
+          56,
+          58,
+          56
+        ],
+        "weeklySets": {
+          "upperBack": 13,
+          "quadriceps": 15.5,
+          "hamstring": 15.5,
+          "chest": 8,
+          "triceps": 13,
+          "trapezius": 3,
+          "lowerBack": 4.5,
+          "deltoids": 12,
+          "biceps": 6,
+          "gluteal": 16,
+          "calves": 6.5,
+          "abs": 6
+        },
+        "days": [
+          {
+            "it": "Parte alta A",
+            "en": "Upper A",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "rowing-machine",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 600
+              },
+              {
+                "catalog": "bench-press-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  6,
+                  10
+                ]
+              },
+              {
+                "catalog": "bent-over-row-barbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "overhead-press-barbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "lat-pulldown",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "cable-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "triceps-pushdown",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "cable-lateral-raise",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte bassa A",
+            "en": "Lower A",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "exercise-bike",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 600
+              },
+              {
+                "catalog": "squat-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  6,
+                  10
+                ]
+              },
+              {
+                "catalog": "romanian-deadlift",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "leg-press-45",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "seated-leg-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "hip-thrust",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "standing-calf-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "cable-crunch",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte alta B",
+            "en": "Upper B",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "elliptical",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 600
+              },
+              {
+                "catalog": "bench-press-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  6,
+                  10
+                ]
+              },
+              {
+                "catalog": "t-bar-row",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "overhead-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "lat-pulldown-close-grip",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "cable-curl-ez",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "triceps-pushdown-rope",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "lateral-raise-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte bassa B",
+            "en": "Lower B",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "treadmill",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 600
+              },
+              {
+                "catalog": "squat-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 150,
+                "reps": [
+                  6,
+                  10
+                ]
+              },
+              {
+                "catalog": "stiff-leg-deadlift",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "leg-press-horizontal",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "lying-leg-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "glute-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "seated-calf-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "cable-crunch-kneeling",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "cardio alla fine: avanzato, forza, 3 giorni, 45 minuti",
+      "answers": {
+        "level": "advanced",
+        "goal": "strength",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ],
+        "days": 3,
+        "minutes": 45,
+        "focus": [],
+        "cardio": "end"
+      },
+      "owned": [],
+      "expected": {
+        "split": "push-pull-legs",
+        "kinds": [
+          "push",
+          "pull",
+          "legs"
+        ],
+        "daysPerWeek": 3,
+        "name": {
+          "it": "Push / Pull / Legs 3 Giorni",
+          "en": "Push / Pull / Legs 3 Days"
+        },
+        "minutes": [
+          45,
+          44,
+          45
+        ],
+        "weeklySets": {
+          "chest": 7,
+          "triceps": 4,
+          "deltoids": 8.5,
+          "upperBack": 9,
+          "quadriceps": 9.5,
+          "hamstring": 5.5,
+          "trapezius": 3.5,
+          "lowerBack": 4,
+          "gluteal": 6.5
+        },
+        "days": [
+          {
+            "it": "Push",
+            "en": "Push",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "bench-press-barbell",
+                "warmup": 2,
+                "sets": 4,
+                "rest": 180,
+                "reps": [
+                  4,
+                  6
+                ]
+              },
+              {
+                "catalog": "overhead-press-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 120,
+                "reps": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "catalog": "incline-bench-press-barbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "catalog": "rowing-machine",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 480
+              }
+            ]
+          },
+          {
+            "it": "Pull",
+            "en": "Pull",
+            "icon": "muscle:schiena",
+            "items": [
+              {
+                "catalog": "lat-pulldown",
+                "warmup": 2,
+                "sets": 4,
+                "rest": 180,
+                "reps": [
+                  4,
+                  6
+                ]
+              },
+              {
+                "catalog": "bent-over-row-barbell",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 120,
+                "reps": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "catalog": "face-pull",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "exercise-bike",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 480
+              }
+            ]
+          },
+          {
+            "it": "Gambe",
+            "en": "Legs",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "squat-barbell",
+                "warmup": 2,
+                "sets": 4,
+                "rest": 180,
+                "reps": [
+                  4,
+                  6
+                ]
+              },
+              {
+                "catalog": "romanian-deadlift",
+                "warmup": 1,
+                "sets": 4,
+                "rest": 120,
+                "reps": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "catalog": "leg-press-45",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 120,
+                "reps": [
+                  6,
+                  8
+                ]
+              },
+              {
+                "catalog": "elliptical",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 480
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "cardio alla fine, 40 minuti: principiante, massa, 3 giorni, solo manubri (cardio all'aperto)",
+      "answers": {
+        "level": "beginner",
+        "goal": "muscle",
+        "equipment": [
+          "dumbbell"
+        ],
+        "days": 3,
+        "minutes": 40,
+        "focus": [],
+        "cardio": "end"
+      },
+      "owned": [],
+      "expected": {
+        "split": "full-body",
+        "kinds": [
+          "full-a",
+          "full-b",
+          "full-c"
+        ],
+        "daysPerWeek": 3,
+        "name": {
+          "it": "Full Body 3 Giorni",
+          "en": "Full Body 3 Days"
+        },
+        "minutes": [
+          40,
+          40,
+          40
+        ],
+        "weeklySets": {
+          "quadriceps": 11.5,
+          "gluteal": 9.5,
+          "chest": 9,
+          "triceps": 6.5,
+          "upperBack": 9,
+          "hamstring": 7,
+          "deltoids": 8.5,
+          "biceps": 4,
+          "calves": 2,
+          "lowerBack": 1.5,
+          "trapezius": 1.5
+        },
+        "days": [
+          {
+            "it": "Full Body A",
+            "en": "Full Body A",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "squat-dumbbell",
+                "warmup": 1,
+                "sets": 3,
+                "rest": 105,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "bench-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "dumbbell-row",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "nordic-curl",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "lateral-raise",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "dumbbell-curl",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "french-press-dumbbell",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "jump-rope",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 300
+              }
+            ]
+          },
+          {
+            "it": "Full Body B",
+            "en": "Full Body B",
+            "icon": "muscle:schiena",
+            "items": [
+              {
+                "catalog": "stiff-leg-deadlift-dumbbell",
+                "warmup": 1,
+                "sets": 3,
+                "rest": 105,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "overhead-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "pull-up",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "dumbbell-lunge",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "incline-bench-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "walk",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 300
+              }
+            ]
+          },
+          {
+            "it": "Full Body C",
+            "en": "Full Body C",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "glute-bridge",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 105,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "push-up",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "chest-supported-dumbbell-row",
+                "warmup": 1,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "squat-bodyweight",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "rear-delt-fly-bench",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "alternating-dumbbell-curl",
+                "warmup": 0,
+                "sets": 2,
+                "rest": 60,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "outdoor-run",
+                "warmup": 0,
+                "sets": 1,
+                "rest": 0,
+                "seconds": 300
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "nessun cardio: forma fisica, 60 minuti (spegne quello di base)",
+      "answers": {
+        "level": "intermediate",
+        "goal": "fitness",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ],
+        "days": 4,
+        "minutes": 60,
+        "focus": [],
+        "cardio": "none"
+      },
+      "owned": [],
+      "expected": {
+        "split": "upper-lower",
+        "kinds": [
+          "upper",
+          "lower",
+          "upper",
+          "lower"
+        ],
+        "daysPerWeek": 4,
+        "name": {
+          "it": "Upper / Lower 4 Giorni",
+          "en": "Upper / Lower 4 Days"
+        },
+        "minutes": [
+          47,
+          37,
+          47,
+          37
+        ],
+        "weeklySets": {
+          "chest": 12,
+          "triceps": 13.5,
+          "upperBack": 12,
+          "trapezius": 3,
+          "deltoids": 13.5,
+          "biceps": 12,
+          "forearm": 3,
+          "quadriceps": 12,
+          "hamstring": 12,
+          "gluteal": 12,
+          "lowerBack": 3,
+          "calves": 6,
+          "abs": 6
+        },
+        "days": [
+          {
+            "it": "Parte alta A",
+            "en": "Upper A",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "chest-press-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "row-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "shoulder-press-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "lat-pulldown",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "curl-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "triceps-pushdown",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "lateral-raise-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "incline-chest-press-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "cable-hammer-curl-rope",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte bassa A",
+            "en": "Lower A",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "hack-squat",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "stiff-leg-deadlift-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "leg-press-45",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "seated-leg-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "glute-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "standing-calf-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "crunch-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte alta B",
+            "en": "Upper B",
+            "icon": "muscle:petto",
+            "items": [
+              {
+                "catalog": "chest-press-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "chest-supported-row-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "overhead-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "lat-pulldown-close-grip",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "preacher-curl-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "triceps-pushdown-rope",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "cable-lateral-raise",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "incline-bench-press-dumbbell",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "hammer-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              }
+            ]
+          },
+          {
+            "it": "Parte bassa B",
+            "en": "Lower B",
+            "icon": "muscle:gambe",
+            "items": [
+              {
+                "catalog": "hack-squat",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 90,
+                "reps": [
+                  8,
+                  12
+                ]
+              },
+              {
+                "catalog": "romanian-deadlift",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "leg-press-horizontal",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "lying-leg-curl",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "hip-thrust-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 75,
+                "reps": [
+                  10,
+                  15
+                ]
+              },
+              {
+                "catalog": "seated-calf-machine",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              },
+              {
+                "catalog": "ab-coaster",
+                "warmup": 0,
+                "sets": 3,
+                "rest": 45,
+                "reps": [
+                  12,
+                  15
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "name": "rotazione: la scheda del caso 2 nel secondo blocco",
       "answers": {
         "level": "intermediate",

@@ -48,7 +48,11 @@ export interface CoachAnswers {
   excluded?: readonly string[]
   /** Il blocco di 6 settimane (0 = il primo): cambia gli accessori, mai gli esercizi principali. */
   block?: number
+  /** Il cardio in ogni giorno: nessuno, all'inizio o alla fine. Senza risposta vale la regola di prima (in fondo, solo per `fitness` da 45 minuti). */
+  cardio?: CoachCardio
 }
+export const COACH_CARDIO = ['none', 'start', 'end'] as const
+export type CoachCardio = (typeof COACH_CARDIO)[number]
 
 export const MIN_DAYS = 1, MAX_DAYS = 7, MIN_MINUTES = 20, MAX_MINUTES = 120, MAX_FOCUS = 4
 /** Quante settimane dura un blocco: ogni sesta è di scarico (se acceso) e dopo l'ultima si cambiano gli accessori. */
@@ -363,7 +367,8 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
   const usedWeek = new Set<string>()
   const out: ProgramDay[] = []
   const outKinds: DayKind[] = []
-  const finisherSeconds = goal === 'fitness' && minutes >= 45 ? (minutes >= 60 ? 600 : 480) : 0
+  const wantCardio: CoachCardio = answers.cardio ?? (goal === 'fitness' && minutes >= 45 ? 'end' : 'none')
+  const finisherSeconds = wantCardio === 'none' ? 0 : minutes >= 60 ? 600 : minutes >= 45 ? 480 : 300
   const cardio = finisherSeconds
     ? CARDIO_ORDER.flatMap((id) => catalog.filter((e) => e.id === id && e.equipment === 'cardio' && isTimed(e.measure) && equipmentAllows(answers.equipment, e) && !excluded.has(id)))
     : []
@@ -375,7 +380,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
     let loaded = 0
     let fin: ProgramItem | null = null
     if (cardio.length) {
-      // si aggiunge in fondo, ma il suo tempo conta subito
+      // il suo tempo conta subito; se serve all'inizio, passa davanti alla fine
       fin = { catalog: cardio[(d + block) % cardio.length]!.id, rows: [{ type: 'normal', repsMin: 0, repsMax: 0, seconds: finisherSeconds }], rest: 0 }
     }
     const fits = (list: ProgramItem[]) => estimateMinutes({ it: '', en: '', items: fin ? [...list, fin] : list }) <= minutes
@@ -428,6 +433,8 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
     // il primo esercizio è sempre un composto (se il posto principale è rimasto vuoto, il primo composto che c'è)
     const lead = items.findIndex((it) => isCompoundMovement(it.catalog))
     if (lead > 0) items.unshift(items.splice(lead, 1)[0]!)
+    const at = fin ? items.indexOf(fin) : -1
+    if (wantCardio === 'start' && at > 0) items.unshift(items.splice(at, 1)[0]!)
     if (!items.length) return
     out.push({ it: DAY_NAME[kind].it, en: DAY_NAME[kind].en, icon: DAY_NAME[kind].icon, items })
     outKinds.push(kind)
