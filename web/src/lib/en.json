@@ -1408,7 +1408,7 @@
   "Il corpo libero c'è sempre. Puoi cambiare la scelta più avanti.": "Bodyweight is always available. You can change this later.",
   "Il tuo programma": "Your program",
   "La scheda sarà completa, ma puoi dare più attenzione a un gruppo.": "Your program will be well-rounded, but you can give one muscle group extra attention.",
-  "Muscoli scelti prima (%@)": "Muscles chosen before (%@)",
+  "Muscoli scelti prima ({0})": "Muscles chosen before ({0})",
   "Nascondi gli esercizi": "Hide the exercises",
   "Palestra commerciale": "Commercial gym",
   "Palestra grande": "Large gym",
@@ -1431,5 +1431,11 @@
   "Suggerimenti su quando cambiare o sostituire gli esercizi.": "Smart suggestions on when to adjust or replace exercises.",
   "Vedi gli esercizi della scheda": "See the program's exercises",
   "Vedi il riepilogo": "See the summary",
-  "Vuoi aggiungere del cardio agli allenamenti?": "Do you want to add cardio to your workouts?"
+  "Vuoi aggiungere del cardio agli allenamenti?": "Do you want to add cardio to your workouts?",
+  "Allenamenti a settimana": "Workouts per week",
+  "Garage": "Garage",
+  "No": "No",
+  "Personalizzata": "Custom",
+  "Sovraccarico progressivo": "Progressive overload",
+  "Sì, all'inizio": "Yes, at the beginning"
 }
