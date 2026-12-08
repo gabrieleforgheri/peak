@@ -38,7 +38,8 @@ Nelle viste solo token: niente `.font(.system(size:)`, `Color(hex:)`, `padding`/
 
 ## Come si lavora
 
-- Il codice lo scrivono subagenti Sonnet; chi coordina rivede ogni diff, unisce e verifica. Nei worktree: per prima cosa `git merge --ff-only <ramo di partenza>`.
+- Niente subagenti: un lavoro alla volta, nell'ordine, finito e controllato prima del successivo (deciso l'8 dicembre 2026).
+- Il backend è tutto in inglese: codice, nomi di file, rotte API, link, messaggi del server. L'italiano c'è solo come traduzione dell'interfaccia. Rotte e campi di sync rinominati tengono il vecchio nome come alias finché i client installati non sono aggiornati.
 - Lo stato del lavoro in corso sta in `HANDOFF.md`.
 - Se cambi codice coperto dal contratto di un README, aggiorna il README nello stesso commit: un contratto falso è contesto sbagliato per la sessione dopo.
 - Commit piccoli, uno per intervento; mai push senza richiesta.
