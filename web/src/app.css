@@ -49,6 +49,28 @@
 	--spalle: rgb(252, 191, 79);
 	--braccia: rgb(199, 138, 250);
 	--core: rgb(102, 222, 204);
+	/* tavolozza categorica dei grafici a più serie (una tinta per muscolo, nell'ordine di MUSCLES in common/muscle-info.ts; --cat-N = N-esimo). Sedici tinte
+	   distinte su fondo scuro; in Swift Theme.swift deve avere gli stessi sedici valori (Theme.categorical[0...15]) */
+	--cat-1: rgb(255, 122, 107);
+	--cat-2: rgb(255, 208, 98);
+	--cat-3: rgb(108, 196, 255);
+	--cat-4: rgb(164, 230, 111);
+	--cat-5: rgb(214, 160, 255);
+	--cat-6: rgb(127, 239, 220);
+	--cat-7: rgb(255, 159, 67);
+	--cat-8: rgb(255, 111, 181);
+	--cat-9: rgb(79, 141, 255);
+	--cat-10: rgb(200, 227, 74);
+	--cat-11: rgb(53, 214, 160);
+	--cat-12: rgb(190, 150, 110);
+	--cat-13: rgb(138, 140, 255);
+	--cat-14: rgb(255, 93, 143);
+	--cat-15: rgb(224, 224, 224);
+	--cat-16: rgb(155, 231, 255);
+	/* la fascia verde delle serie consigliate (come --pos, trasparente) */
+	--pos-rgb: 95, 217, 138;
+	--band: rgba(var(--pos-rgb), 0.14);
+	--band-edge: rgba(var(--pos-rgb), 0.45);
 	/* i metalli delle medaglie */
 	--bronze: #e0955a;
 	--silver: #dfe4ec;
@@ -141,6 +163,8 @@ h1, h2, h3, p { margin: 0; }
 .mid { font-size: 22px; font-weight: 700; }
 .pos { color: var(--pos); } .neg { color: var(--neg); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* solo per lo screen reader: alternativa testuale dei grafici */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 
 /* bottoni e campi */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 20px; border: 0; border-radius: var(--r-s); background: var(--card-strong); color: var(--text); font-weight: 700; transition: transform var(--dur-1) var(--ease-out), background-color var(--dur-2) var(--ease-out), opacity var(--dur-2) var(--ease-out); }

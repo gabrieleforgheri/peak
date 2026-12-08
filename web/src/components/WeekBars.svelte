@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { V } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { inview } from '../lib/fx.ts'
 
-	/** Una barra per settimana, dalla più vecchia a questa; sotto, il giorno in cui la settimana comincia (il lunedì). */
-	let { weeks }: { weeks: { ws: number; volume: number }[] } = $props()
-	const max = $derived(Math.max(1, ...weeks.map((w) => w.volume)))
+	/** Una barra per settimana, dalla più vecchia a questa; sotto, il giorno in cui la settimana comincia (il lunedì).
+	 *  `format` scrive un valore (volume, durata, ripetizioni); `label` è l'alternativa testuale del grafico; `summary` lo legge per intero. Nessun accesso allo store. */
+	let { weeks, format, label = t('Volume sollevato per settimana'), summary = '' }: { weeks: { ws: number; value: number }[]; format: (n: number) => string; label?: string; summary?: string } = $props()
+	const max = $derived(Math.max(1, ...weeks.map((w) => w.value)))
 	const day = new Intl.DateTimeFormat(locale, { day: 'numeric' })
 	const month = new Intl.DateTimeFormat(locale, { month: 'short' })
 	const full = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' })
@@ -13,11 +13,11 @@
 	const monthAt = (i: number) => i === 0 || new Date(weeks[i]!.ws).getMonth() !== new Date(weeks[i - 1]!.ws).getMonth()
 </script>
 
-<div class="wk" role="img" aria-label={t('Volume sollevato per settimana')} use:inview>
+<div class="wk" role="img" aria-label={summary ? `${label}. ${summary}` : label} use:inview>
 	<div class="bars">
 		{#each weeks as w, i}
 			<div class="col" class:now={i === weeks.length - 1} style="--i:{i}">
-				<div class="bar" class:zero={w.volume === 0} style="height:{Math.max(4, (w.volume / max) * 100)}%" title="{t('Settimana dal {0}', full.format(w.ws))}: {V(w.volume)}"></div>
+				<div class="bar" class:zero={w.value === 0} style="height:{Math.max(4, (w.value / max) * 100)}%" title="{t('Settimana dal {0}', full.format(w.ws))}: {format(w.value)}"></div>
 			</div>
 		{/each}
 	</div>
@@ -26,7 +26,7 @@
 			<div class="col" class:now={i === weeks.length - 1}><span>{day.format(w.ws)}</span><span class="mo">{monthAt(i) ? month.format(w.ws) : ''}</span></div>
 		{/each}
 	</div>
-	<div class="row between tiny muted" style="margin-top:8px"><span>{t('1 barra = 1 settimana')}</span><span>{t('questa settimana')}: <b style="color:var(--text)">{V(weeks.at(-1)?.volume ?? 0)}</b></span></div>
+	<div class="row between tiny muted" style="margin-top:8px"><span>{t('1 barra = 1 settimana')}</span><span>{t('questa settimana')}: <b style="color:var(--text)">{format(weeks.at(-1)?.value ?? 0)}</b></span></div>
 </div>
 
 <style>
@@ -40,6 +40,6 @@
 	/* le barre crescono dalla base una dopo l'altra la prima volta che il grafico si vede; col dato nuovo si allungano fino al valore */
 	.bar { transform-origin: bottom; transition: transform 400ms var(--ease-out) calc(var(--i) * 20ms), height var(--dur-3) var(--ease-out); }
 	.wk:global([data-in='0']) .bar { transform: scaleY(0); }
-	.bar.zero { background: rgba(255,255,255,.07); }
+	.bar.zero { background: var(--card-strong); }
 	.now .bar { background: linear-gradient(to top, rgba(var(--accent-rgb), .5), rgb(var(--accent-rgb))); box-shadow: 0 0 14px rgba(var(--accent-rgb), .45); }
 </style>
