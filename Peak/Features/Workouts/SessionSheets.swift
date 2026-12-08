@@ -102,7 +102,7 @@ struct SetTypeSheet: View {
                 HStack {
                     Text("Fatta con").font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
                     Spacer()
-                    SideSegment(singleArm: Binding(get: { arm }, set: onArm), group: group)
+                    SideSegment(singleArm: Binding(get: { arm }, set: { onArm($0) }), group: group)
                 }
                 .frame(minHeight: 44)
             }
