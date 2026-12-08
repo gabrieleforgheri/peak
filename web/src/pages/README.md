@@ -9,7 +9,7 @@ Percorso -> pagina:
 - `#/macchinari` -> `Maxes`; `#/macchinari/<id>` -> `ExerciseDetail`.
 - `#/allenamento` -> `Workouts`; `/<id>` -> `Session`; `/<id>/riepilogo` -> `Summary`.
 - `#/me` -> `Me`; `#/amici` -> `Friends`; `#/amici/<id>` -> `FriendProfile`.
-- `#/impostazioni` -> `Settings`; `#/impostazioni/archivio` -> `Archived`.
+- `#/impostazioni` -> `Settings` (la categoria «Versioni» mostra `Rilascio`, solo se `GET /api/rilascio` risponde 200); `#/impostazioni/archivio` -> `Archived`.
 - `FirstRun` (account vuoto, prop `onstart`), non legata a un percorso.
 
 ## Invariants

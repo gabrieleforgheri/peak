@@ -27,6 +27,7 @@ http.createServer((req, res) => {
     res.end(JSON.stringify({ slot: process.env.PEAK_SLOT, ruolo, metodo: req.method, url: req.url, corpo: Buffer.concat(chunks).toString(), xff: req.headers['x-forwarded-for'] ?? null, xfp: req.headers['x-forwarded-proto'] ?? null }))
   })
 }).listen(Number(process.env.PORT), '127.0.0.1')
+http.createServer((req, res) => res.end(JSON.stringify({ portale: true, slot: process.env.PEAK_SLOT }))).listen(Number(process.env.PORTAL_PORT), '127.0.0.1')
 `
 
 let dir: string, base: string
@@ -125,6 +126,24 @@ test('/api/rilascio: solo per gli admin, e solo same-origin con il cookie', asyn
   assert.deepEqual([j.attivo, j.nuovo, j.slot.blu.ruolo, j.slot.verde.ruolo, j.slot.blu.su, j.slot.verde.su], ['blu', 'verde', 'attivo', 'nuovo', true, true])
   assert.equal(j.slot.blu.utenti + j.slot.verde.utenti, 3)
   assert.equal((await call('/api/rilascio', { h: { authorization: `Bearer ${bearer.anna}` } })).status, 200, 'Bearer dell\'admin')
+})
+
+test('il portale per yG passa sempre dall\'attiva, anche se la nuova ha utenti', async () => {
+  assert.ok(s.portal === null, 'senza YG_PORTAL_TOKEN il portale non esiste')
+  const x = creaSmistatore({
+    root: dir, dataDir: join(dir, 'data3'), portaBase: 30000 + Math.floor(Math.random() * 9000), env: { YG_PORTAL_TOKEN: 'x'.repeat(40) },
+    slotDir: (n) => join(dir, 'p-' + n), comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }),
+    preparaSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
+  })
+  try {
+    await new Promise<void>((ok) => x.portal!.listen(0, '127.0.0.1', ok))
+    await x.avvia()
+    await until(() => x.figli.blu.pronto && x.figli.verde.pronto)
+    const url = `http://127.0.0.1:${(x.portal!.address() as AddressInfo).port}/portale/riepilogo`
+    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'blu' })
+    x.rilascio.attivo = 'verde'
+    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'verde' })
+  } finally { x.portal!.close(); await x.ferma() }
 })
 
 test('/api/rilascio non esiste senza PEAK_ADMIN', async () => {
