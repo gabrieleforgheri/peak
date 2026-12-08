@@ -3,10 +3,15 @@ import SwiftData
 
 @main
 struct PeakApp: App {
-    @State private var settings = AppSettings()
-    private let container = AppStore.sharedContainer()
+    @State private var settings: AppSettings
+    private let container: ModelContainer
 
-    init() { Diagnostics.shared.start() }
+    init() {
+        Lang.useEnglishNumbers() // prima di tutto: dopo, la lingua dei numeri è già decisa
+        _settings = State(initialValue: AppSettings())
+        container = AppStore.sharedContainer()
+        Diagnostics.shared.start()
+    }
 
     var body: some Scene {
         WindowGroup {

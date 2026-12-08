@@ -28,7 +28,7 @@
 
 	const groups = $derived(wk ? exerciseSets(wk, m) : [])
 	const muscles = $derived(wk ? musclePercent(wk, m) : [])
-	const mark = (s: { isWarmup: boolean }, i: number, all: { isWarmup: boolean }[]) => (s.isWarmup ? 'R' : String(all.slice(0, i + 1).filter((x) => !x.isWarmup).length))
+	const mark = (s: { isWarmup: boolean }, i: number, all: { isWarmup: boolean }[]) => (s.isWarmup ? t('R') : String(all.slice(0, i + 1).filter((x) => !x.isWarmup).length))
 
 	let menu = $state(false)
 	let sharing = $state(false)

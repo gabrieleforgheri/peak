@@ -18,8 +18,12 @@ document.documentElement.lang = lang
 
 const dict: Record<string, string> = lang === 'en' ? en : {}
 
+/** «1 sets» → «1 set»: in italiano «serie» non cambia, quindi la chiave è una sola. Come `Lang.singular` su iPhone. */
+const ONE = /(^|[^\d.,/–-])1 (set|rep|machine|workout|exercise|friend|day|week|time)s\b/g
+
 export function t(key: string, ...args: (string | number)[]): string {
-	return (dict[key] ?? key.split('|')[0]!).replace(/\{(\d)\}/g, (_, i: string) => String(args[Number(i)] ?? ''))
+	const out = (dict[key] ?? key.split('|')[0]!).replace(/\{(\d)\}/g, (_, i: string) => String(args[Number(i)] ?? ''))
+	return lang === 'en' && args.length ? out.replace(ONE, '$11 $2') : out
 }
 
 export const tn = (n: number, one: string, many: string): string => (n === 1 ? t(one) : t(many, n))

@@ -30,6 +30,7 @@ struct WorkoutSessionView: View {
     @State private var reordering = false
     /// L'esercizio di una conferma (sostituisci o togli con serie già fatte) e quale delle due.
     @State private var actionTarget: Exercise?
+    private var actionSets: Int { actionTarget.map { workout.sets(for: $0).count } ?? 0 }
     @State private var confirmingReplace = false
     @State private var confirmingRemove = false
     @State private var showingSummary = false
@@ -342,8 +343,8 @@ struct WorkoutSessionView: View {
         // conferme in un foglio basso nello stile dell'app: il dialogo di sistema su iOS recente nasce a metà schermo
         .confirmSheet(
             isPresented: $showingFinishConfirm,
-            title: total > done
-                ? "\(total - done) serie non spuntate non verranno registrate. Terminare l'allenamento?"
+            title: total - done == 1 ? "1 serie non spuntata non verrà registrata. Terminare l'allenamento?"
+                : total > done ? "\(total - done) serie non spuntate non verranno registrate. Terminare l'allenamento?"
                 : "Terminare l'allenamento?",
             confirm: "Termina",
             cancel: "Continua ad allenarti",
@@ -358,14 +359,14 @@ struct WorkoutSessionView: View {
         ) { deleteWorkout() }
         .confirmSheet(
             isPresented: $confirmingReplace,
-            title: "Ha \(actionTarget.map { workout.sets(for: $0).count } ?? 0) serie fatte: sostituendolo si cancellano. Continuare?",
+            title: actionSets == 1 ? "Ha 1 serie fatta: sostituendolo si cancella. Continuare?" : "Ha \(actionSets) serie fatte: sostituendolo si cancellano. Continuare?",
             confirm: "Sostituisci",
             cancel: "Annulla",
             tint: Theme.negative
         ) { replacing = actionTarget }
         .confirmSheet(
             isPresented: $confirmingRemove,
-            title: "Ha \(actionTarget.map { workout.sets(for: $0).count } ?? 0) serie fatte: togliendolo si cancellano. Continuare?",
+            title: actionSets == 1 ? "Ha 1 serie fatta: togliendolo si cancella. Continuare?" : "Ha \(actionSets) serie fatte: togliendolo si cancellano. Continuare?",
             confirm: "Togli dalla lista",
             cancel: "Annulla",
             tint: Theme.negative

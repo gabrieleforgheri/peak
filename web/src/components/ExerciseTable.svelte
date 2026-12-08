@@ -40,7 +40,7 @@
 	const sets = $derived(wk.sets.filter((s) => s.exercise === ex.uuid))
 	const trows = $derived(tableRows(it, sets).filter((r) => active || r.set))
 	const types = $derived(trows.map(rowType))
-	const labels = $derived(rowLabels(types))
+	const labels = $derived(rowLabels(types).map((l) => t(l)))
 	// le serie fatte che battono un record (calcolato, non salvato): al posto del numero compare il medaglione
 	const medals = $derived(trows.map((r) => (r.set ? recordsOfSet(ex, r.set).length > 0 : false)))
 	const cols = $derived(columnsOf(ex.measure))

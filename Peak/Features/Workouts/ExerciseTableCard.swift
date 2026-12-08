@@ -129,7 +129,7 @@ struct ExerciseTableCard: View {
     var body: some View {
         let rows = rows
         let types = rows.map(SessionTable.rowType)
-        let labels = SessionTable.rowLabels(types)
+        let labels = SessionTable.rowLabels(types).map(\.tr)
         let prev = SessionTable.previousRows(previous, lines: rows.enumerated().map { i, r in
             (warmup: types[i] == .warmup, arm: r.set.map(\.singleArm) ?? (either && arm))
         })

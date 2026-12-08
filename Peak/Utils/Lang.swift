@@ -88,7 +88,7 @@ enum Lang {
     }
 
     private static func translate(_ key: String) -> String {
-        if let hit = table.exact[key] { return hit }
+        if let hit = table.exact[key] { return singular(hit) }
         let range = NSRange(key.startIndex..., in: key)
         for (regex, value) in table.patterns {
             guard let m = regex.firstMatch(in: key, range: range) else { continue }
@@ -100,9 +100,24 @@ enum Lang {
                 let part = raw == key ? raw : translate(raw)
                 if let at = out.range(of: "%@") ?? out.range(of: "%lld") ?? out.range(of: "%lf") { out.replaceSubrange(at, with: part) }
             }
-            return out.replacingOccurrences(of: "%%", with: "%")
+            return singular(out.replacingOccurrences(of: "%%", with: "%"))
         }
         return key
+    }
+
+    /// «1 sets» → «1 set»: in italiano «serie» non cambia, quindi la chiave è una sola. Come `t()` in web/src/lib/i18n.ts.
+    private static func singular(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(^|[^\d.,/–-])1 (set|rep|machine|workout|exercise|friend|day|week|time)s\b"#, with: "$11 $2", options: .regularExpression)
+    }
+
+    /// In inglese i numeri vanno col punto anche su un telefono con la regione italiana. Va chiamata prima di leggere `Locale.current`:
+    /// vale solo per questo avvio, non si salva niente. Se la regione usa già il punto resta la sua (date americane comprese).
+    static func useEnglishNumbers() {
+        guard launched == "en", let region = UserDefaults.standard.string(forKey: "AppleLocale"),
+              Locale(identifier: region).decimalSeparator != "." else { return }
+        var domain = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        domain["AppleLocale"] = "en_GB"
+        UserDefaults.standard.setVolatileDomain(domain, forName: UserDefaults.argumentDomain)
     }
 }
 

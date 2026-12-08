@@ -95,7 +95,7 @@ struct SetTypeSheet: View {
         SessionSheet(title: title) {
             ForEach(options, id: \.0) { option in
                 ChoiceRow(name: option.2, text: option.3, selected: type == option.0, action: { onPick(option.0); dismiss() }) {
-                    Text(option.1).font(Theme.Text.headline).foregroundStyle(SessionMarks.color(option.0)).frame(width: 28)
+                    Text(option.1.tr).font(Theme.Text.headline).foregroundStyle(SessionMarks.color(option.0)).frame(width: 28)
                 }
             }
             if let arm {

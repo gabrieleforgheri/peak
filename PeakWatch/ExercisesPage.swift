@@ -55,6 +55,6 @@ struct ExercisesPage: View {
     private func progress(_ item: WatchPlanItem) -> String {
         item.target > 0
             ? w("\(item.done)/\(item.target) serie", "\(item.done)/\(item.target) sets")
-            : w("\(item.done) serie", "\(item.done) sets")
+            : w("\(item.done) serie", item.done == 1 ? "1 set" : "\(item.done) sets")
     }
 }

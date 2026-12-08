@@ -12,9 +12,9 @@
 	} = $props()
 
 	const TYPES: { id: RowType; mark: string; name: string; text: string }[] = [
-		{ id: 'warmup', mark: 'R', name: t('Riscaldamento'), text: t('Prepara i muscoli: non conta nel volume né nei massimali.') },
+		{ id: 'warmup', mark: t('R'), name: t('Riscaldamento'), text: t('Prepara i muscoli: non conta nel volume né nei massimali.') },
 		{ id: 'normal', mark: '#', name: t('Normale'), text: t('Una serie di lavoro.') },
-		{ id: 'failure', mark: 'C', name: t('Cedimento'), text: t('Fino a non farcela più.') },
+		{ id: 'failure', mark: t('C'), name: t('Cedimento'), text: t('Fino a non farcela più.') },
 		{ id: 'drop', mark: 'D', name: t('Drop set'), text: t('Subito dopo la serie, con meno peso: senza recupero in mezzo.') },
 	]
 </script>

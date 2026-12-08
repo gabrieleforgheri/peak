@@ -8,7 +8,7 @@
 	import { addExercises, clearSuperset, recordsOfSet, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
 	import type { RecordKind } from '@common/live-records.ts'
 	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
-	import { t } from '../lib/i18n.ts'
+	import { t, tn } from '../lib/i18n.ts'
 	import { back, go } from '../lib/router.svelte.ts'
 	import { getModel } from '../lib/store.svelte.ts'
 	import { startRest, stopRest } from '../lib/timer.svelte.ts'
@@ -119,7 +119,7 @@
 	function finish() {
 		if (!wk) return
 		const left = totals.all - totals.done
-		if (left > 0 && !confirm(t('{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?', left))) return
+		if (left > 0 && !confirm(tn(left, '1 serie non spuntata non verrà registrata. Terminare l\'allenamento?', '{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?'))) return
 		// 7.1: l'allenamento si chiude nella pagina di salvataggio, con «Salva»
 		stopRest()
 		go(`allenamento/${wk.uuid}/salva`)
@@ -134,13 +134,13 @@
 	const doneSets = (ex: Ex) => wk?.sets.filter((s) => s.exercise === ex.uuid).length ?? 0
 	function askReplace(ex: Ex) {
 		const n = doneSets(ex)
-		if (n && !confirm(t('Ha {0} serie fatte: sostituendolo si cancellano. Continuare?', n))) return
+		if (n && !confirm(tn(n, 'Ha 1 serie fatta: sostituendolo si cancella. Continuare?', 'Ha {0} serie fatte: sostituendolo si cancellano. Continuare?'))) return
 		replacing = ex
 		menuFor = null
 	}
 	function askRemove(ex: Ex) {
 		const n = doneSets(ex)
-		if (n && !confirm(t('Ha {0} serie fatte: togliendolo si cancellano. Continuare?', n))) return
+		if (n && !confirm(tn(n, 'Ha 1 serie fatta: togliendolo si cancella. Continuare?', 'Ha {0} serie fatte: togliendolo si cancellano. Continuare?'))) return
 		removeExercise(wk!.uuid, ex.uuid)
 		menuFor = null
 	}

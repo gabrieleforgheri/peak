@@ -33,7 +33,7 @@
 	}
 
 	const title = (w: Wk) => w.name.trim() || relDay(w.dateMs)
-	const mark = (s: SetItem, i: number, all: SetItem[]) => (s.isWarmup ? 'R' : String(all.slice(0, i + 1).filter((x) => !x.isWarmup).length))
+	const mark = (s: SetItem, i: number, all: SetItem[]) => (s.isWarmup ? t('R') : String(all.slice(0, i + 1).filter((x) => !x.isWarmup).length))
 </script>
 
 <div class="blk span-all">

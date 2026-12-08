@@ -22,7 +22,7 @@
 	const GHOST = Array.from({ length: MAX_ROWS }, (_, k) => `v${k}`)
 	const view = $derived<PlanRow[]>(item.rows ?? expandItem(item, GHOST))
 	const types = $derived(view.map((r) => r.type))
-	const labels = $derived(rowLabels(types))
+	const labels = $derived(rowLabels(types).map((l) => t(l)))
 	const cols = $derived(columnsOf(ex.measure))
 	const codec = $derived(weightCodec(ex))
 

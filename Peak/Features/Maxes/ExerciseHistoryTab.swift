@@ -46,7 +46,7 @@ struct ExerciseHistoryTab: View {
 
     /// «R» per il riscaldamento, altrimenti il numero della serie vera.
     private func mark(_ s: WorkoutSet, _ index: Int, _ all: [WorkoutSet]) -> String {
-        s.isWarmup ? "R" : String(all.prefix(index + 1).filter { !$0.isWarmup }.count)
+        s.isWarmup ? "R".tr : String(all.prefix(index + 1).filter { !$0.isWarmup }.count)
     }
 
     @ViewBuilder private func card(_ entry: Entry) -> some View {

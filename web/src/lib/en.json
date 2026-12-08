@@ -1346,7 +1346,7 @@
   "Benvenuto su Peak": "Welcome to Peak",
   "Cercando sul web": "Searching the web",
   "Chiudi la lettera": "Close the letter",
-  "Ciao, sono chi ha fatto Peak. L'ho costruita per allenarmi meglio io, e adesso è anche tua: segna le serie, guarda i progressi, invita chi si allena con te.": "Hi, I made Peak. I built it to train better myself, and now it's yours too: log your sets, watch your progress, invite the people you train with.",
+  "Peak serve a una cosa: arrivare in palestra sapendo già quanto caricare. Spunta le serie mentre ti alleni: la volta dopo le ritrovi lì, e i record si segnano da soli.": "Peak does one thing: you walk into the gym already knowing how much to load. Tick your sets as you train: next time they're there waiting, and records log themselves.",
   "Come ci hai conosciuto?": "How did you hear about us?",
   "Come ci hanno conosciuto": "How people heard about us",
   "Come vuoi cominciare?": "How do you want to start?",
@@ -1375,7 +1375,7 @@
   "Resta privata: non esce mai verso gli amici.": "It stays private: never shown to friends.",
   "Resta privato: non esce mai verso gli amici.": "It stays private: never shown to friends.",
   "Scegli i giorni, i gruppi e i macchinari: la scheda la componi tu.": "Pick the days, muscle groups and machines: you put the program together.",
-  "Se qualcosa non va o ti manca, scrivimelo: leggo tutto.": "If something is wrong or missing, write to me: I read everything.",
+  "Con gli amici è meglio: vedete gli allenamenti che scegliete di condividere e vi confrontate sugli stessi esercizi. Peso, misure e foto dei progressi restano solo tuoi.": "It's better with friends: you see the workouts you each choose to share and compare on the same exercises. Your weight, measurements and progress photos stay yours alone.",
   "Sei pronto": "You're ready",
   "Senza risposta": "No answer",
   "Serve a confrontare la tua forza con chi ti somiglia. Resta privato: non esce mai verso gli amici.": "Used to compare your strength with people like you. It stays private: never shown to friends.",
@@ -1387,5 +1387,11 @@
   "Un manubrio per mano lungo i fianchi, il carico è per manubrio.": "One dumbbell in each hand at your sides; the load is per dumbbell.",
   "Su un gradino per allungarti di più.": "On a step, for a deeper stretch.",
   "Palmi in avanti, il carico è per manubrio.": "Palms facing forward; the load is per dumbbell.",
-  "Anche con i piedi su una sedia: più sono alti, più lavorano le spalle.": "Also with your feet on a chair: the higher they are, the more your shoulders work."
+  "Anche con i piedi su una sedia: più sono alti, più lavorano le spalle.": "Also with your feet on a chair: the higher they are, the more your shoulders work.",
+  "Buon allenamento!": "Have a good workout!",
+  "R": "W",
+  "C": "F",
+  "1 serie non spuntata non verrà registrata. Terminare l'allenamento?": "1 unticked set won't be recorded. Finish the workout?",
+  "Ha 1 serie fatta: sostituendolo si cancella. Continuare?": "It has 1 set done: replacing it deletes it. Continue?",
+  "Ha 1 serie fatta: togliendolo si cancella. Continuare?": "It has 1 set done: removing it deletes it. Continue?"
 }
