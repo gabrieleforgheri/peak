@@ -42,7 +42,7 @@
 		{/if}{/if}
 	<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
 	{#each VOLUMES as v (v.key)}
-		<label class="field"><span class="row between"><span>{v.label()}</span><span class="small muted num">{s[v.key]}</span></span>
+		<label class="field"><span><span class="row between"><span>{v.label()}</span><span class="small muted num">{s[v.key]}</span></span></span>
 			<input class="range" type="range" min="0" max="100" step="5" value={s[v.key]} aria-label={v.label()} onchange={(e) => { setSetting(v.key, Number(e.currentTarget.value)); v.test() }} /></label>
 	{/each}
 	<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
