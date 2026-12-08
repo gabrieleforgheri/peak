@@ -7,9 +7,9 @@
 	import MuscleFigure from './MuscleFigure.svelte'
 
 	/** La testata che resta in alto scorrendo: durata, volume e serie in una riga, «Termina», la barra di avanzamento e i muscoli già lavorati. */
-	let { wk, seconds, done, total, muscles, onback, onremove, onfinish, onsummary, onduration }: {
+	let { wk, seconds, done, total, muscles, onback, onremove, onfinish, onsummary, onduration, onsettings }: {
 		wk: Wk; seconds: number; done: number; total: number; muscles: Muscle[]
-		onback: () => void; onremove: () => void; onfinish: () => void; onsummary: () => void; onduration: () => void
+		onback: () => void; onremove: () => void; onfinish: () => void; onsummary: () => void; onduration: () => void; onsettings: () => void
 	} = $props()
 	const pct = $derived(total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0)
 </script>
@@ -18,6 +18,7 @@
 	<div class="top">
 		<button class="icon-btn" onclick={onback} aria-label={t('Indietro')}><Icon name="left" /></button>
 		<h1 class="ellipsis">{wk.name.trim() || dateTime(wk.dateMs)}</h1>
+		<button class="icon-btn" onclick={onsettings} aria-label={t('Impostazioni dell\'allenamento')}><Icon name="settings" /></button>
 		<button class="icon-btn" onclick={onremove} aria-label={t('Elimina')}><Icon name="trash" /></button>
 		{#if wk.isActive}<button class="btn small primary" onclick={onfinish}>{t('Termina')}</button>
 		{:else}<button class="btn small" onclick={onsummary}>{t('Riepilogo')}</button>{/if}

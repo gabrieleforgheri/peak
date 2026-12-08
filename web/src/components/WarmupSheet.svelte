@@ -2,7 +2,7 @@
 	import { DEFAULT_WARMUP_STEPS, MAX_WARMUP_STEPS, warmupPlanFor } from '@common/domain.ts'
 	import { setSetting } from '../lib/actions.ts'
 	import { stepOf } from '../lib/derive.ts'
-	import { fromUnit, toUnit } from '../lib/fmt.ts'
+	import { fmtFor } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { insertWarmup, warmupTarget, weightCodec } from '../lib/live.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -14,6 +14,7 @@
 	/** «Aggiungi riscaldamento»: carico di arrivo, passi modificabili (percentuale e ripetizioni), anteprima dei pesi e «Inserisci». */
 	let { wk, ex, onclose }: { wk: Wk; ex: Ex; onclose: () => void } = $props()
 	const m = getModel()
+	const { fromUnit, toUnit } = fmtFor(() => ex)
 	const codec = weightCodec(ex)
 	const nf = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2, useGrouping: false }).format(v)
 	const parse = (raw: string): number | null => { const n = Number(raw.trim().replace(',', '.')); return raw.trim() !== '' && Number.isFinite(n) && n >= 0 ? n : null }

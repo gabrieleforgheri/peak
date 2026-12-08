@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { type ArmMemo, beats, bestOf, defaultBarWeightFor, hasOneRm, oneRepMax, plateMode, round2, switchArm, toDisplay, twoHandles } from '@common/domain.ts'
+	import { type ArmMemo, beatsFor, bestOf, defaultBarWeightFor, hasOneRm, oneRepMax, plateMode, round2, switchArm, toDisplay, twoHandles } from '@common/domain.ts'
 	import { addSet, deleteSet, patchSet } from '../lib/actions.ts'
 	import { stepOf, warmupFor } from '../lib/derive.ts'
-	import { W, fromUnit, hasSides, relDay, setLine, toUnit, unit } from '../lib/fmt.ts'
+	import { fmtFor, hasSides, relDay } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { getModel } from '../lib/store.svelte.ts'
 	import { play } from '../lib/sound.ts'
@@ -20,6 +20,8 @@
 		onsave?: (v: { kg: number; reps: number; warm: boolean; arm: boolean }) => void; onclose: () => void; onadded?: (r: { isPR: boolean; isWarmup: boolean; uuid?: string }) => void
 	} = $props()
 	const m = getModel()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W, fromUnit, setLine, toUnit, unit } = fmtFor(() => ex)
 	const step = stepOf(ex, m)
 	const nf = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)
 
@@ -71,10 +73,10 @@
 		}
 		return out.slice(0, 5)
 	})
-	const bestSet = (sets: SetItem[]) => bestOf(sets.map((s) => ({ weight: s.weight, reps: s.reps, date: s.createdAt, singleArm: s.singleArm })))!
+	const bestSet = (sets: SetItem[]) => bestOf(sets.map((s) => ({ weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance, date: s.createdAt, singleArm: s.singleArm })), ex.measure)!
 	// l'attrezzo: quello del catalogo (glyphName lo usa già), oppure l'icona scelta; senza icona lo si deduce dal nome
 	const mode = $derived(m.settings.plateCalculatorEnabled ? plateMode(ex.glyphName ?? suggestedGlyph(ex.name, ex.muscleGroup), ex.name, barKg, ex.plateLoaded) : null)
-	const plates = $derived(m.settings.availablePlates.map((p) => round2(toDisplay(p, m.settings.unit))))
+	const plates = $derived(m.settings.availablePlates.map((p) => round2(toDisplay(p, ex.unit ?? m.settings.unit))))
 
 	const absWeight = $derived(toTotal(weight))
 	const relWeight = $derived(isRel ? weight : Math.max(0, round2(absWeight - (mode?.bar ? bar : 0))))
@@ -87,8 +89,8 @@
 	const delta = $derived(prevAbsWeight !== null ? round2(absWeight - prevAbsWeight) : null)
 
 	const kg = $derived(fromUnit(absWeight))
-	const reference = $derived(bestOf((arm ? ex.armRecords : ex.records).filter((r) => !set || r.uuid !== set.uuid)))
-	const isRecord = $derived(!warm && beats(kg, reps, reference))
+	const reference = $derived(bestOf((arm ? ex.armRecords : ex.records).filter((r) => !set || r.uuid !== set.uuid), ex.measure))
+	const isRecord = $derived(!warm && beatsFor(ex.measure, { weight: kg, reps }, reference))
 	const warmSteps = $derived(warmupFor(ex, m, arm))
 
 	// solo il tocco sul selettore (non il caricamento di una serie): metà o doppio, sulla griglia sbarra + k × passo

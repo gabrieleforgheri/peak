@@ -54,6 +54,7 @@ export interface Settings {
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
 	warmupSteps: { percent: number; reps: number }[]
 	bars: { id: string; name: string; weight: number }[]
+	keepAwake: boolean; warmupInStats: boolean; timerVolume: number; checkVolume: number; recordVolume: number
 }
 export interface Model {
 	exercises: Ex[]

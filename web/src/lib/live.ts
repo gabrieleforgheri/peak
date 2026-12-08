@@ -12,7 +12,7 @@ import {
 } from '@common/session.ts'
 import { deleteSet, patchExercise, saveTemplate, setPlan, todayItems } from './actions.ts'
 import { liveRecords, type RecordKind } from '@common/live-records.ts'
-import { fromUnit, toUnit } from './fmt.ts'
+import { fromUnit, toUnit, unitOf } from './fmt.ts'
 import { batch, getModel, put, rows } from './store.svelte.ts'
 import type { Ex, SetItem, Wk } from './types.ts'
 
@@ -61,15 +61,16 @@ export function recordsOfSet(ex: Ex, set: SetItem): RecordKind[] {
  * salva sempre il totale in kg. `toField` e `toKg` sono nell'unità scelta (come AddSetSheet).
  */
 export function weightCodec(ex: Ex) {
+	const u = unitOf(ex)
 	const barKg = ex.barWeight ?? defaultBarWeightFor(ex.glyphName ?? suggestedGlyph(ex.name, ex.muscleGroup), ex.name)
-	const bar = toUnit(barKg)
+	const bar = toUnit(barKg, u)
 	const side = ex.perSide === true
 	const rel = !side && ex.weightDisplay === 'relative' && bar > 0
 	const mode: 'total' | 'side' | 'rel' = side ? 'side' : rel ? 'rel' : 'total'
 	return {
-		mode, bar,
-		toField: (kg: number): number => { const u = toUnit(kg); return side ? Math.max(0, round2((u - bar) / 2)) : rel ? Math.max(0, round2(u - bar)) : u },
-		toKg: (v: number): number => fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v),
+		mode, bar, unit: u,
+		toField: (kg: number): number => { const v = toUnit(kg, u); return side ? Math.max(0, round2((v - bar) / 2)) : rel ? Math.max(0, round2(v - bar)) : v },
+		toKg: (v: number): number => fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v, u),
 	}
 }
 

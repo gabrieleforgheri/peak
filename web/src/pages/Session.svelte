@@ -4,7 +4,7 @@
 	import { hasWarmup } from '@common/domain.ts'
 	import type { Muscle } from '@common/muscle-info.ts'
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
-	import { deleteSet, deleteWorkout, endWorkout, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
+	import { deleteSet, deleteWorkout, endWorkout, setExerciseUnit, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
 	import { addExercises, clearSuperset, recordsOfSet, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
 	import type { RecordKind } from '@common/live-records.ts'
 	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
@@ -30,6 +30,7 @@
 	import SupersetSheet from '../components/SupersetSheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
 	import WarmupSheet from '../components/WarmupSheet.svelte'
+	import WorkoutSettings from '../components/WorkoutSettings.svelte'
 	import { R } from '../lib/timer.svelte.ts'
 	import { GROUP_NAMES } from '../lib/fmt.ts'
 
@@ -66,6 +67,7 @@
 	const orphanSets = $derived(wk?.sets.filter((s) => !s.exercise) ?? [])
 	const seconds = $derived(wk ? wkSeconds(wk, now) : 0)
 	let timing = $state(false)
+	let settingsOpen = $state(false)
 
 	// tutte le righe nell'ordine in cui si fanno (i superset vanno a giri): serve a sapere dove scorrere e quando partire col recupero
 	const orderItems = $derived<OrderItem[]>(!wk ? [] : items.map((i) => ({
@@ -158,7 +160,7 @@
 		<div class="bar"><button class="icon-btn" onclick={() => back('allenamenti')} aria-label={t('Indietro')}><Icon name="left" /></button></div>
 		<div class="empty">{t('Allenamento non trovato.')}</div>
 	{:else}
-		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamenti')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} onduration={() => (timing = true)} />
+		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamenti')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} onduration={() => (timing = true)} onsettings={() => (settingsOpen = true)} />
 
 		<div class="row between small muted" style="margin-bottom:var(--s-s)">
 			<span class="tiny" style="font-weight:800;letter-spacing:.08em;color:{wk.isActive ? 'var(--accent)' : 'var(--text-2)'}">{wk.isActive ? t('IN CORSO') : t('CONCLUSO')}</span>
@@ -199,12 +201,14 @@
 
 {#if wk?.isActive}<RestBar /><PlateKey {wk} />{/if}
 
+{#if settingsOpen}<Sheet title={t('Impostazioni')} onclose={() => (settingsOpen = false)}><WorkoutSettings /></Sheet>{/if}
 {#if timing && wk}<DurationSheet {wk} {now} onclose={() => (timing = false)} />{/if}
 {#if pickingEx && wk}<ExercisePicker {focus} onclose={() => (pickingEx = false)} onpickmany={added} />{/if}
 {#if replacing && wk}<ExercisePicker {focus} onclose={() => (replacing = null)} onpick={(ex) => { if (items.some((i) => i.exercise === ex.uuid)) { toast(t('È già in lista.')); return } replaceExercise(wk.uuid, replacing!.uuid, ex.uuid) }} />{/if}
 {#if menuFor && wk}
 	{@const ex = menuFor}
 	{@const inSs = items.find((i) => i.exercise === ex.uuid)?.superset !== undefined}
+	{@const cur = m.exById.get(ex.uuid)?.unit}
 	<Sheet title={ex.name} onclose={() => (menuFor = null)}>
 		<div class="stack">
 			<button class="btn block" onclick={() => { const id = menuFor!.uuid; menuFor = null; go('macchinari/' + id) }}><Icon name="machine" size={18} />{t('Vedi macchinario')}</button>
@@ -212,6 +216,10 @@
 			<button class="btn block" onclick={() => { supersetFor = ex; menuFor = null }}><Icon name="repeat" size={18} />{inSs ? t('Superset') : t('Aggiungi a superset')}</button>
 			{#if items.length > 1}<button class="btn block" onclick={() => { reordering = true; menuFor = null }}><Icon name="list" size={18} />{t('Riordina')}</button>{/if}
 			<button class="btn block" onclick={() => askReplace(ex)}><Icon name="repeat" size={18} />{t('Sostituisci')}</button>
+			<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Unità di questo macchinario')}</span>
+				<div class="seg tall" role="group" aria-label={t('Unità di questo macchinario')}>
+					{#each [[undefined, t('Generale') + ' · ' + m.settings.unit], ['kg', 'kg'], ['lb', 'lb']] as [u, label]}<button class:on={cur === u} aria-pressed={cur === u} onclick={() => setExerciseUnit(ex.uuid, u as 'kg' | 'lb' | undefined)}>{label}</button>{/each}
+				</div></div>
 			<button class="btn danger block" onclick={() => askRemove(ex)}><Icon name="trash" size={18} />{t('Togli dalla lista')}</button>
 		</div>
 	</Sheet>
@@ -228,6 +236,7 @@
 {#if muscleDetailFor}<MuscleDetailSheet ex={muscleDetailFor} onclose={() => (muscleDetailFor = null)} />{/if}
 
 <style>
+	.tall :global(button) { min-height: 44px; }
 	.strip { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + var(--s-s)); left: var(--s-m); right: var(--s-m); max-width: 616px; margin: 0 auto; pointer-events: none; display: flex; align-items: center; gap: var(--s-m); padding: var(--s-m) var(--s-l); border-radius: var(--r-s); background: var(--accent); color: var(--on-accent); box-shadow: 0 10px 30px color-mix(in srgb, black 50%, transparent); animation: strip-in var(--dur-3) var(--ease-out); }
 	.strip b { display: block; }
 	@keyframes strip-in { from { transform: translateY(-120%); opacity: 0; } }

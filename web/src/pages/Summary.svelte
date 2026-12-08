@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte'
 	import { itemsFromWorkout } from '../lib/actions.ts'
 	import { weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
-	import { V, duration, setLine, wkSeconds } from '../lib/fmt.ts'
+	import { V, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -195,7 +195,7 @@
 			<div class="sec-title">{t('Record di oggi')}</div>
 			<div class="card list" bind:this={recList}>
 				{#each prs as s (s.uuid)}
-					<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup)}</span><span class="badge pos">PR</span></div>
+					<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? '')))}</span><span class="badge pos">PR</span></div>
 				{/each}
 			</div>
 			</div>

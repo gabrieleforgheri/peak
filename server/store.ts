@@ -153,7 +153,7 @@ export function openStore(dataDir: string) {
    */
   const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
     if (!before) return
-    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff'] : kind === 'workout' ? ['paused', 'pausedAt'] : []
+    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff', 'unit'] : kind === 'workout' ? ['paused', 'pausedAt'] : []
     for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return

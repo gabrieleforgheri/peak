@@ -268,7 +268,7 @@ function phase0(): BackupFile {
     exercises: [
       { uuid: U(1), name: 'Corsa', muscleGroup: 'gambe', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'distanceDuration', records: [] },
       { uuid: U(2), name: 'Plank', muscleGroup: 'core', notes: '', incrementStep: 1, sortIndex: 1, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'duration', records: [] },
-      { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', restOff: true, records: [] },
+      { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', restOff: true, unit: 'lb', records: [] },
     ],
     workouts: [{ uuid: U(10), date: '2026-09-10T09:30:00Z', endedAt: '2026-09-10T10:30:00Z', note: '', focus: '', name: 'Misto', plan, paused: 600, sets: [
       { uuid: U(20), exerciseUUID: U(1), weight: 0, reps: 0, isWarmup: false, order: 0, createdAt: '2026-09-10T10:00:00Z', isPersonalRecord: true, seconds: 300, distance: 1000.5 },
@@ -288,7 +288,7 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     const ex = (n: number) => live.find((d) => d.uuid === U(n))!.data as Record<string, any>
     assert.deepEqual([ex(1).measure, ex(2).measure, 'measure' in ex(3)], ['distanceDuration', 'duration', false])
     assert.deepEqual(['type', 'seconds', 'distance'].map((k) => ex(20)[k]), [undefined, 300, 1000.5])
-    assert.deepEqual([ex(3).restOff, 'restOff' in ex(1)], [true, false])
+    assert.deepEqual([ex(3).restOff, 'restOff' in ex(1), ex(3).unit, 'unit' in ex(1)], [true, false, 'lb', false])
     assert.equal(ex(22).type, 'drop')
     assert.deepEqual([ex(10).paused, 'pausedAt' in ex(10)], [600, false])
     const plan = ex(10).plan as Record<string, any>[]
@@ -301,6 +301,7 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     assert.ok(!text.includes('null'), 'niente null: i valori di base si omettono')
     assert.deepEqual(out.workouts[0].sets.map((x) => [x.type, x.seconds, x.distance]), [[undefined, 300, 1000.5], [undefined, 60, undefined], ['drop', undefined, undefined]])
     assert.deepEqual(out.exercises.map((e) => e.measure), ['distanceDuration', 'duration', undefined])
+    assert.deepEqual(out.exercises.map((e) => e.unit), [undefined, undefined, 'lb'])
     assert.equal(out.workouts[0].paused, 600)
     // i record automatici dei tipi a durata e distanza portano i loro numeri
     assert.deepEqual(out.exercises[0].records.map((r) => [r.isEstimated, r.seconds, r.distance]), [[true, 300, 1000.5]])
@@ -331,14 +332,14 @@ test('backup: un file senza i campi nuovi si importa con i valori di base, e non
     file.workouts[0].plan = file.templates[0].items
     s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
     const text = JSON.stringify(s.live(uid))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff', 'paused']) assert.ok(!text.includes(k), k)
+    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff', 'paused', '"unit"']) assert.ok(!text.includes(k), k)
     for (const d of s.live(uid)) {
       const o = d.data as unknown as Record<string, unknown>
       for (const k of ['measure', 'seconds', 'distance', 'type']) assert.ok(!(k in o), `${d.kind}.${k}`)
       if (d.kind === 'template') assert.deepEqual(o.items, [{ exercise: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }])
     }
     const out = serializeBackup(exportBackup(s.live(uid), photoOf(s, uid), 0))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset', 'today', 'restOff', 'paused']) assert.ok(!out.includes(k), k)
+    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset', 'today', 'restOff', 'paused', '"unit"']) assert.ok(!out.includes(k), k)
   } finally { done() }
 })
 

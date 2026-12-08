@@ -6,6 +6,7 @@
 	import { T } from './lib/toast.svelte.ts'
 	import { pageIn, toastFx } from './lib/fx.ts'
 	import { adoptLooseTemplates } from './lib/actions.ts'
+	import { keepAwake } from './lib/wakelock.ts'
 	import Icon from './components/Icon.svelte'
 	import Onboarding from './pages/Onboarding.svelte'
 	import Maxes from './pages/Maxes.svelte'
@@ -37,6 +38,8 @@
 	]
 
 	$effect(() => { document.documentElement.dataset.accent = m.settings.accent })
+	// lo schermo resta acceso finché c'è un allenamento in corso (anche ridotto a icona), se l'hai chiesto
+	$effect(() => { keepAwake(m.settings.keepAwake && m.workouts.some((w) => w.isActive)) })
 	// la lingua scelta su un altro dispositivo arriva con la sincronizzazione
 	$effect(() => { const l = m.settings.language; if (l && l !== lang) applyLang(l) })
 	// i giorni di prima delle schede generali vanno in «La mia scheda»

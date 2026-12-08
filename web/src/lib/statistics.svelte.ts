@@ -15,7 +15,7 @@ const digests = $derived.by((): WorkoutDigest[] => {
 	return m.workouts.filter((w) => !w.isActive).map((w) => digestWorkout({
 		id: w.uuid, date: w.dateMs, seconds: w.endedMs ? wkSeconds(w) : 0, volume: w.volume,
 		sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, seconds: s.seconds, distance: s.distance })),
-	}, lookup))
+	}, lookup, m.settings.warmupInStats))
 })
 
 /** Un riassunto per allenamento concluso (dal più recente, come `Model.workouts`). */

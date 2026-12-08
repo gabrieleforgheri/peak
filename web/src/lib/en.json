@@ -973,5 +973,14 @@
   "Nome (EZ, corta…)": "Name (EZ, short…)",
   "Nome della sbarra": "Bar name",
   "Togli la sbarra {0}": "Remove bar {0}",
-  "Usa": "Use"
+  "Usa": "Use",
+  "Conta nel volume e nelle serie dei grafici; mai nei record, nelle medaglie e nelle classifiche.": "Counts in the volume and sets of the charts; never in records, medals or leaderboards.",
+  "Durante l'allenamento lo schermo non si spegne.": "The screen stays on during the workout.",
+  "Impostazioni dell'allenamento": "Workout settings",
+  "Riscaldamento nelle statistiche": "Warm-ups in statistics",
+  "Schermo sempre acceso": "Keep screen on",
+  "Unità di questo macchinario": "Unit for this machine",
+  "Volume del record": "Record volume",
+  "Volume del timer": "Timer volume",
+  "Volume della spunta": "Tick volume"
 }

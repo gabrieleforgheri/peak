@@ -2,7 +2,7 @@
 // Solo sintassi cancellabile: gira sia nel server (Node, type stripping) sia nel client (Vite).
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
-import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure } from './domain.ts'
+import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure, type Unit } from './domain.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
@@ -89,6 +89,8 @@ export interface ExerciseDoc {
   measure?: Measure
   /** Timer di recupero spento per questo macchinario (`restSeconds` 0 continua a voler dire «quello generale»). Assente = acceso. */
   restOff?: true
+  /** Unita' solo per questo macchinario (1.17); assente = quella generale. I pesi restano sempre in kg. */
+  unit?: Unit
 }
 /** `singleArm`: massimale a un braccio, una linea di record a parte (il peso è quello sul singolo manico). */
 export interface RecordDoc { exercise: string; date: string; weight: number; reps: number; note: string; singleArm: boolean }
@@ -202,6 +204,12 @@ export const SETTING_DEFAULTS = {
   warmupSteps: DEFAULT_WARMUP_STEPS.map((s) => ({ ...s })),
   /** Le sbarre su misura (EZ, corta, trap bar...) per il calcolatore dischi (1.11); [] = solo quelle che l'app conosce (la sbarra del macchinario). Al massimo 12. */
   bars: [] as { id: string; name: string; weight: number }[],
+  /** Lo schermo resta acceso durante l'allenamento (dove il browser lo permette). */
+  keepAwake: false,
+  /** Il riscaldamento conta nel volume e nel numero di serie dei grafici (mai nei record, nelle medaglie, nella serie di settimane, nelle classifiche). */
+  warmupInStats: false,
+  /** Volumi 0..100 (`common/sound.ts`): quelli di base danno esattamente i suoni di prima. */
+  timerVolume: 100, checkVolume: 80, recordVolume: 80,
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -224,11 +232,12 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'lengthUnit': return v === 'cm' || v === 'in' ? v : undefined
     case 'accent': return (ACCENTS as readonly unknown[]).includes(v) ? v : undefined
     case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
-    case 'rpeEnabled': case 'supersetScroll':
+    case 'rpeEnabled': case 'supersetScroll': case 'keepAwake': case 'warmupInStats':
       return typeof v === 'boolean' ? v : undefined
     case 'previousFrom': return v === 'any' || v === 'template' ? v : undefined
     case 'restSeconds': return int(v, 15, 600) ?? undefined
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
+    case 'timerVolume': case 'checkVolume': case 'recordVolume': return int(v, 0, 100) ?? undefined
     case 'activeProgram': return v === '' || (typeof v === 'string' && normUuid(v) !== null) ? v : undefined
     case 'language': return v === '' || v === 'it' || v === 'en' ? v : undefined
     case 'weekStart': return v === 'mon' || v === 'sun' || v === 'sat' ? v : undefined
@@ -386,6 +395,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
           muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}),
+          ...(o.unit === 'kg' || o.unit === 'lb' ? { unit: o.unit as Unit } : {}),
         },
       }
     }

@@ -1,23 +1,26 @@
 // Valori derivati per le schermate, nell'unità scelta (kg o lb): riscaldamento, prossimo carico, delta.
 // Il calcolo sta in common/domain.ts; qui si portano i kg sulla griglia dell'unità e si ripassa ai kg alla fine.
 
-import { displayStep, hasOneRm, nextLoad, progressionFor, toDisplay, warmupPlanFor, round2, type Suggestion, type WarmupStep } from '@common/domain.ts'
+import { displayStep, type Unit, hasOneRm, nextLoad, progressionFor, toDisplay, warmupPlanFor, round2, type Suggestion, type WarmupStep } from '@common/domain.ts'
 import type { Ex, Model, Prg, Tpl } from './types.ts'
 
-/** Il passo del macchinario nell'unità scelta. */
-export const stepOf = (ex: { incrementStep: number }, m: Model): number => displayStep(ex.incrementStep, m.settings.unit)
+/** L'unità con cui si legge un macchinario: la sua o quella generale. */
+export const exUnit = (ex: { unit?: Unit }, m: Model): Unit => ex.unit ?? m.settings.unit
+
+/** Il passo del macchinario nell'unità del macchinario. */
+export const stepOf = (ex: { incrementStep: number; unit?: Unit }, m: Model): number => displayStep(ex.incrementStep, exUnit(ex, m))
 
 /** Riscaldamento sul massimale della linea della serie: a una gamba quello a una gamba. Segue i passi delle impostazioni; vuoto per i tipi di misura senza riscaldamento. */
 export function warmupFor(ex: Ex, m: Model, arm = false): WarmupStep[] {
 	const best = arm ? ex.armBest : ex.best
-	return warmupPlanFor(ex.measure, best ? round2(toDisplay(best.weight, m.settings.unit)) : null, stepOf(ex, m), m.settings.warmupSteps)
+	return warmupPlanFor(ex.measure, best ? round2(toDisplay(best.weight, exUnit(ex, m))) : null, stepOf(ex, m), m.settings.warmupSteps)
 }
 
 /** Doppia progressione sull'ultima sessione conclusa; pesi nell'unità scelta. `range`: quello della riga della scheda, al posto di quello delle impostazioni. */
 export function suggestionFor(ex: Ex, m: Model, range?: [number, number]): Suggestion | null {
 	// la doppia progressione è fatta di peso e ripetizioni: gli altri tipi di misura non ne hanno
 	if (!m.settings.progressionEnabled || !hasOneRm(ex.measure)) return null
-	const unit = m.settings.unit
+	const unit = exUnit(ex, m)
 	range ??= [m.settings.repRangeMin, Math.max(m.settings.repRangeMin, m.settings.repRangeMax)]
 	// dove si fa in tutti e due i modi, si propone per la linea dell'ultima serie (a due o a uno), non un miscuglio
 	const lastWork = ex.sets.find((s) => !s.isWarmup)

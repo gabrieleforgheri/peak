@@ -36,6 +36,8 @@ export interface ExerciseDTO {
   measure?: string; records: RecordDTO[]
   /** Timer di recupero spento per questo macchinario; assente = acceso. */
   restOff?: boolean
+  /** Unita' solo per questo macchinario ('kg' | 'lb'); assente = quella generale. */
+  unit?: string
 }
 /** Una serie prevista (stessi nomi del formato di sync); `weight` assente = null. */
 export interface RowDTO { id: string; type: string; weight?: number; repsMin: number; repsMax: number; seconds?: number; distance?: number }
@@ -129,6 +131,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (e.limbs) dto.limbs = e.limbs
       if (e.measure) dto.measure = e.measure
       if (e.restOff) dto.restOff = true
+      if (e.unit) dto.unit = e.unit
       return dto
     })
 
@@ -237,6 +240,7 @@ export function parseBackup(raw: unknown): ParseResult {
       weightDisplay: typeof e.weightDisplay === 'string' ? e.weightDisplay : undefined,
       plateLoaded: e.plateLoaded === true ? true : undefined, perSide: e.perSide === true ? true : undefined,
       limbs: typeof e.limbs === 'string' ? e.limbs : undefined, measure: typeof e.measure === 'string' ? e.measure : undefined, restOff: e.restOff === true ? true : undefined,
+      unit: e.unit === 'kg' || e.unit === 'lb' ? e.unit : undefined,
     })
   }
   /** Righe di scheda del file: tollerante, una riga rotta si scarta (non invalida tutto il backup). */
@@ -433,6 +437,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       ...((LIMBS as readonly unknown[]).includes(ex.limbs) ? { limbs: ex.limbs as Limbs } : {}),
       ...((MEASURES as readonly unknown[]).includes(ex.measure) ? { measure: ex.measure as Measure } : {}),
       ...(ex.restOff === true ? { restOff: true as const } : {}),
+      ...(ex.unit === 'kg' || ex.unit === 'lb' ? { unit: ex.unit } : {}),
     })
     let target = ex.uuid
     let isNew = true

@@ -6,7 +6,7 @@
 	import { columnsOf, effectiveValues, restFor, rowLabels, rowType, tableRows, type Field, type PrevSet, type TickRow, type TRow } from '@common/session.ts'
 	import { addRow, editRow, lastArm, materialize, notesOf, pendingRpeOf, previousOf, previousRowsFor, recordsOfSet, removeRow, setExerciseRest, setNote, setRpe, toggleRow, weightCodec, type NoteLevel, type RowEdit, type Tick } from '../lib/live.ts'
 	import { suggestionFor, stepOf } from '../lib/derive.ts'
-	import { W, clock, fromUnit, hasSides, toUnit, unit } from '../lib/fmt.ts'
+	import { clock, fmtFor, hasSides } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { patchExercise, patchSet } from '../lib/actions.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -30,6 +30,8 @@
 	} = $props()
 
 	type R = TRow<SetItem>
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W, fromUnit, toUnit, unit } = fmtFor(() => ex)
 	const m = $derived(getModel())
 	const active = $derived(wk.isActive)
 

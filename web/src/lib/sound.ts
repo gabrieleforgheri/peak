@@ -13,6 +13,9 @@ import day5 from '../sounds/day5.m4a?url'
 import day6 from '../sounds/day6.m4a?url'
 import day7 from '../sounds/day7.m4a?url'
 
+import { soundGain, type VolumeKind } from '@common/sound.ts'
+import { getModel } from './store.svelte.ts'
+
 /* Effetti sonori (sintetizzati da scripts/make-sounds.mjs). Un solo AudioContext, creato al primo tocco o tasto (iOS Safari non suona prima);
  * i file si decodificano una volta e restano in memoria. Mai un errore: se il suono non si può fare, tace. L'interruttore è di questo
  * dispositivo (Impostazioni → Generale → Suoni) e di base è acceso. */
@@ -21,6 +24,7 @@ export type Sound = 'set' | 'record' | 'finish' | 'streak' | 'goal' | 'medal' | 
 
 const URLS: Record<string, string> = { set, record, finish, streak, goal, medal, remove, day1, day2, day3, day4, day5, day6, day7 }
 const KEY = 'peak.sounds'
+const VOLUME_OF: Record<string, VolumeKind | undefined> = { set: 'check', record: 'record' }
 
 let ctx: AudioContext | null = null
 let master: GainNode | null = null
@@ -73,7 +77,14 @@ function start(name: string): void {
 		if (!buffer) return
 		const src = ctx.createBufferSource()
 		src.buffer = buffer
-		src.connect(master)
+		// spunta e record hanno il loro volume (impostazioni); gli altri restano al volume generale
+		const kind = VOLUME_OF[name]
+		if (kind) {
+			const g = ctx.createGain()
+			g.gain.value = soundGain(kind, getModel().settings[`${kind}Volume`])
+			src.connect(g)
+			g.connect(ctx.destination)
+		} else src.connect(master)
 		src.start()
 	} catch { /* mai un errore per un suono */ }
 }

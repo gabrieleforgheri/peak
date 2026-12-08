@@ -4,7 +4,7 @@
 		import { patchExercise } from '../lib/actions.ts'
 	import { exMatches } from '../lib/catalog.ts'
 	import { deltaOf, warmupFor } from '../lib/derive.ts'
-	import { GROUP_NAMES, W, delta, relDay, unit } from '../lib/fmt.ts'
+	import { GROUP_NAMES, W, delta, relDay, unitOf } from '../lib/fmt.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -42,7 +42,7 @@
 	function sub(ex: Ex): string {
 		if (!ex.best) return t('Nessun massimale')
 		const w = warmupFor(ex, m)[0]
-		const first = w ? `${t('Risc.')} ${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(w.weight)} ${unit()} · ` : ''
+		const first = w ? `${t('Risc.')} ${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(w.weight)} ${unitOf(ex)} · ` : ''
 		return first + relDay(ex.best.date)
 	}
 </script>
@@ -86,7 +86,7 @@
 						</div>
 						{#if ex.best}
 							<div style="text-align:right">
-								<div class="num" style="font-weight:800;font-size:19px">{W(ex.best.weight, false)} <span class="small muted" style="font-weight:600">{unit()} × {ex.best.reps}</span></div>
+								<div class="num" style="font-weight:800;font-size:19px">{W(ex.best.weight, false, unitOf(ex))} <span class="small muted" style="font-weight:600">{unitOf(ex)} × {ex.best.reps}</span></div>
 								{#if deltaOf(ex) !== null}<span class="badge pos">{delta(deltaOf(ex)!)}</span>{/if}
 							</div>
 						{/if}

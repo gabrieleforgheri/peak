@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { liveRecords } from './live-records.ts'
 import { nearestLoadable, warmupPlanFor, type Measure, type Perf, type WarmupSetting } from './domain.ts'
+import { digestWorkout } from './statistics.ts'
+import { soundGain, type VolumeKind } from './sound.ts'
 import { editTimes, endPause, startPause, workoutSeconds, type TimeSpan } from './stats.ts'
 
 const load = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -46,4 +48,18 @@ test('riscaldamento: i passi, la griglia del macchinario, la sbarra e il tipo di
 // ---- 1.11 dischi ----
 test('dischi: il peso montabile piu\' vicino quando quello esatto non si puo\' fare', () => {
   for (const c of load('plates').nearest) assert.deepEqual(nearestLoadable(c.total, c.bar, c.plates), c.expected, c.name)
+})
+
+// ---- 1.17 impostazioni dall'allenamento ----
+test('suoni: i volumi di base danno i guadagni di prima', () => {
+  for (const c of load('sound').gains) assert.equal(soundGain(c.kind as VolumeKind, c.volume as number), c.expected, c.name)
+})
+test('riscaldamento nelle statistiche: solo volume e serie dei grafici, mai il miglior valore', () => {
+  const fx = load('warmup-stats')
+  const lk = { musclesOf: (e: string) => fx.exercises[e].muscles, groupOf: (e: string) => fx.exercises[e].group, measureOf: () => undefined }
+  const w = { id: fx.workout.id, date: Date.parse(fx.workout.at), seconds: fx.workout.seconds, sets: fx.workout.sets.map((s: object) => ({ isWarmup: false, ...s })) }
+  for (const c of fx.cases) {
+    const { id: _i, date: _d, day: _y, seconds: _s, ...got } = digestWorkout(w, lk, c.warmupInStats)
+    assert.deepEqual(got, c.expected, c.name)
+  }
 })

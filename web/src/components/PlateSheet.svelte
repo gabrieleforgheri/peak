@@ -3,7 +3,7 @@
 	import { suggestedGlyph } from '@common/glyph.ts'
 	import { setSetting } from '../lib/actions.ts'
 	import { stepOf } from '../lib/derive.ts'
-	import { fromUnit, toUnit, unit } from '../lib/fmt.ts'
+	import { fmtFor } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { getModel } from '../lib/store.svelte.ts'
 	import type { Ex } from '../lib/types.ts'
@@ -19,6 +19,7 @@
 	 */
 	let { ex, kg, onuse, onclose }: { ex: Ex; kg: number | null; onuse: (kg: number) => void; onclose: () => void } = $props()
 	const m = $derived(getModel())
+	const { fromUnit, toUnit, unit } = fmtFor(() => ex)
 	const nf = (v: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(v)
 
 	const exBarKg = ex.barWeight ?? defaultBarWeightFor(ex.glyphName ?? suggestedGlyph(ex.name, ex.muscleGroup), ex.name)
@@ -31,7 +32,7 @@
 	])
 	let barId = $state(mode?.bar && exBarKg > 0 ? 'ex' : 'none')
 	const bar = $derived(toUnit((bars.find((b) => b.id === barId) ?? bars[0]!).kg))
-	const plates = $derived(m.settings.availablePlates.map((p) => round2(toDisplay(p, m.settings.unit))))
+	const plates = $derived(m.settings.availablePlates.map((p) => round2(toDisplay(p, ex.unit ?? m.settings.unit))))
 
 	let total = $state(kg ? toUnit(kg) : 0)
 	const near = $derived(nearestLoadable(total, bar, plates))
@@ -96,7 +97,7 @@
 			{/if}
 		</div>
 
-		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Dischi disponibili')}</span><PlateChips /></div>
+		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Dischi disponibili')}</span><PlateChips unit={unit()} /></div>
 	</div>
 </Sheet>
 

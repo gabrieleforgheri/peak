@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { hasOneRm, oneRepMax } from '@common/domain.ts'
-	import { GROUP_NAMES, W, dateLong, delta, toUnit, unit } from '../lib/fmt.ts'
+	import { GROUP_NAMES, W, dateLong, delta, toUnit, unitOf } from '../lib/fmt.ts'
 	import { deltaOf } from '../lib/derive.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { back } from '../lib/router.svelte.ts'
@@ -70,16 +70,16 @@
 								<span class="badge" style="color:var(--{ex.muscleGroup});background:color-mix(in srgb, var(--{ex.muscleGroup}) 16%, transparent)">{GROUP_NAMES[ex.muscleGroup]}</span>
 								{#if ex.limbs === 'one'}<span class="badge">{ex.muscleGroup === 'gambe' ? t('Una gamba') : t('Un braccio')}</span>{/if}
 								{#if ex.perSide}<span class="badge">{t('Per lato')}</span>{/if}
-								{#if (ex.barWeight ?? 0) > 0}<span class="badge">{t('Sbarra')} {nf(toUnit(ex.barWeight))} {unit()}</span>{/if}
+								{#if (ex.barWeight ?? 0) > 0}<span class="badge">{t('Sbarra')} {nf(toUnit(ex.barWeight, unitOf(ex)))} {unitOf(ex)}</span>{/if}
 								{#if (ex.barWeight ?? 0) > 0 && ex.weightDisplay === 'relative' && !ex.perSide}<span class="badge">{t('Dischi')}</span>{/if}
 								{#if ex.best?.isAuto}<span class="badge">{t('da allenamento')}</span>{/if}
 							</div>
 							{#if ex.best}
-								<div class="big num" style="margin-top:6px">{W(ex.best.weight, false)}<span class="mid muted"> {unit()} × {ex.best.reps}</span></div>
+								<div class="big num" style="margin-top:6px">{W(ex.best.weight, false, unitOf(ex))}<span class="mid muted"> {unitOf(ex)} × {ex.best.reps}</span></div>
 								<div class="small muted">{dateLong(ex.best.date)}
 									{#if deltaOf(ex) !== null}<span class="badge pos" style="margin-left:6px">{delta(deltaOf(ex)!)}</span>{/if}
 								</div>
-								{#if ex.best.reps > 1 && hasOneRm(ex.measure)}<div class="small muted">≈ {W(oneRepMax(ex.best.weight, ex.best.reps))} {t('di 1RM stimato')}</div>{/if}
+								{#if ex.best.reps > 1 && hasOneRm(ex.measure)}<div class="small muted">≈ {W(oneRepMax(ex.best.weight, ex.best.reps), true, unitOf(ex))} {t('di 1RM stimato')}</div>{/if}
 							{:else}
 								<div class="mid" style="margin-top:6px">{t('Nessun massimale')}</div>
 							{/if}

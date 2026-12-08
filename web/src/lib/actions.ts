@@ -263,6 +263,14 @@ export function patchExercise(id: string, patch: Partial<ExerciseDoc>) {
 	if (d) put('exercise', id, { ...d, ...patch })
 }
 
+/** kg o lb solo per questo macchinario (1.17); `undefined` torna all'unita' generale. I pesi restano in kg. */
+export function setExerciseUnit(id: string, unit: Unit | undefined) {
+	const d = docOf('exercise', id)
+	if (!d) return
+	const { unit: _u, ...rest } = d
+	put('exercise', id, unit ? { ...rest, unit } : rest)
+}
+
 /** Elimina il macchinario e i suoi massimali; le serie restano negli allenamenti ("Esercizio rimosso"). */
 export function deleteExercise(id: string) {
 	batch(() => {

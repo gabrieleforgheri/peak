@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { ManualMax } from '@common/exercise-stats.ts'
 	import { onMount, type Snippet } from 'svelte'
-	import { W, sideText, unit } from '../lib/fmt.ts'
+	import { fmtFor, sideText } from '../lib/fmt.ts'
 	import { exSets } from '../lib/exstats.ts'
 	import { stepOf, suggestionFor, warmupFor } from '../lib/derive.ts'
 	import { locale, t } from '../lib/i18n.ts'
@@ -16,6 +16,8 @@
 
 	/** La scheda Riepilogo: a sinistra il massimale (`top`), l'andamento e cosa fare, a destra record e ripetizioni. */
 	let { ex, m, top }: { ex: Ex; m: Model; top: Snippet } = $props()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W, unit } = fmtFor(() => ex)
 
 	// la linea a un braccio è separata: dove il macchinario si fa nei due modi e c'è qualcosa a un braccio, un selettore
 	let arm = $state(false)

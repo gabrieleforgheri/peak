@@ -192,6 +192,27 @@ test('fase 1: allenamento, pause: paused 0..172800 intero, pausedAt data; assent
   for (const [o, f] of [[{ paused: -1 }, 'paused'], [{ paused: 172_801 }, 'paused'], [{ paused: 1.5 }, 'paused'], [{ paused: '5' }, 'paused'], [{ pausedAt: 'ieri' }, 'pausedAt']] as const) assert.deepEqual(data(o), { error: f }, JSON.stringify(o))
 })
 
+test('fase 1: esercizio, unit solo kg o lb; altro torna assente', () => {
+  const ex = { name: 'Trazioni', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (v: unknown) => (parseDoc('exercise', U(1), { ...ex, unit: v }) as unknown as { data: Record<string, unknown> }).data
+  assert.equal(data('lb').unit, 'lb')
+  assert.equal(data('kg').unit, 'kg')
+  for (const v of ['', 'oz', 1, null, undefined]) assert.ok(!('unit' in data(v)), String(v))
+})
+
+test('fase 1: impostazioni keepAwake, warmupInStats e volumi con i valori di base', () => {
+  assert.deepEqual([SETTING_DEFAULTS.keepAwake, SETTING_DEFAULTS.warmupInStats, SETTING_DEFAULTS.timerVolume, SETTING_DEFAULTS.checkVolume, SETTING_DEFAULTS.recordVolume], [false, false, 100, 80, 80])
+  const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })
+  assert.equal(v('keepAwake', true).data!.value, true)
+  assert.equal(v('warmupInStats', true).data!.value, true)
+  for (const k of ['timerVolume', 'checkVolume', 'recordVolume']) {
+    assert.equal(v(k, 0).data!.value, 0, k)
+    assert.equal(v(k, 100).data!.value, 100, k)
+    for (const bad of [-1, 101, 50.5, '50', null]) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
+  }
+  for (const k of ['keepAwake', 'warmupInStats']) assert.deepEqual(v(k, 1), { error: 'value' }, k)
+})
+
 test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro valore di base', () => {
   assert.deepEqual([SETTING_DEFAULTS.rpeEnabled, SETTING_DEFAULTS.previousFrom, SETTING_DEFAULTS.supersetScroll], [false, 'any', true])
   const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })
