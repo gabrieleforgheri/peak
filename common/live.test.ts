@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { liveRecords } from './live-records.ts'
-import type { Perf } from './domain.ts'
+import { warmupPlanFor, type Measure, type Perf, type WarmupSetting } from './domain.ts'
 import { editTimes, endPause, startPause, workoutSeconds, type TimeSpan } from './stats.ts'
 
 const load = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -33,4 +33,12 @@ test('modifica di inizio e durata', () => {
 // ---- 1.15 record in diretta ----
 test('record in diretta: i tipi battuti, nessuno la prima volta', () => {
   for (const c of load('live-records').kinds) assert.deepEqual(liveRecords(c.measure, c.p as Perf, c.prior as Perf[]), c.expected, c.name)
+})
+
+// ---- 1.10 riscaldamento ----
+test('riscaldamento: i passi, la griglia del macchinario, la sbarra e il tipo di misura', () => {
+  for (const c of load('warmup').plans) {
+    const got = warmupPlanFor(c.measure as Measure | undefined, c.base, c.step, c.steps as WarmupSetting[] | undefined, c.bar ?? 0).map((s) => ({ percent: Math.round(s.percent * 100), reps: s.reps, weight: s.weight }))
+    assert.deepEqual(got, c.expected, c.name)
+  }
 })

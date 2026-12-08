@@ -96,8 +96,6 @@ export function bestOf<T extends Perf & { date: number }>(records: T[], measure?
 
 // ---- riscaldamento -----------------------------------------------------------------------------
 
-export const WARMUP_RAMP: readonly (readonly [number, number])[] = [[0.4, 10], [0.6, 6], [0.8, 3]]
-
 const roundHalfAway = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x))
 
 /** Il peso della griglia `anchor − n·step` più vicino a `weight`, mai ≤ 0. */
@@ -187,16 +185,35 @@ export function switchArm(
 
 export interface WarmupStep { percent: number; reps: number; weight: number }
 
-export function warmupPlan(base: number | null | undefined, step: number): WarmupStep[] {
+/** Un passo del riscaldamento come lo scrive l'utente (impostazione `warmupSteps`): percentuale 0..100 del carico di arrivo (0 = la sbarra vuota) e ripetizioni. */
+export interface WarmupSetting { percent: number; reps: number }
+/** I passi di sempre: 40, 60 e 80 %. */
+export const DEFAULT_WARMUP_STEPS: readonly WarmupSetting[] = [{ percent: 40, reps: 10 }, { percent: 60, reps: 6 }, { percent: 80, reps: 3 }]
+export const MAX_WARMUP_STEPS = 8
+
+/** Il riscaldamento ha senso dove il peso e' il carico: peso x ripetizioni e zavorra. Per gli altri tipi di misura non si propone. */
+export const hasWarmup = (measure: Measure | undefined): boolean => measure === undefined || measure === 'weighted'
+
+/**
+ * Il riscaldamento per arrivare a `base`: per ogni passo il peso della griglia del macchinario (`nearest`, ancorata a `base`) vicino alla percentuale,
+ * senza doppioni e sempre sotto il carico di arrivo. Con una sbarra (`bar` > 0) non si scende sotto la sbarra, e lo 0 % e' la sbarra vuota.
+ * `steps` assente = i passi di sempre. Pesi nell'unita' di `base`. Fixture: fixtures/warmup.json.
+ */
+export function warmupPlan(base: number | null | undefined, step: number, steps: readonly WarmupSetting[] = DEFAULT_WARMUP_STEPS, bar = 0): WarmupStep[] {
   if (!base || !(base > 0)) return []
-  // con basi piccole e passi grandi i pesi si ripetono o arrivano al carico vero: quelli non servono come riscaldamento
   const out: WarmupStep[] = []
-  for (const [percent, reps] of WARMUP_RAMP) {
-    const weight = nearest(base * percent, base, step)
-    if (weight < base && !out.some((s) => s.weight === weight)) out.push({ percent, reps, weight })
+  for (const { percent, reps } of steps) {
+    let weight = percent > 0 ? nearest(base * percent / 100, base, step) : bar
+    if (bar > 0 && weight < bar) weight = bar
+    // con basi piccole e passi grandi i pesi si ripetono o arrivano al carico vero: quelli non servono come riscaldamento
+    if (weight > 0 && weight < base && !out.some((s) => s.weight === weight)) out.push({ percent: percent / 100, reps, weight })
   }
   return out
 }
+
+/** Come `warmupPlan`, ma vuoto per i tipi di misura senza riscaldamento. */
+export const warmupPlanFor = (measure: Measure | undefined, base: number | null | undefined, step: number, steps?: readonly WarmupSetting[], bar = 0): WarmupStep[] =>
+  hasWarmup(measure) ? warmupPlan(base, step, steps, bar) : []
 
 // ---- doppia progressione -----------------------------------------------------------------------------
 

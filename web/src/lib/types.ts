@@ -52,6 +52,7 @@ export interface Settings {
 	sex: '' | 'm' | 'f'; birthYear: number
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
+	warmupSteps: { percent: number; reps: number }[]
 }
 export interface Model {
 	exercises: Ex[]

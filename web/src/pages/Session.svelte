@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte'
 	import type { MuscleGroup } from '@common/docs.ts'
+	import { hasWarmup } from '@common/domain.ts'
 	import type { Muscle } from '@common/muscle-info.ts'
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
 	import { deleteSet, deleteWorkout, endWorkout, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
@@ -27,6 +28,7 @@
 	import Sheet from '../components/Sheet.svelte'
 	import SupersetSheet from '../components/SupersetSheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
+	import WarmupSheet from '../components/WarmupSheet.svelte'
 	import { R } from '../lib/timer.svelte.ts'
 	import { GROUP_NAMES } from '../lib/fmt.ts'
 
@@ -50,6 +52,7 @@
 	let muscleDetailFor = $state<Ex | null>(null)
 	let replacing = $state<Ex | null>(null)
 	let supersetFor = $state<Ex | null>(null)
+	let warmingFor = $state<Ex | null>(null)
 	let reordering = $state(false)
 	let savingTemplate = $state(false)
 	let note = $state('')
@@ -204,6 +207,7 @@
 	<Sheet title={ex.name} onclose={() => (menuFor = null)}>
 		<div class="stack">
 			<button class="btn block" onclick={() => { const id = menuFor!.uuid; menuFor = null; go('macchinari/' + id) }}><Icon name="machine" size={18} />{t('Vedi macchinario')}</button>
+			{#if hasWarmup(ex.measure)}<button class="btn block" onclick={() => { warmingFor = ex; menuFor = null }}><Icon name="flame" size={18} />{t('Aggiungi riscaldamento')}</button>{/if}
 			<button class="btn block" onclick={() => { supersetFor = ex; menuFor = null }}><Icon name="repeat" size={18} />{inSs ? t('Superset') : t('Aggiungi a superset')}</button>
 			{#if items.length > 1}<button class="btn block" onclick={() => { reordering = true; menuFor = null }}><Icon name="list" size={18} />{t('Riordina')}</button>{/if}
 			<button class="btn block" onclick={() => askReplace(ex)}><Icon name="repeat" size={18} />{t('Sostituisci')}</button>
@@ -211,6 +215,7 @@
 		</div>
 	</Sheet>
 {/if}
+{#if warmingFor && wk}<WarmupSheet {wk} ex={warmingFor} onclose={() => (warmingFor = null)} />{/if}
 {#if supersetFor && wk}
 	<SupersetSheet exercise={supersetFor.uuid} {items} onjoin={(ids) => setSuperset(wk.uuid, ids)} onleave={() => clearSuperset(wk.uuid, supersetFor!.uuid)} onclose={() => (supersetFor = null)} />
 {/if}

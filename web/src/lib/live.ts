@@ -231,6 +231,29 @@ export function setRpe(wkId: string, exercise: string, rowId: string, rpe: numbe
 	if (id) savePendingRpe(id, rpe)
 }
 
+// ---- riscaldamento inserito in un colpo (1.10) -------------------------------------------------------------------------------
+
+/** Il carico di arrivo proposto: il peso della prima riga di lavoro (fatta o prevista), altrimenti l'ultima volta, altrimenti il massimale. In kg, null se non c'e' niente. */
+export function warmupTarget(wk: Wk, ex: Ex): number | null {
+	const c = ctx(wk.uuid, ex.uuid)
+	const first = c?.trows.find((r) => rowType(r) !== 'warmup')
+	const own = first ? (first.set ? first.set.weight : first.row?.weight ?? null) : null
+	if (own && own > 0) return own
+	const last = previousOf(wk, ex).find((s) => !s.isWarmup)
+	return last && last.weight > 0 ? last.weight : ex.best && ex.best.weight > 0 ? ex.best.weight : null
+}
+
+/** Mette le serie di riscaldamento (peso in kg, ripetizioni) in cima alla tabella dell'esercizio; in un allenamento concluso no. Dice quante ne ha messe. */
+export function insertWarmup(wkId: string, exercise: string, steps: { weight: number; reps: number }[]): number {
+	const c = ctx(wkId, exercise)
+	if (!c || !c.wk.isActive) return 0
+	const base = c.item.rows ? c.item.rows : convertRows(c.item, c.sets)
+	const add: PlanRow[] = steps.slice(0, Math.max(0, MAX_ROWS - base.length)).map((s) => ({ id: newUuid(), type: 'warmup', weight: s.weight, repsMin: s.reps, repsMax: s.reps }))
+	if (!add.length) return 0
+	savePlan(c.wk, c.items, exercise, withRows(c.item, [...add, ...base]))
+	return add.length
+}
+
 // ---- aggiungere e togliere righe ---------------------------------------------------------------------------------------------
 
 /** Una riga in più in fondo, con i valori dell'ultima serie di lavoro (in grigio: si spuntano o si cambiano). In un allenamento concluso si usa il foglio della serie. */

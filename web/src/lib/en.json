@@ -949,5 +949,19 @@
   "Volume della serie": "Set volume",
   "Distanza": "Distance",
   "Nuovo record": "New record",
-  "record": "record"
+  "record": "record",
+  "Aggiungi riscaldamento": "Add warm-up",
+  "Anteprima": "Preview",
+  "Con questo peso e questi passi non serve riscaldamento.": "With this weight and these steps no warm-up is needed.",
+  "Inserisci": "Insert",
+  "Non c'è posto per altre righe.": "No room for more rows.",
+  "Passi del riscaldamento": "Warm-up steps",
+  "Passo": "Step",
+  "Percentuale": "Percentage",
+  "Peso di arrivo": "Target weight",
+  "Ripristina 40, 60 e 80 %": "Reset to 40, 60 and 80 %",
+  "Scrivi il peso con cui vuoi arrivare.": "Type the weight you want to reach.",
+  "Togli il passo": "Remove step",
+  "rip": "reps",
+  "solo dischi": "plates only"
 }

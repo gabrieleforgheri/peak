@@ -2,7 +2,7 @@
 // Solo sintassi cancellabile: gira sia nel server (Node, type stripping) sia nel client (Vite).
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
-import { LIMBS, MEASURES, type Limbs, type Measure } from './domain.ts'
+import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure } from './domain.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
 export type MuscleGroup = (typeof MUSCLE_GROUPS)[number]
@@ -198,6 +198,8 @@ export const SETTING_DEFAULTS = {
   previousFrom: 'any',
   /** Dopo la spunta di un superset la pagina scorre da sola all'esercizio successivo del gruppo. */
   supersetScroll: true,
+  /** I passi del riscaldamento inserito in un colpo (1.10): percentuale del carico di arrivo (0 = sbarra vuota) e ripetizioni; di base 40, 60 e 80 %. */
+  warmupSteps: DEFAULT_WARMUP_STEPS.map((s) => ({ ...s })),
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -233,6 +235,9 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'birthYear': return v === 0 || int(v, 1900, 2025) !== null ? v : undefined
     case 'tourSeen': return int(v, 1, 10) ?? undefined
     case 'repRangeMin': case 'repRangeMax': return int(v, 1, 30) ?? undefined
+    case 'warmupSteps':
+      return Array.isArray(v) && v.length <= MAX_WARMUP_STEPS && v.every((x) => typeof x === 'object' && x !== null && int((x as Record<string, unknown>).percent, 0, 100) !== null && int((x as Record<string, unknown>).reps, 1, 50) !== null)
+        ? v.map((x: { percent: number; reps: number }) => ({ percent: x.percent, reps: x.reps })) : undefined
     case 'availablePlates':
       return Array.isArray(v) && v.length <= 20 && v.every((p) => num(p, 0.01, 100) !== null) ? v : undefined
     default: return undefined

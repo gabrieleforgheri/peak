@@ -1,0 +1,18 @@
+{
+  "plans": [
+    { "name": "40, 60 e 80 % di sempre", "base": 100, "step": 5, "expected": [{ "percent": 40, "reps": 10, "weight": 40 }, { "percent": 60, "reps": 6, "weight": 60 }, { "percent": 80, "reps": 3, "weight": 80 }] },
+    { "name": "passo piccolo: stessa griglia", "base": 100, "step": 2.5, "expected": [{ "percent": 40, "reps": 10, "weight": 40 }, { "percent": 60, "reps": 6, "weight": 60 }, { "percent": 80, "reps": 3, "weight": 80 }] },
+    { "name": "base piccola e passo grande: i pesi uguali o al carico vero cadono", "base": 10, "step": 5, "expected": [{ "percent": 40, "reps": 10, "weight": 5 }] },
+    { "name": "passi propri con sbarra: 0 % e' la sbarra vuota", "base": 100, "step": 2.5, "steps": [{ "percent": 0, "reps": 10 }, { "percent": 50, "reps": 8 }, { "percent": 75, "reps": 5 }], "bar": 20, "expected": [{ "percent": 0, "reps": 10, "weight": 20 }, { "percent": 50, "reps": 8, "weight": 50 }, { "percent": 75, "reps": 5, "weight": 75 }] },
+    { "name": "la sbarra e' il minimo", "base": 50, "step": 2.5, "bar": 20, "expected": [{ "percent": 40, "reps": 10, "weight": 20 }, { "percent": 60, "reps": 6, "weight": 30 }, { "percent": 80, "reps": 3, "weight": 40 }] },
+    { "name": "sotto la sbarra si sale alla sbarra, il resto resta sulla griglia", "base": 40, "step": 2.5, "bar": 20, "expected": [{ "percent": 40, "reps": 10, "weight": 20 }, { "percent": 60, "reps": 6, "weight": 25 }, { "percent": 80, "reps": 3, "weight": 32.5 }] },
+    { "name": "due passi allo stesso peso: uno", "base": 100, "step": 5, "steps": [{ "percent": 50, "reps": 8 }, { "percent": 50, "reps": 6 }], "expected": [{ "percent": 50, "reps": 8, "weight": 50 }] },
+    { "name": "100 % e 0 % senza sbarra: niente", "base": 100, "step": 5, "steps": [{ "percent": 100, "reps": 1 }, { "percent": 0, "reps": 10 }], "expected": [] },
+    { "name": "con aiuto: nessun riscaldamento", "measure": "assisted", "base": 100, "step": 5, "expected": [] },
+    { "name": "zavorra: come il peso e ripetizioni", "measure": "weighted", "base": 100, "step": 5, "expected": [{ "percent": 40, "reps": 10, "weight": 40 }, { "percent": 60, "reps": 6, "weight": 60 }, { "percent": 80, "reps": 3, "weight": 80 }] },
+    { "name": "durata: nessun riscaldamento", "measure": "duration", "base": 100, "step": 5, "expected": [] },
+    { "name": "senza carico di arrivo: niente", "base": null, "step": 5, "expected": [] },
+    { "name": "nessun passo: niente", "base": 100, "step": 5, "steps": [], "expected": [] },
+    { "name": "passo di macchinario strano: la griglia e' ancorata al carico di arrivo", "base": 45, "step": 2.27, "expected": [{ "percent": 40, "reps": 10, "weight": 17.76 }, { "percent": 60, "reps": 6, "weight": 26.84 }, { "percent": 80, "reps": 3, "weight": 35.92 }] }
+  ]
+}

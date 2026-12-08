@@ -201,6 +201,16 @@ test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro 
   for (const [k, bad] of [['rpeEnabled', 'sì'], ['supersetScroll', 1], ['previousFrom', 'altro'], ['previousFrom', '']] as const) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
 })
 
+test('fase 1: impostazione warmupSteps: fino a 8 passi, percentuale 0..100 e ripetizioni 1..50; di base 40, 60 e 80 %', () => {
+  assert.deepEqual(SETTING_DEFAULTS.warmupSteps, [{ percent: 40, reps: 10 }, { percent: 60, reps: 6 }, { percent: 80, reps: 3 }])
+  const v = (value: unknown) => (parseDoc('setting', 'warmupSteps', { value }) as { data?: { value: unknown }; error?: string })
+  assert.deepEqual(v([{ percent: 0, reps: 10 }, { percent: 100, reps: 1, extra: 1 }]).data!.value, [{ percent: 0, reps: 10 }, { percent: 100, reps: 1 }])
+  assert.deepEqual(v([]).data!.value, [])
+  const eight = Array.from({ length: 8 }, () => ({ percent: 50, reps: 5 }))
+  assert.equal((v(eight).data!.value as unknown[]).length, 8)
+  for (const bad of [[...eight, { percent: 50, reps: 5 }], [{ percent: 101, reps: 5 }], [{ percent: -1, reps: 5 }], [{ percent: 50, reps: 0 }], [{ percent: 50, reps: 51 }], [{ percent: 50.5, reps: 5 }], [{ percent: 50 }], [5], 'x', null]) assert.deepEqual(v(bad), { error: 'value' }, JSON.stringify(bad))
+})
+
 test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {
   const old = { date: '2026-10-01T08:00:00Z', endedAt: null, note: '', name: '', focus: '' }
   for (const k of ['workout', 'exercise', 'template', 'set', 'record'] as const) {
