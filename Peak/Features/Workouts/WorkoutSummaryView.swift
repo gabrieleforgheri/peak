@@ -190,7 +190,8 @@ struct WorkoutSummaryView: View {
     // MARK: - Pezzi
 
     private func weekCard(_ snap: Snapshot) -> some View {
-        let letters = ["L", "M", "M", "G", "V", "S", "D"]
+        let symbols = Calendar.current.veryShortStandaloneWeekdaySymbols // da domenica
+        let letters = (1...7).map { symbols[$0 % 7] }
         let order = snap.days.sorted()
         let reached = snap.thisWeek >= snap.goal
         // se è stato questo allenamento a raggiungerlo, la scritta cambia al momento della festa

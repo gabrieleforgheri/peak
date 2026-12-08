@@ -220,7 +220,6 @@ struct OnboardingView: View {
         }
         .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
         .frame(maxWidth: colW)
         .frame(maxWidth: .infinity)
         .padding(.horizontal, 24)

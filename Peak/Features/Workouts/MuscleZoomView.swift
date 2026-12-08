@@ -100,7 +100,7 @@ struct MuscleZoomView: View {
                 )
                 .onChange(of: proxy.size, initial: true) { _, new in size = new }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(muscles.map(\.title).joined(separator: ", "))
+                .accessibilityLabel(muscles.map(\.title.tr).joined(separator: ", "))
             }
             // all'apertura, cambiando lato o dimensione: inquadra i muscoli di quel lato (senza, il corpo intero)
             .onChange(of: size, initial: true) { _, _ in cam = target(whole: false) }

@@ -152,7 +152,7 @@ struct WorkoutSessionView: View {
                                 templateItem: template?.items.first { $0.exercise == item.exercise },
                                 hasTemplate: template != nil,
                                 tourFirst: item.exercise == list.first?.exercise,
-                                isCurrent: exercise.persistentModelID == currentExerciseID,
+                                isCurrent: workout.isActive && exercise.persistentModelID == currentExerciseID,
                                 recordSet: recordSet,
                                 recordTick: recordTick,
                                 liveRecords: liveRecordSets,

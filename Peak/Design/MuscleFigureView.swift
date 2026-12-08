@@ -52,7 +52,7 @@ struct MuscleFigureView: View {
         // lo zoom ritaglia: ciò che sta fuori dalla zona che lavora non deve sbordare sul resto
         .clipped()
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(muscles.map(\.title).joined(separator: ", "))
+        .accessibilityLabel(muscles.map(\.title.tr).joined(separator: ", "))
     }
 
     private var skin: LinearGradient {
