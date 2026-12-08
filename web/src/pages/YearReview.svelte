@@ -41,7 +41,7 @@
 	const colorOf = (mu: string) => `var(--cat-${MUSCLES.indexOf(mu as Muscle) + 1})`
 	const best = $derived(r.bestMonth ? r.months.find((x) => x.month === r.bestMonth)! : null)
 	const bestName = $derived(r.bestMonth ? cap(monthLong.format(localDate(`${r.bestMonth}-01`))) : '')
-	const streakText = $derived(r.streak ? t('dal {0} al {1}', weekShort.format(localDate(r.streak.from)), weekShort.format(localDate(r.streak.to))) : '')
+	const streakText = $derived(r.streak && r.streak.weeks > 1 ? t('dal {0} al {1}', weekShort.format(localDate(r.streak.from)), weekShort.format(localDate(r.streak.to))) : '')
 	const muscleList = $derived(Object.entries(r.muscles).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => ({ id, n })))
 	const mtop = $derived(Math.max(1, ...muscleList.map((x) => x.n)))
 	const top = $derived(r.exercises.flatMap((x) => { const ex = m.exById.get(x.exercise); return ex ? [{ ...x, ex }] : [] }))
@@ -82,7 +82,7 @@
 		const top = Math.max(1, ...r.months.map(pick)), gap = 14, w = (box.w - gap * 11) / 12, h = box.h - 30
 		r.months.forEach((b, i) => {
 			const v = pick(b), bh = v ? Math.max(8, (v / top) * h) : 6
-			ctx.fillStyle = b.month === mark ? p.accent : p.stroke
+			ctx.fillStyle = (mark === null ? v > 0 : b.month === mark) ? p.accent : p.stroke
 			ctx.beginPath(); ctx.roundRect(box.x + i * (w + gap), box.y + h - bh, w, bh, 8); ctx.fill()
 		})
 	}
@@ -147,13 +147,13 @@
 						<div class="kicker">{t('Costanza')}</div>
 						<div class="huge">{r.trainedDays}</div>
 						<div class="big">{tn(r.trainedDays, 'giorno di allenamento', 'giorni di allenamento')}</div>
-						{#if r.streak}<p class="muted">{tn(r.streak.weeks, 'Al massimo 1 settimana di fila', 'Al massimo {0} settimane di fila')}, {streakText}</p>{/if}
-						<div class="bars"><MonthBars months={r.months.map((x) => ({ month: x.month, value: x.workouts }))} selected="" format={(n) => String(Math.round(n))} label={t('Allenamenti per mese')} /></div>
+						{#if r.streak}<p class="muted">{tn(r.streak.weeks, 'Al massimo 1 settimana di fila', 'Al massimo {0} settimane di fila')}{streakText ? `, ${streakText}` : ''}</p>{/if}
+						<div class="mbars"><MonthBars months={r.months.map((x) => ({ month: x.month, value: x.workouts }))} selected="" format={(n) => String(Math.round(n))} label={t('Allenamenti per mese')} /></div>
 					{:else if kind === 'best'}
 						<div class="kicker">{t('Il mese migliore')}</div>
 						<div class="huge small">{bestName}</div>
 						{#if best}<div class="big num">{tn(best.workouts, '1 allenamento', '{0} allenamenti')}</div><p class="muted">{V(best.volume)} · {duration(best.seconds)}</p>{/if}
-						<div class="bars"><MonthBars months={r.months.map((x) => ({ month: x.month, value: x.workouts }))} selected={r.bestMonth ?? ''} format={(n) => String(Math.round(n))} label={t('Allenamenti per mese')} /></div>
+						<div class="mbars"><MonthBars months={r.months.map((x) => ({ month: x.month, value: x.workouts }))} selected={r.bestMonth ?? ''} format={(n) => String(Math.round(n))} label={t('Allenamenti per mese')} /></div>
 					{:else if kind === 'muscles'}
 						<div class="kicker">{t('Dove è andato il lavoro')}</div>
 						<Radar {axes} current={MUSCLE_GROUPS.map((g) => r.groups[g])} colors={MUSCLE_GROUPS.map((g) => `var(--${g})`)} label={t('Serie per gruppo muscolare')} summary={radarSummary} />
@@ -193,7 +193,7 @@
 	.prog i { flex: 1; height: var(--s-xs); border-radius: var(--s-xs); background: var(--card-strong); transition: background-color var(--dur-2) var(--ease-out); }
 	.prog i.done { background: var(--accent); }
 	.head { display: flex; align-items: center; justify-content: space-between; margin: var(--s-s) 0; }
-	.stage { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; width: 100%; max-width: 560px; margin: 0 auto; }
+	.stage { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; display: flex; align-items: safe center; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; width: 100%; max-width: 560px; margin: 0 auto; }
 	.slide { width: 100%; display: flex; flex-direction: column; gap: var(--s-m); animation: slide-fwd var(--dur-3) var(--ease-out); }
 	.slide.back { animation-name: slide-back; }
 	@keyframes slide-fwd { from { opacity: 0; transform: translateX(var(--s-xl)); } to { opacity: 1; transform: none; } }
@@ -206,7 +206,7 @@
 	.tiles { gap: var(--s-l); }
 	.tile { display: flex; flex-direction: column; gap: var(--s-xs); padding: var(--s-l); border-radius: var(--r-s); background: var(--card); border: 1px solid var(--stroke); }
 	.tile b { font-size: calc(var(--fs-display) * 1.2); letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
-	.bars { margin-top: var(--s-m); pointer-events: none; }
+	.mbars { margin-top: var(--s-m); pointer-events: none; }
 	.list { display: flex; flex-direction: column; gap: var(--s-s); }
 	.mrow { display: flex; align-items: center; gap: var(--s-s); }
 	.mrow > span:first-of-type { flex: 0 0 34%; }
