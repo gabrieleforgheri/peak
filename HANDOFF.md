@@ -8,17 +8,17 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 1 Allenamento | 1.1-1.18 | 1.1-1.9, 1.12, 1.13, 1.16; mancano 1.10, 1.11, 1.14, 1.15, 1.17, 1.18 | — |
 | 2 Pagina dell'esercizio | fatto | fatto | — |
 | 3 Me e statistiche | fatto | fatto | — |
-| 4 Calendario | 4.1, 4.5; mancano 4.2-4.4 | 4.1, 4.5; mancano 4.2-4.4 | — |
+| 4 Calendario | fatto | 4.1, 4.5; mancano 4.2-4.4 | — |
 | 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: provare la migrazione sul telefono con una copia del backup) | fatto |
-| 6 Schede | 6.1-6.7; manca 6.8 | da fare | 6.4 |
-| 7 Fine allenamento | 7.3 (immagine), 7.4, 7.5; mancano 7.1 (pagina), 7.2 | da fare | 7.1 dati |
+| 6 Schede | fatto | da fare | 6.4 |
+| 7 Fine allenamento | fatto | da fare | 7.1 dati |
 | 8 Fuori dall'app | — | da fare | — |
 | 9 Amici | pagine da fare | da fare | 9.1-9.7 API |
 | 10 Allenatore | fatto | da fare | — |
 
 - Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
 - Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.
-- **Ripresa (messo in pausa l'8 dicembre, Mac da spegnere).** I tre lavori successivi erano appena partiti e non avevano scritto nulla: worktree tolti. Da rilanciare, uno per worktree nuovo, con le istruzioni comuni in `~/.claude/projects/-Users-gab-Developer-massimali/handoff/wave2-common.md` (regole della casa in `regole-comuni.md` nella stessa cartella): (1) web 7.1 pagina di salvataggio, 7.2, 6.8, 4.2-4.4; (2) web pagine amici 9.1-9.7 sopra l'API gia' pronta; (3) iPhone 1.10, 1.11, 1.14, 1.15, 1.17, 1.18 piu' i campi del formato 3 in `SyncDocs` e backup, poi `PeakAPI.formato = 3`. I worktree vecchi rimasti in `.claude/worktrees/` sono gia' tutti uniti: si possono togliere.
+- **Come si lavora dall'8 dicembre**: niente subagenti, un lavoro alla volta (CLAUDE.md). I quattro lavori degli agenti fermati a meta' sono salvati come commit «WIP» sui rami `worktree-agent-*` (worktree in `.claude/worktrees/`), da finire in ordine: (1) web fine allenamento e storico: FATTO e unito; (2) web amici 9.1-9.7 (`worktree-agent-a328d09a4bb4a7c89`); (3) iPhone 1.10-1.18 + formato 3 (`worktree-agent-a98499e1d364fab0a`, due commit buoni piu' WIP); (4) primo avvio fase 11 web (`worktree-agent-a88054fcbc77d508b`). Poi: (5) backend tutto in inglese (file, rotte, link, messaggi; alias per i client installati). Gemelle Swift da scrivere: `planChanges`/`updatedTemplateItems` (plan.json) e `liftComparison` (lift.json).
 - Non salvati nel checkout principale (della sessione precedente, non toccati): `README.md` modificato e i README nuovi delle cartelle `Peak/`, `PeakWatch/`, `scripts/` ecc.
 - Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
 
