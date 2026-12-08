@@ -768,12 +768,13 @@ struct WorkoutSessionView: View {
         SoundFX.play(.remove)
     }
 
-    /// La scheda di partenza, se la lista di oggi è diversa da lei (e lei esiste ancora).
+    /// La scheda di partenza, se oggi è cambiato qualcosa rispetto a lei: esercizi, ordine o serie in più (e lei esiste ancora).
     private func changedTemplate() -> WorkoutTemplate? {
         let known = exerciseByUUID
         let exists: (UUID) -> Bool = { known[$0] != nil }
         guard let template,
-              Plan.differs(today: workout.items(.targets, exists: exists), template: template.items, exists: exists) else { return nil }
+              !Plan.changes(today: workout.items(.targets, exists: exists), template: template.items, exists: exists, done: workout.doneSets).isEmpty
+        else { return nil }
         return template
     }
 
@@ -803,10 +804,11 @@ struct WorkoutSessionView: View {
         }
     }
 
-    /// Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti.
+    /// Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti (e le serie fatte in più del previsto).
     private func update(_ template: WorkoutTemplate) {
         let known = exerciseByUUID
-        template.items = Plan.withNewRowIds(workout.items(.targets, exists: { known[$0] != nil }))
+        let today = workout.items(.targets, exists: { known[$0] != nil })
+        template.items = Plan.withNewRowIds(Plan.updatedItems(today: today, template: template.items, done: workout.doneSets))
         try? context.save()
     }
 }

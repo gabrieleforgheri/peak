@@ -230,6 +230,39 @@ enum Plan {
         today.map(\.exercise) != template.filter { exists($0.exercise) }.map(\.exercise)
     }
 
+    /// Cosa è cambiato rispetto alla scheda: esercizi aggiunti o tolti, esercizi in un altro ordine, serie fatte in più (solo dove la scheda ne prevede).
+    struct Changes: Equatable, Decodable {
+        var added: Int
+        var removed: Int
+        var moved: Bool
+        var extraSets: Int
+        var isEmpty: Bool { added == 0 && removed == 0 && !moved && extraSets == 0 }
+    }
+
+    /// Il confronto di fine allenamento (6.8), gemello di `planChanges` in common/plan.ts (fixture plan.json, `changes`). `done`: serie di
+    /// lavoro fatte per esercizio. Le serie in meno non contano: chi si ferma prima non deve sentirsi chiedere di accorciare la scheda.
+    static func changes(today: [TemplateItem], template: [TemplateItem], exists: (UUID) -> Bool, done: [UUID: Int]) -> Changes {
+        let template = template.filter { exists($0.exercise) }
+        let inTemplate = Set(template.map(\.exercise)), inToday = Set(today.map(\.exercise))
+        return Changes(
+            added: today.filter { !inTemplate.contains($0.exercise) }.count,
+            removed: template.filter { !inToday.contains($0.exercise) }.count,
+            moved: today.map(\.exercise).filter(inTemplate.contains) != template.map(\.exercise).filter(inToday.contains),
+            extraSets: template.filter { $0.sets > 0 && inToday.contains($0.exercise) }.reduce(0) { $0 + max(0, done[$1.exercise, default: 0] - $1.sets) }
+        )
+    }
+
+    /// La scheda aggiornata: la lista di oggi con gli obiettivi scritti e, dove si sono fatte più serie del previsto, il numero fatto
+    /// (le righe previste, ormai vecchie, cadono). Gemello di `updatedTemplateItems` (fixture plan.json, `update`).
+    static func updatedItems(today: [TemplateItem], template: [TemplateItem], done: [UUID: Int]) -> [TemplateItem] {
+        let before = Dictionary(template.map { ($0.exercise, $0.sets) }, uniquingKeysWith: { $1 })
+        return today.map { item in
+            let n = done[item.exercise, default: 0]
+            guard let was = before[item.exercise], was > 0, n > was else { return item }
+            return withTargets(item, Targets(sets: min(20, n), repsMin: item.repsMin, repsMax: item.repsMax, weight: item.weight))
+        }
+    }
+
     // MARK: - Serie previste (stessi conti e stessi vettori di common/plan.ts, fixture common/fixtures/plan.json)
 
     /// Gli obiettivi di una riga: i campi di una volta.

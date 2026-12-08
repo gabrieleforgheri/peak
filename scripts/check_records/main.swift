@@ -125,6 +125,10 @@ struct PlanFixture: Decodable {
     let expand: [Expand]
     let copy: [Copy]
     let targets: [Targets]
+    struct Changes: Decodable { let name: String; let gone: [UUID]?; let today: [TemplateItem]; let template: [TemplateItem]; let done: [String: Int]; let expected: Plan.Changes }
+    struct Update: Decodable { let name: String; let today: [TemplateItem]; let template: [TemplateItem]; let done: [String: Int]; let expected: [TemplateItem] }
+    let changes: [Changes]
+    let update: [Update]
 }
 
 var planFailed = 0
@@ -149,6 +153,15 @@ for c in plan.copy {
 for c in plan.targets {
     let t = Plan.Targets(sets: c.targets.sets, repsMin: c.targets.repsMin, repsMax: c.targets.repsMax, weight: c.targets.weight)
     planCheck("obiettivo cambiato: \(c.name)", Plan.withTargets(c.item, t) == c.expected)
+}
+func byExercise(_ done: [String: Int]) -> [UUID: Int] { Dictionary(uniqueKeysWithValues: done.map { (UUID(uuidString: $0)!, $1) }) }
+for c in plan.changes {
+    let got = Plan.changes(today: c.today, template: c.template, exists: { !(c.gone ?? []).contains($0) }, done: byExercise(c.done))
+    planCheck("cosa è cambiato: \(c.name)", got == c.expected, "\(got)")
+}
+for c in plan.update {
+    let got = Plan.updatedItems(today: c.today, template: c.template, done: byExercise(c.done))
+    planCheck("scheda aggiornata: \(c.name)", got == c.expected, "\(got)")
 }
 
 // Una riga senza i campi nuovi si codifica byte per byte come prima di loro: la sincronizzazione confronta gli hash dei

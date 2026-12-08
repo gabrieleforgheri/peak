@@ -124,7 +124,6 @@ test('serie previste e giorni spostati (fixture program-days.json)', () => {
 })
 
 test('cosa è cambiato rispetto alla scheda e la scheda aggiornata (fixture plan.json: changes, update)', () => {
-  const exists = () => true
-  for (const c of fx.changes) assert.deepEqual(planChanges(c.today, c.template, exists, c.done), c.expected, c.name)
+  for (const c of fx.changes) assert.deepEqual(planChanges(c.today, c.template, (id) => !c.gone?.includes(id), c.done), c.expected, c.name)
   for (const c of fx.update) assert.deepEqual(updatedTemplateItems(c.today, c.template, c.done), c.expected, c.name)
 })

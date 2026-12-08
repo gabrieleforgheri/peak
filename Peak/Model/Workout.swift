@@ -64,6 +64,11 @@ final class Workout {
         Plan.session(plan: plan, sets: planSets, exists: exists, mode: mode)
     }
 
+    /// Le serie di lavoro fatte per esercizio.
+    var doneSets: [UUID: Int] {
+        Dictionary(setList.filter { !$0.isWarmup }.compactMap { $0.exercise?.uuid }.map { ($0, 1) }, uniquingKeysWith: +)
+    }
+
     var orderedSets: [WorkoutSet] {
         setList.sorted { $0.order < $1.order }
     }
