@@ -15,6 +15,7 @@ struct SessionSet: Equatable {
     var seconds: Int?
     var distance: Double?
     var singleArm = false
+    var rpe: Double?
 }
 
 /// Una serie dell'allenamento di riferimento: in più, a quale allenamento e esercizio appartiene.

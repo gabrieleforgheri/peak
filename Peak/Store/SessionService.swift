@@ -12,7 +12,7 @@ enum SessionService {
 
     static func sessionSet(_ s: WorkoutSet) -> SessionSet {
         SessionSet(uuid: s.uuid, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, order: s.order, type: s.type,
-                   seconds: s.seconds, distance: s.distance, singleArm: s.singleArm)
+                   seconds: s.seconds, distance: s.distance, singleArm: s.singleArm, rpe: s.rpe)
     }
 
     /// Le righe di un esercizio nell'ordine in cui si vedono (in un allenamento concluso solo le serie fatte).
@@ -316,6 +316,21 @@ enum SessionService {
                 if let at = items.firstIndex(where: { $0.exercise == exercise.uuid }) { items[at].note = v.isEmpty ? nil : v; tpl.items = items }
             }
         }
+        save(workout)
+    }
+
+    /// Come si scrive il peso di un macchinario: per lato o senza la sbarra (di base il totale).
+    static func setWeightMode(_ workout: Workout, _ exercise: Exercise, perSide: Bool, relative: Bool) {
+        exercise.perSide = perSide
+        exercise.weightDisplay = relative ? "relative" : "absolute"
+        save(workout)
+    }
+
+    /// Una serie già fatta con un arto solo o con due.
+    static func setArm(_ workout: Workout, _ exercise: Exercise, row rowID: UUID, _ single: Bool) {
+        guard let set = workout.setList.first(where: { $0.uuid == rowID }), let context = workout.modelContext else { return }
+        set.singleArm = single
+        RecordService.recompute(exercise, context: context)
         save(workout)
     }
 
