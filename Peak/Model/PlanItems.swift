@@ -287,6 +287,48 @@ enum Plan {
         return copy
     }
 
+    // MARK: - Superset: le righe di fila con lo stesso numero (1...20). Stessi conti di `common/plan.ts`, fixture plan.json.
+
+    /// Un gruppo che resta con una riga sola non è più un superset: gli si toglie il numero.
+    private static func droppingLoneSupersets(_ list: [TemplateItem]) -> [TemplateItem] {
+        var count: [Int: Int] = [:]
+        for i in list { if let n = i.superset { count[n, default: 0] += 1 } }
+        return list.map { i in
+            guard let n = i.superset, count[n, default: 0] <= 1 else { return i }
+            var copy = i
+            copy.superset = nil
+            return copy
+        }
+    }
+
+    /// Mette `exercises` (due o più) nello stesso superset. Il numero è quello del primo di loro che già ne ha uno, altrimenti il più
+    /// piccolo libero; entrano nel gruppo anche gli altri che avevano quel numero. Il gruppo si ricompone di fila, al posto del primo
+    /// dei suoi membri; i gruppi che perdono righe e restano con una sola perdono il numero. Meno di due esercizi in lista: niente.
+    static func joiningSuperset(_ list: [TemplateItem], _ exercises: [UUID]) -> [TemplateItem] {
+        let chosen = list.filter { exercises.contains($0.exercise) }
+        guard chosen.count >= 2 else { return list }
+        let used = Set(list.compactMap(\.superset))
+        guard let n = chosen.compactMap(\.superset).first ?? (1...20).first(where: { !used.contains($0) }) else { return list }
+        func inGroup(_ i: TemplateItem) -> Bool { i.superset == n || exercises.contains(i.exercise) }
+        let group = list.filter(inGroup).map { i -> TemplateItem in var c = i; c.superset = n; return c }
+        let first = list.firstIndex(where: inGroup) ?? 0
+        let rest = list.filter { !inGroup($0) }
+        return droppingLoneSupersets(Array(rest.prefix(first)) + group + Array(rest.dropFirst(first)))
+    }
+
+    /// Toglie l'esercizio dal suo superset: va subito dopo gli altri del gruppo, senza numero; se ne resta uno solo perde il numero anche lui.
+    static func leavingSuperset(_ list: [TemplateItem], _ exercise: UUID) -> [TemplateItem] {
+        guard let i = list.firstIndex(where: { $0.exercise == exercise }), let n = list[i].superset else { return list }
+        var me = list[i]
+        me.superset = nil
+        var rest = list
+        rest.remove(at: i)
+        let last = rest.lastIndex { $0.superset == n }
+        let at = last.map { $0 + 1 } ?? i
+        rest.insert(me, at: at)
+        return droppingLoneSupersets(rest)
+    }
+
     /// Le righe `local` (fatte da un'app che non conosce i campi nuovi, e quindi senza) riprendono da `server` recupero, nota,
     /// superset e serie previste, senza toccare ciò che hanno già. Come sul server (`keepNew` in server/store.ts): le righe si
     /// abbinano per esercizio, l'n-esima con l'n-esima, e le serie previste solo se l'obiettivo è invariato.
