@@ -121,6 +121,9 @@ final class Exercise {
 
     var figureMuscles: [MuscleId] { Catalog.entry(id: catalogID)?.muscleIDs ?? muscleIDs }
 
+    /// L'attrezzo: quello della voce del catalogo, o quello scelto per un esercizio personalizzato. Come `equipment` nel modello del web.
+    var equipment: String? { catalogID.isEmpty ? equipmentRaw : Catalog.entry(id: catalogID)?.equipment }
+
     /// La vista forzata della figura, "" = automatica.
     var figureView: String { Catalog.entry(id: catalogID)?.view ?? viewRaw }
 

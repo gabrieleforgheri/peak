@@ -63,8 +63,17 @@ struct ExercisePickerSheet: View {
 
     private var isFiltering: Bool { !focus.isEmpty && !showAll }
 
+    /// Attrezzo e muscolo (HEVY 6.5); "" = nessun filtro. Il muscolo vale se è fra quelli che lavorano. Come `passes` in web/src/lib/filters.ts.
+    @State private var equipmentFilter = ""
+    @State private var muscleFilter = ""
+    @State private var detail: Exercise?
+    private var narrowed: Bool { !equipmentFilter.isEmpty || !muscleFilter.isEmpty }
+    private func passes(_ equipment: String?, _ muscles: [MuscleId]) -> Bool {
+        (equipmentFilter.isEmpty || equipment == equipmentFilter) && (muscleFilter.isEmpty || muscles.contains { $0.rawValue == muscleFilter })
+    }
+
     private func isVisible(_ exercise: Exercise) -> Bool {
-        !hiding.contains(exercise.uuid) && (!isFiltering || focus.contains(exercise.muscleGroup))
+        !hiding.contains(exercise.uuid) && (!isFiltering || focus.contains(exercise.muscleGroup)) && passes(exercise.equipment, exercise.figureMuscles)
     }
 
     private var grouped: [(group: MuscleGroup, items: [Exercise])] {
@@ -80,12 +89,32 @@ struct ExercisePickerSheet: View {
     }
 
     /// Voci del catalogo che combaciano con la ricerca e che non hai già (non archiviate), con lo stesso filtro dei gruppi di oggi.
+    /// Anche solo coi filtri: «tutto ciò che si fa coi manubri» mostra anche quello che non hai ancora.
     private var catalogResults: [CatalogEntry] {
-        guard !search.isEmpty else { return [] }
+        guard !search.isEmpty || narrowed else { return [] }
         let owned = Set(allExercises.filter { !$0.isArchived }.map(\.catalogID))
-        return Catalog.search(search)
-            .filter { !owned.contains($0.id) && (!isFiltering || focus.contains($0.muscleGroup)) }
-            .prefix(20).map { $0 }
+        return Catalog.search(search, limit: 1000)
+            .filter { !owned.contains($0.id) && (!isFiltering || focus.contains($0.muscleGroup)) && passes($0.equipment, $0.muscleIDs) }
+            .prefix(30).map { $0 }
+    }
+
+    private var filters: some View {
+        HStack(spacing: Theme.Space.s) {
+            Picker("Attrezzo", selection: $equipmentFilter) {
+                Text("Ogni attrezzo").tag("")
+                ForEach(Equipment.all, id: \.self) { Text(verbatim: EquipmentNames.name($0)).tag($0) }
+            }
+            Picker("Muscolo", selection: $muscleFilter) {
+                Text("Ogni muscolo").tag("")
+                ForEach(MuscleId.allCases, id: \.self) { Text(verbatim: MuscleStyle.name($0.rawValue)).tag($0.rawValue) }
+            }
+            if narrowed {
+                Button("Azzera i filtri") { equipmentFilter = ""; muscleFilter = "" }.font(Theme.Text.caption).buttonStyle(.plain).foregroundStyle(settings.accentColor)
+            }
+        }
+        .pickerStyle(.menu)
+        .tint(settings.accentColor)
+        .font(Theme.Text.footnote)
     }
 
     /// Crea il macchinario dal catalogo, lo salva e lo sceglie.
@@ -169,6 +198,12 @@ struct ExercisePickerSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isPicked(exercise) ? .isSelected : [])
+
+            Button { detail = exercise } label: {
+                Image(systemName: "chart.bar.xaxis").font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary).frame(minWidth: 44, minHeight: 44)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(verbatim: "Statistiche di \(exercise.displayName)".tr))
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
@@ -179,6 +214,7 @@ struct ExercisePickerSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                filters.plainListRow()
                 if !recentExercises.isEmpty {
                     Section {
                         ForEach(recentExercises) { exercise in
@@ -209,6 +245,11 @@ struct ExercisePickerSheet: View {
                     } header: {
                         listHeader("Dal catalogo")
                     }
+                }
+
+                if grouped.isEmpty && catalogResults.isEmpty {
+                    Text(narrowed ? "Nessun esercizio con questi filtri." : "Nessun risultato.")
+                        .font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary).frame(maxWidth: .infinity).plainListRow()
                 }
 
                 if isFiltering {
@@ -248,9 +289,17 @@ struct ExercisePickerSheet: View {
                     .accessibilityLabel("Nuovo macchinario")
                 }
             }
+            .navigationDestination(item: $detail) { ExerciseDetailView(exercise: $0) }
             .sheet(isPresented: $showingNewExercise) {
                 ExerciseEditorView(exercise: nil)
             }
         }
     }
+}
+
+/// Il nome dell'attrezzo nella lingua dell'app (stessi valori del catalogo, `Equipment.all`). Come `EQUIPMENT_NAMES` del web.
+enum EquipmentNames {
+    private static let names = ["barbell": "Bilanciere", "dumbbell": "Manubri", "kettlebell": "Kettlebell", "machine": "Macchina", "cable": "Cavi",
+                                "smith": "Multipower", "plates": "Dischi", "bodyweight": "Corpo libero", "band": "Elastici", "cardio": "Cardio", "other": "Altro attrezzo"]
+    static func name(_ id: String) -> String { (names[id] ?? id).tr }
 }
