@@ -4629,7 +4629,7 @@
   ],
   "deloadPlan": [
     {
-      "name": "peso della riga, serie previste (riscaldamento compreso), peso mancante e un esercizio senza passo",
+      "name": "peso della riga, serie previste (riscaldamento compreso), peso mancante, un esercizio senza passo e uno assistito (resta uguale)",
       "plan": [
         {
           "exercise": "A0000000-0000-4000-8000-000000000001",
@@ -4670,10 +4670,18 @@
           "repsMin": 10,
           "repsMax": 12,
           "weight": null
+        },
+        {
+          "exercise": "A0000000-0000-4000-8000-000000000003",
+          "sets": 3,
+          "repsMin": 8,
+          "repsMax": 10,
+          "weight": 30
         }
       ],
       "steps": {
-        "A0000000-0000-4000-8000-000000000001": 2.5
+        "A0000000-0000-4000-8000-000000000001": 2.5,
+        "A0000000-0000-4000-8000-000000000003": null
       },
       "expected": [
         {
@@ -4715,6 +4723,13 @@
           "repsMin": 10,
           "repsMax": 12,
           "weight": null
+        },
+        {
+          "exercise": "A0000000-0000-4000-8000-000000000003",
+          "sets": 3,
+          "repsMin": 8,
+          "repsMax": 10,
+          "weight": 30
         }
       ]
     }

@@ -60,7 +60,7 @@ interface Fx {
   loadStatus: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number]; expected: LoadStatus }[]
   coachWeek: { name: string; coach: { startedAt: string; deload: boolean } | null; now: string; week: number | null; block: number; deload: boolean }[]
   deloadWeight: { weight: number; step: number; expected: number }[]
-  deloadPlan: { name: string; plan: TemplateItem[]; steps: Record<string, number>; expected: TemplateItem[] }[]
+  deloadPlan: { name: string; plan: TemplateItem[]; steps: Record<string, number | null>; expected: TemplateItem[] }[]
   report: { name: string; weeklyGoal: number; focus: Muscle[]; now: string; expected: unknown }[]
 }
 
@@ -117,15 +117,19 @@ const WEEKS: { name: string; coach: { startedAt: string; deload: boolean } | nul
 ]
 
 const DELOAD_WEIGHT: [number, number][] = [[100, 2.5], [80, 2.5], [60, 5], [32.5, 2.5], [2.5, 5], [1.25, 2.5], [40, 0], [0, 2.5], [22, 1.25]]
-const DELOAD_PLAN: { name: string; plan: TemplateItem[]; steps: Record<string, number> }[] = [{
-  name: 'peso della riga, serie previste (riscaldamento compreso), peso mancante e un esercizio senza passo',
+const C = 'A0000000-0000-4000-8000-000000000003'
+/** null nei passi = esercizio assistito: non si tocca. */
+const stepIn = (steps: Record<string, number | null>, id: string): number | null => (id in steps ? steps[id]! : 0)
+const DELOAD_PLAN: { name: string; plan: TemplateItem[]; steps: Record<string, number | null> }[] = [{
+  name: 'peso della riga, serie previste (riscaldamento compreso), peso mancante, un esercizio senza passo e uno assistito (resta uguale)',
   plan: [
     { exercise: A, sets: 3, repsMin: 8, repsMax: 10, weight: 100, rest: 120, note: 'ok', superset: 1, rows: [
       { id: R(1), type: 'warmup', weight: 60, repsMin: 8, repsMax: 8 }, { id: R(2), type: 'normal', weight: 100, repsMin: 8, repsMax: 10 }, { id: R(3), type: 'normal', weight: null, repsMin: 8, repsMax: 10 },
     ] },
     { exercise: B, sets: 3, repsMin: 10, repsMax: 12, weight: null },
+    { exercise: C, sets: 3, repsMin: 8, repsMax: 10, weight: 30 },
   ],
-  steps: { [A]: 2.5 },
+  steps: { [A]: 2.5, [C]: null },
 }]
 
 const writeFixture = (): void => {
@@ -135,7 +139,7 @@ const writeFixture = (): void => {
     loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
     coachWeek: WEEKS.map((c) => ({ ...c, week: coachWeek(c.coach, Date.parse(c.now)), block: coachBlock(c.coach, Date.parse(c.now)), deload: deloadWeek(c.coach, Date.parse(c.now)) })),
     deloadWeight: DELOAD_WEIGHT.map(([weight, step]) => ({ weight, step, expected: deloadWeight(weight, step) })),
-    deloadPlan: DELOAD_PLAN.map((c) => ({ ...c, expected: deloadPlan(c.plan, (id) => c.steps[id] ?? 0) })),
+    deloadPlan: DELOAD_PLAN.map((c) => ({ ...c, expected: deloadPlan(c.plan, (id) => stepIn(c.steps, id)) })),
     report: REPORT.map((c) => ({ ...c, expected: coachReport(ds, { weeklyGoal: c.weeklyGoal, focus: c.focus, now: Date.parse(c.now) }) })),
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
@@ -386,7 +390,7 @@ test('scarico: cambia solo il piano proposto, mai l\'ingresso (la scheda)', () =
     const frozen = structuredClone(c.plan)
     const deep = (o: unknown): void => { if (o && typeof o === 'object') { Object.freeze(o); Object.values(o).forEach(deep) } }
     deep(c.plan)
-    const out = deloadPlan(c.plan, (id) => c.steps[id] ?? 0)
+    const out = deloadPlan(c.plan, (id) => stepIn(c.steps, id))
     assert.deepEqual(out, c.expected, c.name)
     assert.deepEqual(c.plan, frozen, 'la scheda non cambia')
     assert.notEqual(out, c.plan)

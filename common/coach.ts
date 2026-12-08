@@ -553,10 +553,12 @@ export function deloadWeight(weight: number, step: number): number {
  * Il piano di un allenamento della settimana di scarico: i pesi previsti (della riga e delle serie previste) scendono; il resto resta.
  * Non modifica l'ingresso: si applica alla COPIA di piano del nuovo allenamento e ai carichi proposti (con `deloadWeight` per quelli che
  * non sono scritti nel piano, come il consiglio di `nextLoad`), mai alla scheda.
+ * `stepOf` restituisce null per gli esercizi assistiti, che restano com'erano: lì il peso è l'aiuto, e meno aiuto sarebbe più fatica.
  */
-export function deloadPlan(plan: readonly TemplateItem[], stepOf: (exercise: string) => number): TemplateItem[] {
+export function deloadPlan(plan: readonly TemplateItem[], stepOf: (exercise: string) => number | null): TemplateItem[] {
   return plan.map((item) => {
     const step = stepOf(item.exercise)
+    if (step === null) return item
     const down = (w: number | null): number | null => (w === null ? null : deloadWeight(w, step))
     const rows: PlanRow[] | undefined = item.rows?.map((r) => ({ ...r, weight: down(r.weight) }))
     return { ...item, weight: down(item.weight), ...(rows ? { rows } : {}) }
