@@ -5,6 +5,7 @@
 		RECOMMENDED_WEEKLY_SETS, addDays, comparePeriods, dayKey, daysBetween, exerciseProgress, lastDays, localDate, recommendedBand, setsOverTime, startOfWeek, topExercises, weekMuscles,
 		type Bucket,
 	} from '@common/statistics.ts'
+	import { reportMonths, yearReportYears } from '@common/reports.ts'
 	import { GROUP_NAMES, V, W, duration, relDay } from '../lib/fmt.ts'
 	import { lang, locale, t, tn } from '../lib/i18n.ts'
 	import { back, go } from '../lib/router.svelte.ts'
@@ -31,6 +32,10 @@
 	const shortOf = (day: string) => dayShort.format(localDate(day))
 	/** «Petto 3,5 · Spalle 1» per chi non vede la figura. */
 	const muscleText = (sets: Record<string, number>) => Object.entries(sets).sort((a, b) => b[1] - a[1]).map(([mu, n]) => `${muscleName(mu)} ${nf.format(n)}`).join(', ')
+
+	// ---- 7.4, 7.5 report del mese e riepilogo dell'anno ----
+	const months = $derived(reportMonths(ds, now))
+	const years = $derived(yearReportYears(ds, now))
 
 	// ---- 3.2 ultimi 7 giorni ----
 	const week7 = $derived(lastDays(ds, 7, now))
@@ -103,6 +108,14 @@
 			<div style="margin-top:16px"><button class="btn primary" onclick={() => go('allenamento')}>{t('Vai agli allenamenti')}</button></div>
 		</div>
 	{:else}
+		<div class="blk">
+			<div class="sec-title">{t('Report')}</div>
+			<div class="card list">
+				{#if months}<button class="item" onclick={() => go('me/statistiche/mese')}><Icon name="chart" size={22} /><div class="grow"><b>{t('Report del mese')}</b><div class="small muted">{t('Numeri, record e muscoli di un mese')}</div></div><Icon name="right" size={20} /></button>{/if}
+				{#each years as y (y)}<button class="item" onclick={() => go(`me/statistiche/anno/${y}`)}><Icon name="trophy" size={22} /><div class="grow"><b>{t('Il tuo {0}', String(y))}</b><div class="small muted">{t('Il riepilogo dell\'anno, da sfogliare')}</div></div><Icon name="right" size={20} /></button>{/each}
+			</div>
+		</div>
+
 		<div class="blk">
 			<div class="sec-title">{t('Ultimi 7 giorni')}</div>
 			<div class="card">

@@ -147,7 +147,7 @@
 						<div class="kicker">{t('Costanza')}</div>
 						<div class="huge">{r.trainedDays}</div>
 						<div class="big">{tn(r.trainedDays, 'giorno di allenamento', 'giorni di allenamento')}</div>
-						{#if r.streak}<p class="muted">{t('{0} settimane di fila al massimo', String(r.streak.weeks))}, {streakText}</p>{/if}
+						{#if r.streak}<p class="muted">{tn(r.streak.weeks, 'Al massimo 1 settimana di fila', 'Al massimo {0} settimane di fila')}, {streakText}</p>{/if}
 						<div class="bars"><MonthBars months={r.months.map((x) => ({ month: x.month, value: x.workouts }))} selected="" format={(n) => String(Math.round(n))} label={t('Allenamenti per mese')} /></div>
 					{:else if kind === 'best'}
 						<div class="kicker">{t('Il mese migliore')}</div>
