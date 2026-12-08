@@ -8,6 +8,8 @@ struct AddSetSheet: View {
         case add(lastSet: WorkoutSet?)
         /// Correzione di una serie già registrata.
         case edit(WorkoutSet)
+        /// I dettagli di una riga della tabella (peso in kg, ripetizioni, riscaldamento, un arto): si restituiscono, non si registra nulla.
+        case values(weight: Double, reps: Int, warmup: Bool, arm: Bool)
     }
 
     @Environment(AppSettings.self) private var settings
@@ -19,8 +21,10 @@ struct AddSetSheet: View {
     let onSave: (Double, Int, Bool, Bool) -> Void
 
     private var isEditing: Bool {
-        if case .edit = mode { return true }
-        return false
+        switch mode {
+        case .edit, .values: return true
+        case .add: return false
+        }
     }
 
     @State private var weight: Double = 0
@@ -394,6 +398,14 @@ struct AddSetSheet: View {
             reps = set.reps
             isWarmup = set.isWarmup
             singleArm = set.isOneLimbLine
+            return
+        }
+
+        if case let .values(w, r, warm, arm) = mode {
+            weight = w
+            reps = max(r, 1)
+            isWarmup = warm
+            singleArm = arm
             return
         }
 
