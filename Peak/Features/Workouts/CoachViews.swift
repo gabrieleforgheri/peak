@@ -204,10 +204,12 @@ struct CoachView: View {
     }
 }
 
-/// Le domande (10.1), una per schermata, e in fondo l'anteprima. `redo`: si riparte dalle risposte salvate. `done`: dopo il salvataggio.
+/// Le domande (10.1, come il Trainer di Hevy), una per schermata: obiettivo, esperienza, peso, giorni, cardio, durata, muscolo da curare, dove ti
+/// alleni, attrezzi; in fondo il riepilogo con la scheda. `redo`: si riparte dalle risposte salvate. `done`: dopo il salvataggio.
 struct CoachQuestionsView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
+    @Query(sort: \BodyWeightEntry.date, order: .reverse) private var weights: [BodyWeightEntry]
     var redo = false
     /// Indietro dalla prima domanda, dove non c'è una pagina sotto (primo avvio, 11.5).
     var onBack: (() -> Void)? = nil
@@ -217,19 +219,29 @@ struct CoachQuestionsView: View {
     @State private var a = Coach.Answers()
     @State private var loaded = false
     @State private var preview: Coach.Generated?
-    private static let previewStep = 6
+    @State private var weightKg = 75.0
+    @State private var weightTouched = false
+    @State private var showPlan = false
+    private static let summaryStep = 9
     private static let pickable = Equipment.all.filter { $0 != "bodyweight" }
+    private static let goalNames = ["muscle": "Aumentare la massa muscolare", "strength": "Diventare più forte", "fitness": "Perdere grasso"]
+    private static let goalHints = ["muscle": "Più massa muscolare, ripetizioni medie e tante serie.", "strength": "Pesi più alti, poche ripetizioni sui movimenti principali.",
+                                    "fitness": "Ripetizioni alte, recuperi brevi e cardio alla fine."]
     private static let levelHints = ["beginner": "Meno di un anno di allenamento, o riparti da zero.", "intermediate": "Da uno a tre anni di allenamento regolare.",
                                      "advanced": "Più di tre anni: servono più serie e giorni più specifici."]
-    private static let goalHints = ["strength": "Pesi più alti, poche ripetizioni sui movimenti principali.", "muscle": "Più massa muscolare, ripetizioni medie e tante serie.",
-                                    "fitness": "Forma generale: un po' di tutto, senza esagerare."]
+    private static let cardioNames: [Coach.Cardio: String] = [.none: "No", .start: "Sì, all'inizio", .end: "Sì, alla fine"]
+    private static let placeNames: [Coach.Place: (String, String)] = [
+        .large: ("Palestra grande", "Centro fitness completo."), .commercial: ("Palestra commerciale", "Palestra pubblica compatta, con macchine e attrezzi di base."),
+        .garage: ("Garage", "Bilancieri, rack, manubri e panca."), .home: ("A casa", "Attrezzatura limitata: manubri, sbarra e panca.")]
+    private static let focusNames: [Coach.FocusGroup: String] = [.balanced: "Programma equilibrato", .core: "Core", .chest: "Petto", .arms: "Braccia", .legs: "Gambe",
+                                                                  .shoulders: "Spalle", .back: "Schiena"]
 
     var body: some View {
         VStack(spacing: 0) {
-            ProgressView(value: Double(step + 1), total: Double(Self.previewStep + 1))
+            ProgressView(value: Double(step + 1), total: Double(Self.summaryStep + 1))
                 .tint(settings.accentColor)
                 .padding(.horizontal, Theme.Space.l)
-                .accessibilityLabel(Text(verbatim: String(format: "Passo %@ di %@".tr, "\(step + 1)", "\(Self.previewStep + 1)")))
+                .accessibilityLabel(Text(verbatim: String(format: "Passo %@ di %@".tr, "\(step + 1)", "\(Self.summaryStep + 1)")))
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { page }
                     .padding(Theme.Space.l)
@@ -237,10 +249,10 @@ struct CoachQuestionsView: View {
                     .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
             }
             Group {
-                if step == Self.previewStep {
+                if step == Self.summaryStep {
                     Button("Salva e usa questa scheda") { save() }.disabled(preview == nil)
                 } else {
-                    Button(step == 5 ? "Vedi la scheda" : "Continua") { go(step + 1) }
+                    Button(step == Self.summaryStep - 1 ? "Vedi il riepilogo" : "Continua") { go(step + 1) }
                 }
             }
             .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
@@ -261,13 +273,23 @@ struct CoachQuestionsView: View {
         .onAppear {
             guard !loaded else { return }
             loaded = true
-            if redo, let c = settings.coach { a = c.answers(excluded: []) } else { a.days = min(7, max(1, settings.weeklyGoal > 0 ? settings.weeklyGoal : 3)); a.equipment = Self.pickable }
+            if redo, let c = settings.coach {
+                a = c.answers(excluded: [])
+                // una scheda salvata prima del cardio: valeva la regola di prima
+                if a.cardio == nil { a.cardio = a.goal == .fitness && a.minutes >= 45 ? .end : Coach.Cardio.none }
+            } else {
+                a.days = min(Coach.dayRange.upperBound, max(Coach.dayRange.lowerBound, settings.weeklyGoal > 0 ? settings.weeklyGoal : Coach.recommendedDays))
+                a.equipment = Self.pickable
+                a.minutes = Coach.recommendedMinutes
+                a.cardio = Coach.Cardio.none
+            }
+            if let last = weights.first?.weight { weightKg = last }
         }
     }
 
     private func go(_ n: Int) {
         withAnimation(.snappy) { step = n }
-        if n == Self.previewStep {
+        if n == Self.summaryStep {
             var answers = a
             answers.excluded = settings.excludedExercises
             preview = Coach.generate(answers, catalog: Programs.coachCatalog, suggested: Set(Onboarding.suggested.values.flatMap { $0 }),
@@ -278,68 +300,148 @@ struct CoachQuestionsView: View {
     private func save() {
         guard let preview else { return }
         Programs.saveCoach(preview, answers: a, deload: settings.coach?.deload ?? false, startedAt: nil, context: context, settings: settings)
+        // il peso si scrive solo se l'hai toccato (e dentro i limiti del server): il valore di partenza non è una pesata
+        if weightTouched, (20...400).contains(weightKg) {
+            context.insert(BodyWeightEntry(weight: weightKg))
+            try? context.save()
+            if settings.healthSyncEnabled { let kg = weightKg; Task { try? await HealthService.saveBodyWeight(kg, date: Date()) } }
+        }
         Haptics.success()
         done()
+    }
+
+    private var focusGroup: Coach.FocusGroup? { Coach.focusGroup(of: a.focus) }
+    private var place: Coach.Place? { Coach.place(of: a.equipment) }
+    private func minutesText(_ m: Int) -> String {
+        m < 60 ? "\(m) " + "minuti".tr : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
     @ViewBuilder
     private var page: some View {
         switch step {
         case 0:
-            title("Che livello hai?", "Decide quante serie e quali esercizi.")
+            title("Qual è il tuo obiettivo principale?", nil)
+            ForEach(["muscle", "strength", "fitness"], id: \.self) { id in
+                let v = Coach.Goal(rawValue: id)!
+                option((Self.goalNames[id] ?? "").tr, (Self.goalHints[id] ?? "").tr, a.goal == v) { a.goal = v }
+            }
+        case 1:
+            title("Che esperienza hai?", "Decide quante serie e quali esercizi.")
             ForEach(Coach.Level.allCases, id: \.self) { v in
                 option((ProgramNames.level[v.rawValue] ?? "").tr, (Self.levelHints[v.rawValue] ?? "").tr, a.level == v) { a.level = v }
             }
-        case 1:
-            title("Qual è il tuo obiettivo?", nil)
-            ForEach(Coach.Goal.allCases, id: \.self) { v in
-                option((ProgramNames.goal[v.rawValue] ?? "").tr, (Self.goalHints[v.rawValue] ?? "").tr, a.goal == v) { a.goal = v }
-            }
         case 2:
-            title("Cosa hai a disposizione?", "Il corpo libero c'è sempre.")
-            chips([("Palestra completa", Self.pickable), ("Solo manubri", ["dumbbell"]), ("Corpo libero", [])].map { p in
-                (p.0.tr, Set(a.equipment) == Set(p.1), { a.equipment = p.1 })
-            })
-            SectionHeader(title: "Attrezzi")
-            chips(Self.pickable.map { e in
-                (EquipmentNames.name(e), a.equipment.contains(e), { a.equipment = a.equipment.contains(e) ? a.equipment.filter { $0 != e } : a.equipment + [e] })
-            })
+            title("Quanto pesi?", "I tuoi dati sono privati e al sicuro.")
+            GlassCard(padding: Theme.Space.l, tint: settings.accentColor) {
+                WeightStepper(kilograms: Binding(get: { weightKg }, set: { weightKg = $0; weightTouched = true }), step: 0, unit: settings.unit, tint: settings.accentColor,
+                              nativeStep: settings.unit.bodyWeightStep)
+            }
+            Text("Se lo cambi, lo salvo come pesata di oggi.").mutedCaption(Theme.Text.footnote)
         case 3:
-            title("Quanti giorni a settimana?", nil)
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.m), count: 4), spacing: Theme.Space.m) {
-                ForEach(Array(Coach.dayRange), id: \.self) { n in
+            title("Quante volte a settimana vuoi allenarti?", nil)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Theme.Space.m), count: 3), spacing: Theme.Space.m) {
+                ForEach(Coach.dayOptions + (Coach.dayOptions.contains(a.days) ? [] : [a.days]), id: \.self) { n in
                     Button { a.days = n; Haptics.tap() } label: {
-                        Text(verbatim: "\(n)").font(Theme.Text.display)
-                            .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
-                            .background(a.days == n ? settings.accentColor : Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
-                            .foregroundStyle(a.days == n ? Color.black : Theme.textPrimary)
+                        VStack(spacing: Theme.Space.xs) {
+                            Text(verbatim: "\(n)").font(Theme.Text.display)
+                            Text(n == Coach.recommendedDays ? "Consigliato" : " ").font(Theme.Text.micro)
+                        }
+                        .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
+                        .background(a.days == n ? settings.accentColor : Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
+                        .foregroundStyle(a.days == n ? Color.black : Theme.textPrimary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(a.days == n ? .isSelected : [])
                 }
             }
         case 4:
-            title("Quanto dura un allenamento?", "Peak tiene la scheda dentro questi minuti.")
-            GlassCard {
-                Stepper(value: $a.minutes, in: Coach.minuteRange, step: 5) {
-                    Text(verbatim: "\(a.minutes) " + "minuti".tr).font(Theme.Text.headline.monospacedDigit())
-                }
+            title("Vuoi aggiungere del cardio agli allenamenti?", nil)
+            ForEach(Coach.Cardio.allCases, id: \.self) { v in
+                option((Self.cardioNames[v] ?? "").tr, "", a.cardio == v) { a.cardio = v }
             }
         case 5:
-            title("Quali muscoli vuoi curare?", String(format: "Facoltativo, al massimo %@: avranno più serie.".tr, "\(Coach.maxFocus)"))
-            chips(MuscleId.allCases.map { m in
-                let id = m.rawValue
-                return (MuscleStyle.name(id), a.focus.contains(id), {
-                    if a.focus.contains(id) { a.focus.removeAll { $0 == id } } else if a.focus.count < Coach.maxFocus { a.focus.append(id) }
-                })
+            title("Quanto devono durare gli allenamenti?", "Peak tiene la scheda dentro questi minuti.")
+            ForEach(Coach.minuteOptions + (Coach.minuteOptions.contains(a.minutes) ? [] : [a.minutes]), id: \.self) { m in
+                option(minutesText(m), m == Coach.recommendedMinutes ? "Consigliato".tr : "", a.minutes == m) { a.minutes = m }
+            }
+        case 6:
+            title("Su quale gruppo muscolare vuoi concentrarti?", "La scheda sarà completa, ma puoi dare più attenzione a un gruppo.")
+            ForEach(Coach.focusGroups, id: \.id) { g in
+                option((Self.focusNames[g.id] ?? "").tr, "", focusGroup == g.id) { a.focus = g.muscles }
+            }
+            if focusGroup == nil {
+                option(String(format: "Muscoli scelti prima (%@)".tr, "\(a.focus.count)"), "", true) {}
+            }
+        case 7:
+            title("Dove ti alleni?", "Scegli dove ti alleni di solito.")
+            ForEach(Coach.places, id: \.id) { p in
+                let n = Self.placeNames[p.id] ?? ("", "")
+                option(n.0.tr, n.1.tr, place == p.id) { a.equipment = p.equipment }
+            }
+        case 8:
+            title("Personalizza gli attrezzi", "Il corpo libero c'è sempre. Puoi cambiare la scelta più avanti.")
+            chips(Self.pickable.map { e in
+                (EquipmentNames.name(e), a.equipment.contains(e), { a.equipment = a.equipment.contains(e) ? a.equipment.filter { $0 != e } : a.equipment + [e] })
             })
-            Text(verbatim: (a.focus.count == 1 ? "1 muscolo scelto" : "\(a.focus.count) muscoli scelti").tr).mutedCaption(Theme.Text.footnote)
         default:
             if let preview {
-                title("Ecco la tua scheda", nil)
-                CoachPreview(g: preview)
+                title("Il tuo programma", "Su misura per il tuo livello, con il progresso incluso.")
+                summary
+                Button { withAnimation(.snappy) { showPlan.toggle() } } label: {
+                    Label(showPlan ? "Nascondi gli esercizi" : "Vedi gli esercizi della scheda", systemImage: showPlan ? "chevron.up" : "chevron.down")
+                        .font(Theme.Text.subhead.weight(.semibold))
+                }
+                .buttonStyle(.plain).foregroundStyle(settings.accentColor)
+                if showPlan { CoachPreview(g: preview) }
             } else {
                 ProgressView().frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    /// Le quattro carte (obiettivo, attrezzatura, livello, allenamenti) e la strategia.
+    private var summary: some View {
+        let levelIndex = (Coach.Level.allCases.firstIndex(of: a.level) ?? 0) + 1
+        let columns = [GridItem(.flexible(), spacing: Theme.Space.m), GridItem(.flexible(), spacing: Theme.Space.m)]
+        return VStack(alignment: .leading, spacing: Theme.Space.l) {
+            LazyVGrid(columns: columns, spacing: Theme.Space.m) {
+                card("Obiettivo", (Self.goalNames[a.goal.rawValue] ?? "").tr, "scope", nil)
+                card("Attrezzatura", place.flatMap { Self.placeNames[$0]?.0.tr } ?? "Personalizzata".tr, "building.2", nil)
+                card("Livello", (ProgramNames.level[a.level.rawValue] ?? "").tr, "chart.bar", (levelIndex, 3))
+                card("Allenamenti a settimana", "\(a.days)", "calendar", (a.days, 7))
+            }
+            SectionHeader(title: "Strategia di allenamento")
+            GlassCard(padding: Theme.Space.m) {
+                VStack(alignment: .leading, spacing: Theme.Space.m) {
+                    strategy("arrow.up.right", "Sovraccarico progressivo", "Aumenta gradualmente peso o ripetizioni per continuare a migliorare.")
+                    strategy("chart.line.uptrend.xyaxis", "Report dei progressi", "Guarda come migliori, così sai sempre a che punto sei.")
+                    strategy("lightbulb", "Consigli dell'allenatore", "Suggerimenti su quando cambiare o sostituire gli esercizi.")
+                }
+            }
+        }
+    }
+
+    private func card(_ label: String, _ value: String, _ symbol: String, _ bar: (Int, Int)?) -> some View {
+        GlassCard(padding: Theme.Space.m) {
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Image(systemName: symbol).font(Theme.Text.headline).foregroundStyle(settings.accentColor)
+                Text(label.tr).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+                Text(verbatim: value).font(Theme.Text.headline).foregroundStyle(Theme.textPrimary).lineLimit(2).minimumScaleFactor(0.8)
+                if let bar {
+                    HStack(spacing: Theme.Space.xs) {
+                        ForEach(0..<bar.1, id: \.self) { i in Capsule().fill(i < bar.0 ? settings.accentColor : Theme.stroke).frame(height: Theme.Space.xs) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func strategy(_ symbol: String, _ name: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: Theme.Space.m) {
+            Image(systemName: symbol).font(Theme.Text.headline).foregroundStyle(settings.accentColor).frame(width: Theme.Space.xl)
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text(name.tr).font(Theme.Text.subhead.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                Text(text.tr).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
     }
@@ -355,7 +457,7 @@ struct CoachQuestionsView: View {
         Button { pick(); Haptics.tap() } label: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(verbatim: name).font(Theme.Text.headline).foregroundStyle(Theme.textPrimary)
-                Text(verbatim: hint).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.leading)
+                if !hint.isEmpty { Text(verbatim: hint).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.leading) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(Theme.Space.l)
