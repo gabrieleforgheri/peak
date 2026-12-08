@@ -14,6 +14,7 @@
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
 	import Sheet from '../components/Sheet.svelte'
+	import Rilascio from './Rilascio.svelte'
 	import Stepper from '../components/Stepper.svelte'
 
 	const m = $derived(getModel())
@@ -25,7 +26,12 @@
 	const loadDevices = async () => { try { const r = await call('/api/dispositivi'); if (r.ok) devices = (await r.json()).dispositivi } catch { /* offline */ } }
 	let push = $state<PushState>('unsupported')
 	let sounds = $state(soundsOn()) // solo di questo dispositivo, non segue l'account
-	onMount(() => { void loadDevices(); void pushState().then((p) => (push = p)) })
+	// «Versioni» (blu e verde) solo per gli admin: per chiunque altro /api/rilascio non esiste (404)
+	let admin = $state(false)
+	onMount(() => {
+		void loadDevices(); void pushState().then((p) => (push = p))
+		void call('/api/rilascio').then((r) => { admin = r.ok }).catch(() => {})
+	})
 	async function togglePush(on: boolean) {
 		try { push = on ? await enablePush(S.user?.vapid ?? '') : await disablePush() } catch { toast(t('Non è andata: riprova.')); push = await pushState() }
 	}
@@ -105,13 +111,14 @@
 		setSetting('availablePlates', next.sort((a, b) => b - a))
 	}
 	// le categorie sono sottopagine: #/impostazioni/<id>
-	const CATS = [
+	const CATS = $derived([
 		{ id: 'generale', icon: 'sliders', label: t('Generale') },
 		{ id: 'allenamento', icon: 'dumbbell', label: t('Allenamento') },
 		{ id: 'account', icon: 'cloud', label: t('Account yG') },
 		{ id: 'backup', icon: 'download', label: t('Backup') },
 		{ id: 'dati', icon: 'archive', label: t('Dati') },
-	]
+		...(admin ? [{ id: 'versioni', icon: 'rocket', label: t('Versioni') }] : []),
+	])
 	const cat = $derived(CATS.find((c) => c.id === route.parts[1]))
 </script>
 
@@ -208,6 +215,9 @@
 		<label class="btn block" style="cursor:pointer"><Icon name="upload" size={18} />{t('Importa backup')}<input type="file" accept="application/json,.json" hidden onchange={chooseFile} /></label>
 		{#if result}<div class="banner">{result}</div>{/if}
 	</div>
+
+	{:else if cat.id === 'versioni'}
+	<Rilascio />
 
 	{:else if cat.id === 'dati'}
 	<div class="card list">

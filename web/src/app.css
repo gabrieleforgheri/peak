@@ -23,6 +23,7 @@
 	--s-l: 16px;
 	--s-xl: 24px;
 	--s-xxl: 32px;
+	--tap: 44px; /* bersaglio minimo di un tocco */
 	--r-xs: 10px;
 	/* Radius.s e Radius.m esistono già: --r-s (14px) e --r (20px) */
 	--r-l: 28px;
