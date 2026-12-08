@@ -17,6 +17,8 @@
 	import Summary from './pages/Summary.svelte'
 	import Me from './pages/Me.svelte'
 	import Statistics from './pages/Statistics.svelte'
+	import MonthReport from './pages/MonthReport.svelte'
+	import YearReview from './pages/YearReview.svelte'
 	import Calendar from './pages/Calendar.svelte'
 	import Measurements from './pages/Measurements.svelte'
 	import Friends from './pages/Friends.svelte'
@@ -84,7 +86,10 @@
 				{:else if route.parts[1]}<Session id={route.parts[1]} />
 				{:else}<Workouts />{/if}
 			{:else if tab === 'me'}
-				{#if route.parts[1] === 'statistiche'}<Statistics />
+				{#if route.parts[1] === 'statistiche'}
+					{#if route.parts[2] === 'mese'}<MonthReport month={route.parts[3] ?? ''} />
+					{:else if route.parts[2] === 'anno'}<YearReview year={Number(route.parts[3]) || 0} />
+					{:else}<Statistics />{/if}
 				{:else if route.parts[1] === 'calendario'}<Calendar />
 				{:else if route.parts[1] === 'misure'}<Measurements />
 				{:else}<Me />{/if}
