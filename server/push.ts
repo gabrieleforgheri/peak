@@ -24,7 +24,11 @@ const b64u = (b: Buffer | string) => Buffer.from(b).toString('base64url')
 export type Send = (endpoint: string, headers: Record<string, string>) => Promise<number>
 const defaultSend: Send = async (endpoint, headers) => (await fetch(endpoint, { method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(10_000) })).status
 
-export function createPush(store: Store, dataDir: string, baseUrl: string, send: Send = defaultSend) {
+/** Avvisi sociali (mi piace, commenti): un solo avviso per raffica. `delay`: attesa dal primo evento; `cooldown`: pausa minima fra due avvisi allo stesso utente. */
+export interface SocialTiming { delay: number; cooldown: number }
+const SOCIAL_TIMING: SocialTiming = { delay: 60_000, cooldown: 10 * 60_000 }
+
+export function createPush(store: Store, dataDir: string, baseUrl: string, send: Send = defaultSend, timing: SocialTiming = SOCIAL_TIMING) {
   const file = join(dataDir, 'vapid.json')
   if (!existsSync(file)) {
     const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
@@ -36,7 +40,8 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
   const publicKey = b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]))
 
   const q = {
-    upsert: store.db.prepare('INSERT INTO push_subs (user_id, endpoint, due_at) VALUES (?, ?, NULL) ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id'),
+    upsert: store.db.prepare('INSERT INTO push_subs (user_id, endpoint, due_at, social) VALUES (?, ?, NULL, ?) ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, social = excluded.social'),
+    socialSubs: store.db.prepare('SELECT id, endpoint FROM push_subs WHERE user_id = ? AND social = 1'),
     find: store.db.prepare('SELECT id, user_id, endpoint, due_at FROM push_subs WHERE endpoint = ?'),
     due: store.db.prepare('UPDATE push_subs SET due_at = ? WHERE id = ?'),
     del: store.db.prepare('DELETE FROM push_subs WHERE id = ?'),
@@ -54,6 +59,11 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
   async function fire(id: number, endpoint: string) {
     timers.delete(id)
     q.due.run(null, id)
+    await deliver(id, endpoint)
+  }
+
+  /** Manda il messaggio vuoto a una iscrizione (il testo lo decide il service worker). */
+  async function deliver(id: number, endpoint: string) {
     try {
       const status = await send(endpoint, {
         authorization: `vapid t=${jwt(new URL(endpoint).origin)}, k=${publicKey}`, ttl: '120', urgency: 'high', 'content-length': '0',
@@ -68,9 +78,29 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
     timers.set(id, setTimeout(() => void fire(id, endpoint), Math.max(0, dueAt - now)))
   }
 
+  // avvisi sociali: per utente, un timer in attesa (la raffica si fonde) e l'ora dell'ultimo avviso
+  const social = new Map<number, { timer?: ReturnType<typeof setTimeout>; last: number }>()
+
   return {
     publicKey,
-    subscribe(userId: number, endpoint: string) { q.upsert.run(userId, endpoint) },
+    /** `social`: il service worker di questo browser sa mostrare gli avvisi sociali (di base no: li prenderebbe per «recupero finito»). */
+    subscribe(userId: number, endpoint: string, social = false) { q.upsert.run(userId, endpoint, social ? 1 : 0) },
+    /**
+     * Qualcuno ha messo un mi piace o un commento a un allenamento di `userId`. Il messaggio e' vuoto: il service worker legge
+     * `GET /api/notifiche` e raggruppa. Una raffica da' un solo avviso, `delay` dopo il primo evento e mai prima di `cooldown`
+     * dall'avviso precedente. In memoria: un riavvio perde gli avvisi in attesa (le novita' restano leggibili in `/api/notifiche`).
+     */
+    notifySocial(userId: number, now = Date.now()) {
+      const st = social.get(userId) ?? social.set(userId, { last: 0 }).get(userId)!
+      if (st.timer) return
+      const wait = Math.max(timing.delay, st.last + timing.cooldown - now)
+      st.timer = setTimeout(() => {
+        st.timer = undefined
+        st.last = Date.now()
+        for (const sub of q.socialSubs.all(userId) as { id: number; endpoint: string }[]) void deliver(sub.id, sub.endpoint)
+      }, wait)
+      st.timer.unref?.()
+    },
     unsubscribe(userId: number, endpoint: string) {
       const s = q.find.get(endpoint) as Sub | undefined
       if (s && s.user_id === userId) { clearTimeout(timers.get(s.id)); timers.delete(s.id); q.del.run(s.id) }
@@ -96,7 +126,7 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
         else plan(s.id, s.endpoint, s.due_at, now)
       }
     },
-    stop() { for (const t of timers.values()) clearTimeout(t); timers.clear() },
+    stop() { for (const t of timers.values()) clearTimeout(t); timers.clear(); for (const st of social.values()) clearTimeout(st.timer); social.clear() },
   }
 }
 export type Push = ReturnType<typeof createPush>

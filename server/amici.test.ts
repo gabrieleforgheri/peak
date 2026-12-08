@@ -16,13 +16,17 @@ const DAY = 86_400_000
 const NOW = Date.now()
 
 let dir: string, base: string
+/** Gli endpoint a cui il server ha mandato un push. */
+const sent: string[] = []
+const SOCIAL = { delay: 30, cooldown: 150 }
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 let app: ReturnType<typeof createApp>
 
 before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'peak-amici-'))
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist/index.html'), '<!doctype html><title>Peak</title>')
-  app = createApp({ dataDir: join(dir, 'data'), staticDir: join(dir, 'dist'), env: { BASE_URL: 'http://x.test' } as never, send: async () => 201 })
+  app = createApp({ dataDir: join(dir, 'data'), staticDir: join(dir, 'dist'), env: { BASE_URL: 'http://x.test' } as never, send: async (endpoint) => { sent.push(endpoint); return 201 }, socialTiming: SOCIAL })
   await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
 })
@@ -365,4 +369,174 @@ test('classifica per periodo: serie del periodo, e il tocco sull\'allenamento de
   assert.deepEqual(list.esercizi.map((e: any) => [e.catalog, e.participants, e.me, typeof e.name]), [['bench-press-barbell', 2, true, 'string']])
   assert.deepEqual((await json('/api/classifiche', ed.h)).esercizi, [])
   assert.equal((await call('/api/classifiche?periodo=1', di.h)).status, 400)
+})
+
+// ---- 9.2 mi piace e commenti ------------------------------------------------------------------------------------------
+
+const wkPath = (owner: Who, n: number) => `/api/amici/${owner.user.id}/allenamenti/${U(n)}`
+const dbCount = (table: 'likes' | 'comments', owner: number) => Number((app.store.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE owner = ?`).get(owner) as { n: number }).n)
+
+test('mi piace: l\'amico lo mette e lo toglie, conta nel feed e nel dettaglio; stesso mi piace due volte = uno', async () => {
+  const o = login('lk_o'), f = login('lk_f'), g = login('lk_g'), x = login('lk_x')
+  befriend(o, f); befriend(o, g)
+  put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 900, 1, [1], { visibility: 'friends' })
+  assert.deepEqual((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'POST' })).likes, { n: 1, me: true, recent: [{ username: 'lk_f', name: 'LK_F' }] })
+  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'POST' })).likes.n, 1, 'due volte = uno')
+  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, g.h, { method: 'POST' })).likes.n, 2)
+  const feed = (await json('/api/feed', f.h)).allenamenti[0]
+  assert.deepEqual([feed.likes, feed.commentCount], [{ n: 2, me: true }, 0])
+  const d = await json(wkPath(o, 900), g.h)
+  assert.deepEqual([d.likes, d.recentLikes.map((p: any) => p.username)], [{ n: 2, me: true }, ['lk_g', 'lk_f']])
+  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'DELETE' })).likes.n, 1)
+  assert.equal((await json(wkPath(o, 900), f.h)).likes.me, false)
+  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, o.h, { method: 'POST' })).likes.n, 2, 'anche il proprietario')
+  // chi non può vedere l'allenamento non può metterci mi piace: la solita 404
+  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, x.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, {}, { method: 'POST' })).status, 401)
+  assert.equal((await call(`${wkPath(o, 999)}/mipiace`, f.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'PUT' })).status, 404, 'metodo non previsto')
+})
+
+test('mi piace e commenti spariscono subito: allenamento reso privato, cancellato, amico tolto', async () => {
+  const o = login('hd_o'), f = login('hd_f'), g = login('hd_g')
+  befriend(o, f); befriend(o, g)
+  put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }])
+  const mk = (n: number, vis = true) => workout(o, n, 1, [1], vis ? { visibility: 'friends' } : {})
+  for (const n of [910, 911, 912]) { mk(n); await call(`${wkPath(o, n)}/mipiace`, f.h, { method: 'POST' }); await call(`${wkPath(o, n)}/commenti`, f.h, { body: { testo: 'bravo' } }); await call(`${wkPath(o, n)}/mipiace`, g.h, { method: 'POST' }) }
+  assert.equal(dbCount('likes', o.user.id), 6)
+  // reso privato: l'amico non vede più né l'allenamento né i suoi mi piace/commenti, e non può più metterne
+  mk(910, false)
+  assert.equal((await call(wkPath(o, 910), f.h)).status, 404)
+  assert.equal((await call(`${wkPath(o, 910)}/mipiace`, f.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 910)}/commenti`, f.h, { body: { testo: 'x' } })).status, 404)
+  assert.ok(!(await json('/api/feed', f.h)).allenamenti.some((w: any) => w.uuid === U(910)))
+  // ...e se torna visibile ritrova i suoi
+  mk(910)
+  assert.equal((await json(wkPath(o, 910), f.h)).likes.n, 2)
+  // cancellato: le righe vanno via davvero
+  put(o, [{ kind: 'workout', uuid: U(911), data: null, deleted: true }])
+  assert.equal(dbCount('likes', o.user.id), 4)
+  assert.equal(dbCount('comments', o.user.id), 2)
+  assert.equal((await call(wkPath(o, 911), f.h)).status, 404)
+  // l'amico tolto: i suoi mi piace e commenti sui miei allenamenti non ci sono più, per nessuno; quelli di g restano
+  app.store.removeFriend(o.user.id, f.user.id)
+  assert.deepEqual([dbCount('likes', o.user.id), dbCount('comments', o.user.id)], [2, 0])
+  const d = await json(wkPath(o, 912), g.h)
+  assert.deepEqual([d.likes.n, d.comments.length], [1, 0])
+  assert.equal((await call(`${wkPath(o, 912)}/mipiace`, f.h, { method: 'POST' })).status, 404)
+  // anche se le righe ci fossero ancora (inserite a mano), chi non è più amico non conta
+  app.store.addLike(o.user.id, U(912), f.user.id)
+  assert.equal((await json(wkPath(o, 912), g.h)).likes.n, 1)
+})
+
+test('commenti: testo semplice fino a 500 caratteri; li cancella l\'autore o il proprietario', async () => {
+  const o = login('cm_o'), f = login('cm_f'), g = login('cm_g'), x = login('cm_x')
+  befriend(o, f); befriend(o, g)
+  put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 920, 1, [1], { visibility: 'friends' })
+  const post = (who: Who, testo: unknown) => call(`${wkPath(o, 920)}/commenti`, who.h, { body: { testo } })
+  const r = await json(`${wkPath(o, 920)}/commenti`, f.h, { body: { testo: '  <b>Forza</b> & "bravo"\nbis  ' } })
+  assert.deepEqual([r.comment.text, r.comment.mine, r.comment.canDelete, r.comment.user.username], ['<b>Forza</b> & "bravo"\nbis', true, true, 'cm_f'], 'testo semplice: niente HTML da togliere, il client lo mostra come testo')
+  assert.equal((await post(g, 'ok')).status, 200)
+  assert.equal((await post(f, 'a'.repeat(500))).status, 200)
+  assert.equal((await post(f, '🏋️'.repeat(100))).status, 200, '500 caratteri sono punti di codice, non unità UTF-16')
+  for (const bad of ['', '   ', 'a'.repeat(501), 'ciao\u0000', 'ciao\u0007', 'x‮y', 42, null, ['a'], { a: 1 }]) assert.equal((await post(f, bad)).status, 400, JSON.stringify(bad))
+  assert.equal((await call(`${wkPath(o, 920)}/commenti`, f.h, { body: {} })).status, 400)
+  assert.equal((await post(x, 'ciao')).status, 404, 'sconosciuto')
+  assert.equal((await post({ h: {} } as Who, 'ciao')).status, 401)
+  const d = await json(wkPath(o, 920), g.h)
+  assert.equal(d.commentCount, 4)
+  assert.deepEqual(d.comments.map((c: any) => [c.user.username, c.mine, c.canDelete]), [['cm_f', false, false], ['cm_g', true, true], ['cm_f', false, false], ['cm_f', false, false]])
+  const ids = d.comments.map((c: any) => c.id)
+  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, g.h, { method: 'DELETE' })).status, 404, 'un altro amico non cancella')
+  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, x.h, { method: 'DELETE' })).status, 404, 'uno sconosciuto nemmeno')
+  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, f.h, { method: 'DELETE' })).status, 200, 'l\'autore')
+  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, f.h, { method: 'DELETE' })).status, 404, 'già cancellato')
+  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[1]}`, o.h, { method: 'DELETE' })).status, 200, 'il proprietario cancella quello di un altro')
+  assert.equal((await call(`${wkPath(o, 921)}/commenti/${ids[2]}`, o.h, { method: 'DELETE' })).status, 404, 'solo sul suo allenamento')
+  assert.deepEqual((await json(wkPath(o, 920), o.h)).comments.map((c: any) => c.id), [ids[2], ids[3]])
+})
+
+test('commenti: al massimo 20 al minuto per utente e 200 per allenamento', async () => {
+  const o = login('rl_o'), f = login('rl_f')
+  befriend(o, f)
+  put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 930, 1, [1], { visibility: 'friends' })
+  const statuses: number[] = []
+  for (let i = 0; i < 22; i++) statuses.push((await call(`${wkPath(o, 930)}/commenti`, f.h, { body: { testo: `n${i}` } })).status)
+  assert.deepEqual([statuses.filter((s) => s === 200).length, statuses.filter((s) => s === 429).length], [20, 2])
+  // il tetto per allenamento: si riempie a mano, il 201° è un 409
+  for (let i = 20; i < 200; i++) app.store.addComment(o.user.id, U(930), f.user.id, 'x')
+  const g = login('rl_g'); befriend(o, g)
+  assert.equal((await call(`${wkPath(o, 930)}/commenti`, g.h, { body: { testo: 'ultimo' } })).status, 409)
+})
+
+test('notifiche: una raffica di mi piace e commenti è un solo avviso push, solo a chi lo sa mostrare; l\'amico silenziato non ne fa', async () => {
+  const o = login('nt_o'), f1 = login('nt_f1'), f2 = login('nt_f2'), f3 = login('nt_f3'), mm = login('nt_mm'), x = login('nt_x')
+  for (const f of [f1, f2, f3, mm]) befriend(o, f)
+  put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }, { kind: 'setting', uuid: 'mutedFriends', data: { value: ['NT_MM'] } }])
+  workout(o, 940, 1, [1], { visibility: 'friends', name: 'Gambe' }); workout(o, 941, 1, [1], { visibility: 'friends', name: 'Schiena' })
+  const E_NEW = 'https://fcm.googleapis.com/fcm/send/nuovo', E_OLD = 'https://fcm.googleapis.com/fcm/send/vecchio'
+  assert.equal((await call('/api/push', o.h, { body: { endpoint: E_NEW, social: true } })).status, 200)
+  assert.equal((await call('/api/push', o.h, { body: { endpoint: E_OLD } })).status, 200, 'un client che non dice «social» (service worker vecchio) non riceve avvisi sociali')
+  sent.length = 0
+  for (const f of [f1, f2, f3]) { await call(`${wkPath(o, 940)}/mipiace`, f.h, { method: 'POST' }); await call(`${wkPath(o, 941)}/mipiace`, f.h, { method: 'POST' }) }
+  await call(`${wkPath(o, 940)}/commenti`, f1.h, { body: { testo: 'ciao' } })
+  await call(`${wkPath(o, 940)}/mipiace`, o.h, { method: 'POST' }) // il proprietario non si avvisa da solo
+  assert.deepEqual(sent, [], 'subito niente: si aspetta la fine della raffica')
+  await sleep(SOCIAL.delay + 80)
+  assert.deepEqual(sent, [E_NEW], 'un solo avviso per sette eventi, e non al browser senza «social»')
+  // le novità, raggruppate per allenamento, con i nomi
+  const n = await json('/api/notifiche', o.h)
+  assert.deepEqual(n.nuove.map((e: any) => [e.name, e.likes, e.comments, e.people.length]).sort(), [['Gambe', 3, 1, 3], ['Schiena', 3, 0, 3]])
+  assert.deepEqual(n.nuove.map((e: any) => e.owner), [o.user.id, o.user.id])
+  // l'amico silenziato: il mi piace c'è sull'allenamento ma non fa avvisi né novità
+  await call(`${wkPath(o, 940)}/mipiace`, mm.h, { method: 'POST' })
+  assert.equal((await json(wkPath(o, 940), o.h)).likes.n, 5, 'il mi piace c\'è')
+  await sleep(SOCIAL.delay + SOCIAL.cooldown + 80)
+  assert.deepEqual(sent, [E_NEW], 'silenziato: nessun avviso')
+  assert.ok(!JSON.stringify((await json('/api/notifiche', o.h)).nuove).includes('nt_mm'))
+  // dopo la pausa, un nuovo evento dà un nuovo avviso
+  await call(`${wkPath(o, 941)}/commenti`, f2.h, { body: { testo: 'ancora' } })
+  await sleep(SOCIAL.delay + 80)
+  assert.deepEqual(sent, [E_NEW, E_NEW])
+  // le novità si ricalcolano con le regole di adesso: allenamento reso privato o amico tolto = sparisce
+  put(o, [{ kind: 'workout', uuid: U(941), data: { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 3600_000), note: '', name: 'Schiena', focus: '' } }])
+  app.store.removeFriend(o.user.id, f3.user.id)
+  const after = await json('/api/notifiche', o.h)
+  assert.deepEqual(after.nuove.map((e: any) => [e.name, e.likes, e.comments]), [['Gambe', 2, 1]], 'solo Gambe (941 è privato), senza il mi piace di f3 (non è più amico)')
+  // segnate come lette: vuote; e le rotte sono chiuse agli altri
+  assert.equal((await call('/api/notifiche/lette', o.h, { method: 'POST' })).status, 200)
+  assert.deepEqual((await json('/api/notifiche', o.h)).nuove, [])
+  assert.deepEqual((await json('/api/notifiche', x.h)).nuove, [], 'nessuna novità per gli altri')
+  assert.equal((await call('/api/notifiche', {})).status, 401)
+  assert.equal((await call('/api/notifiche/lette', { 'sec-fetch-site': 'same-origin' }, { method: 'POST' })).status, 401)
+  // un cookie dall'esterno (cross-site) non vale: la protezione è quella delle altre rotte di scrittura
+  assert.equal((await call(`${wkPath(o, 940)}/mipiace`, { cookie: o.h.cookie, 'sec-fetch-site': 'cross-site' }, { method: 'POST' })).status, 401)
+  assert.equal((await call(`${wkPath(o, 940)}/commenti`, { cookie: f1.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { testo: 'x' } })).status, 401)
+})
+
+test('database esistente: si apre senza perdere nulla, le iscrizioni push vecchie restano senza avvisi sociali; account cancellato = sociale cancellato', async () => {
+  const { DatabaseSync } = await import('node:sqlite')
+  const { openStore } = await import('./store.ts')
+  const d = mkdtempSync(join(tmpdir(), 'peak-vecchio-'))
+  try {
+    const old = new DatabaseSync(join(d, 'peak.db'))
+    old.exec(`CREATE TABLE users (id INTEGER PRIMARY KEY, sub TEXT NOT NULL UNIQUE, email TEXT NOT NULL DEFAULT '', username TEXT NOT NULL DEFAULT '', name TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+      CREATE TABLE push_subs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, due_at INTEGER);
+      INSERT INTO users (sub, username, created_at) VALUES ('a', 'a', 1), ('b', 'b', 1);
+      INSERT INTO push_subs (user_id, endpoint, due_at) VALUES (1, 'https://fcm.googleapis.com/x', 99);`)
+    old.close()
+    const s = openStore(d)
+    assert.deepEqual(s.db.prepare('SELECT endpoint, due_at, social FROM push_subs').all().map((r) => ({ ...r })), [{ endpoint: 'https://fcm.googleapis.com/x', due_at: 99, social: 0 }])
+    s.close()
+    openStore(d).close() // riaprirlo non rifa' nulla e non fallisce
+    // account cancellato: mi piace e commenti fatti e ricevuti vanno via (e con la riga dell'utente, a cascata)
+    const s2 = openStore(d)
+    s2.addLike(1, U(1), 2); s2.addLike(2, U(2), 1); s2.addComment(1, U(1), 2, 'x'); s2.addComment(2, U(2), 1, 'y')
+    s2.purgeSocial(2)
+    assert.deepEqual(['likes', 'comments'].map((t) => (s2.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n), [0, 0])
+    s2.addLike(1, U(1), 2); s2.addComment(2, U(2), 1, 'y')
+    s2.db.prepare('DELETE FROM users WHERE id = 2').run()
+    assert.deepEqual(['likes', 'comments'].map((t) => (s2.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n), [0, 0], 'a cascata')
+    s2.close()
+  } finally { rmSync(d, { recursive: true, force: true }) }
 })

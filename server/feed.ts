@@ -84,7 +84,12 @@ export interface FeedItem {
   exercises: { catalog: string; name: string }[]; more: number
   /** Gli sha256 delle foto (fino a 3): si leggono da `GET /api/amici/<id>/allenamenti/<uuid>/foto/<sha>`. */
   photos: string[]
+  /** I mi piace (solo di chi e' amico del proprietario) e il numero di commenti. */
+  likes: { n: number; me: boolean }; commentCount: number
 }
+
+type Social = ReturnType<Store['socialOf']> extends Map<string, infer V> ? V : never
+const NO_SOCIAL: Social = { likes: { n: 0, me: false, recent: [] }, comments: 0 }
 
 const byOrder = (a: LiveDoc<'set'>, b: LiveDoc<'set'>) => a.data.order - b.data.order || (a.uuid < b.uuid ? -1 : 1)
 
@@ -93,7 +98,7 @@ export function shownSets(sets: LiveDoc<'set'>[], lk: Lookup): LiveDoc<'set'>[] 
   return sets.filter((s) => s.data.exercise !== null && lk.shown.has(s.data.exercise)).sort(byOrder)
 }
 
-export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveDoc<'set'>[], lk: Lookup): FeedItem {
+export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveDoc<'set'>[], lk: Lookup, social: Social = NO_SOCIAL): FeedItem {
   const mine = shownSets(sets, lk)
   const work = mine.filter((s) => !s.data.isWarmup)
   const order: string[] = []
@@ -103,6 +108,7 @@ export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveD
     sets: work.length, volume: work.reduce((v, s) => v + plainVolume(s.data, lk.measureOf(s.data.exercise!)), 0),
     exercises: order.slice(0, 3).map((id) => { const e = lk.shown.get(id)!.data; return { catalog: e.catalog, name: e.name } }),
     more: Math.max(0, order.length - 3), photos: w.photos ?? [],
+    likes: { n: social.likes.n, me: social.likes.me }, commentCount: social.comments,
   }
   if (w.note) item.note = w.note
   return item
@@ -112,14 +118,16 @@ export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveD
  * Una pagina di allenamenti visibili dei `owners` (già verificati come amici di chi chiede: tocca a chi chiama), dal più recente.
  * `prossimo` è il cursore per la pagina dopo, o null se non ce n'è.
  */
-export function feedPage(store: Store, owners: Person[], cursor: Cursor | null): { items: FeedItem[]; next: string | null } {
+export function feedPage(store: Store, viewer: number, owners: Person[], cursor: Cursor | null): { items: FeedItem[]; next: string | null } {
   const rows = owners.flatMap((o) => store.workoutsOf(o.id, FEED_PAGE + 1, cursor ?? undefined).map((r) => ({ o, ...r })))
   rows.sort((a, b) => (a.data.date < b.data.date ? 1 : a.data.date > b.data.date ? -1 : b.o.id - a.o.id || (a.uuid < b.uuid ? 1 : -1)))
   const page = rows.slice(0, FEED_PAGE)
   const lookups = new Map<number, Lookup>()
+  const socials = new Map<number, ReturnType<Store['socialOf']>>()
   const items = page.map(({ o, uuid, data }) => {
     const lk = lookups.get(o.id) ?? lookups.set(o.id, lookupOf(store.docsOfKind(o.id, 'exercise'))).get(o.id)!
-    return feedItem(o, uuid, data, store.setsOfWorkout(o.id, uuid), lk)
+    const soc = socials.get(o.id) ?? socials.set(o.id, store.socialOf(o.id, viewer, page.filter((r) => r.o.id === o.id).map((r) => r.uuid))).get(o.id)!
+    return feedItem(o, uuid, data, store.setsOfWorkout(o.id, uuid), lk, soc.get(uuid))
   })
   const last = page[page.length - 1]
   return { items, next: rows.length > FEED_PAGE && last ? encodeCursor({ date: last.data.date, owner: last.o.id, uuid: last.uuid }) : null }
@@ -132,7 +140,11 @@ export interface DetailSet { weight: number; reps: number; warmup?: true; type?:
 export interface DetailExercise { catalog: string; name: string; group: string; measure?: Measure; muscles: readonly Muscle[]; sets: DetailSet[] }
 /** Quello che serve per ricopiare l'allenamento come scheda: esercizio, serie e ripetizioni, mai pesi, note o recuperi. */
 export interface CopyRow { catalog: string; name: string; group: string; measure?: Measure; muscles?: readonly Muscle[]; sets: number; repsMin: number; repsMax: number }
+export interface DetailComment { id: number; user: { id: number; username: string; name: string }; text: string; date: number; mine: boolean; canDelete: boolean }
 export interface Detail extends FeedItem {
+  /** Gli ultimi che hanno messo mi piace (al massimo 3). */
+  recentLikes: { username: string; name: string }[]
+  comments: DetailComment[]
   exercises: DetailExercise[]
   /** Serie per muscolo (1 al principale, mezza ai secondari) e per gruppo, riscaldamento escluso. */
   muscles: Record<string, number>; groups: Record<string, number>
@@ -141,7 +153,7 @@ export interface Detail extends FeedItem {
   copy: { name: string; rows: CopyRow[] }
 }
 
-export function workoutDetail(store: Store, owner: Person, uuid: string, w: WorkoutDoc): Detail {
+export function workoutDetail(store: Store, viewer: number, owner: Person, uuid: string, w: WorkoutDoc): Detail {
   const d = split(store.live(owner.id))
   const lk = lookupOf(d.exercises)
   const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
@@ -184,8 +196,10 @@ export function workoutDetail(store: Store, owner: Person, uuid: string, w: Work
       sets: Math.min(20, n), repsMin: reps.length ? Math.min(100, ...reps) : 0, repsMax: reps.length ? Math.min(100, Math.max(...reps)) : 0,
     }
   })
+  const social = store.socialOf(owner.id, viewer, [uuid]).get(uuid)
   return {
-    ...feedItem(owner, uuid, w, d.sets.filter((s) => s.data.workout === uuid), lk),
+    ...feedItem(owner, uuid, w, d.sets.filter((s) => s.data.workout === uuid), lk, social),
+    recentLikes: social?.likes.recent ?? [], comments: store.commentsOf(owner.id, uuid, viewer),
     exercises, muscles: digest.muscles, groups: digest.groups, records, copy: { name: w.name, rows },
   }
 }

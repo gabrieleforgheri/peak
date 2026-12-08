@@ -33,6 +33,20 @@ CREATE TABLE IF NOT EXISTS photos (
   created_at INTEGER NOT NULL, UNIQUE(user_id, sha));
 -- le serie di un allenamento (feed e dettaglio degli amici): indice sull'espressione JSON, solo sulle serie vive
 CREATE INDEX IF NOT EXISTS docs_set_wk ON docs(user_id, json_extract(data, '$.workout')) WHERE kind = 'set' AND deleted = 0;
+-- fase 9: mi piace e commenti stanno fuori dai documenti personali (di chi li scrive e di chi li riceve); si cancellano con l'utente
+CREATE TABLE IF NOT EXISTS likes (
+  owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, workout TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL,
+  PRIMARY KEY (owner, workout, user_id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS likes_user ON likes(user_id);
+CREATE INDEX IF NOT EXISTS likes_new ON likes(owner, created_at);
+CREATE TABLE IF NOT EXISTS comments (
+  id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, workout TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, body TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS comments_wk ON comments(owner, workout, id);
+CREATE INDEX IF NOT EXISTS comments_user ON comments(user_id);
+CREATE INDEX IF NOT EXISTS comments_new ON comments(owner, created_at);
+CREATE TABLE IF NOT EXISTS notif_seen (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, seen_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS push_subs (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, due_at INTEGER);
 CREATE TABLE IF NOT EXISTS friends (
@@ -70,6 +84,10 @@ export function openStore(dataDir: string) {
   db.exec('PRAGMA busy_timeout = 5000')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
+  // le iscrizioni push nate prima della fase 9 non vogliono gli avvisi sociali: il loro service worker li mostrerebbe come «recupero finito»
+  if (!(db.prepare('PRAGMA table_info(push_subs)').all() as { name: string }[]).some((c) => c.name === 'social')) {
+    db.exec('ALTER TABLE push_subs ADD COLUMN social INTEGER NOT NULL DEFAULT 0')
+  }
   const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (version() < 1) db.exec('PRAGMA user_version = 1')
 
@@ -117,6 +135,24 @@ export function openStore(dataDir: string) {
       AND json_extract(data, '$.visibility') = 'friends' AND json_extract(data, '$.endedAt') IS NOT NULL`),
     setsOfWorkout: db.prepare(`SELECT uuid, data FROM docs WHERE user_id = ? AND kind = 'set' AND deleted = 0 AND json_extract(data, '$.workout') = ?`),
     docsOfKind: db.prepare('SELECT uuid, data FROM docs WHERE user_id = ? AND kind = ? AND deleted = 0'),
+    insertLike: db.prepare('INSERT OR IGNORE INTO likes (owner, workout, user_id, created_at) VALUES (?, ?, ?, ?)'),
+    delLike: db.prepare('DELETE FROM likes WHERE owner = ? AND workout = ? AND user_id = ?'),
+    countComments: db.prepare('SELECT COUNT(*) AS n FROM comments WHERE owner = ? AND workout = ?'),
+    insertComment: db.prepare('INSERT INTO comments (owner, workout, user_id, body, created_at) VALUES (?, ?, ?, ?, ?)'),
+    getComment: db.prepare('SELECT id, user_id FROM comments WHERE id = ? AND owner = ? AND workout = ?'),
+    delComment: db.prepare('DELETE FROM comments WHERE id = ?'),
+    commentsOf: db.prepare(`SELECT c.id, c.user_id, c.body, c.created_at, u.username, u.name FROM comments c JOIN users u ON u.id = c.user_id
+      WHERE c.owner = ? AND c.workout = ? ORDER BY c.id`),
+    delWorkoutSocialL: db.prepare('DELETE FROM likes WHERE owner = ? AND workout = ?'),
+    delWorkoutSocialC: db.prepare('DELETE FROM comments WHERE owner = ? AND workout = ?'),
+    delPairLikes: db.prepare('DELETE FROM likes WHERE (owner = ?1 AND user_id = ?2) OR (owner = ?2 AND user_id = ?1)'),
+    delPairComments: db.prepare('DELETE FROM comments WHERE (owner = ?1 AND user_id = ?2) OR (owner = ?2 AND user_id = ?1)'),
+    delUserLikes: db.prepare('DELETE FROM likes WHERE owner = ?1 OR user_id = ?1'),
+    delUserComments: db.prepare('DELETE FROM comments WHERE owner = ?1 OR user_id = ?1'),
+    newLikes: db.prepare('SELECT l.workout, l.user_id, l.created_at, u.username, u.name FROM likes l JOIN users u ON u.id = l.user_id WHERE l.owner = ? AND l.created_at > ? AND l.user_id != ?1'),
+    newComments: db.prepare('SELECT c.workout, c.user_id, c.created_at, u.username, u.name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.owner = ? AND c.created_at > ? AND c.user_id != ?1'),
+    getSeen: db.prepare('SELECT seen_at FROM notif_seen WHERE user_id = ?'),
+    putSeen: db.prepare('INSERT INTO notif_seen (user_id, seen_at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET seen_at = excluded.seen_at'),
     allUsers: db.prepare('SELECT * FROM users'),
     delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     delUserDevices: db.prepare('DELETE FROM devices WHERE user_id = ?'),
@@ -188,6 +224,7 @@ export function openStore(dataDir: string) {
 
   const write = (userId: number, kind: Kind, uuid: string, data: unknown, m: number, deleted: boolean) => {
     q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, ++rev, deleted ? 1 : 0)
+    if (deleted && kind === 'workout') { q.delWorkoutSocialL.run(userId, uuid); q.delWorkoutSocialC.run(userId, uuid) }
   }
 
   return {
@@ -252,7 +289,10 @@ export function openStore(dataDir: string) {
     },
     acceptFriend: (me: number, other: number) => Number(q.acceptFriend.run(other, me).changes) > 0,
     /** Rifiuta, annulla o toglie dagli amici: in ogni caso la coppia sparisce. */
-    removeFriend: (me: number, other: number) => Number(q.delPair.run(me, other, other, me).changes) > 0,
+    removeFriend(me: number, other: number) {
+      // toglierlo dagli amici porta via anche i mi piace e i commenti dell'uno sui allenamenti dell'altro
+      return tx(() => { q.delPairLikes.run(me, other); q.delPairComments.run(me, other); return Number(q.delPair.run(me, other, other, me).changes) > 0 })
+    },
     friends: (me: number) => ({
       amici: q.friendsOf.all(me) as unknown as Person[],
       ricevute: q.receivedFrom.all(me) as unknown as Person[],
@@ -438,6 +478,58 @@ export function openStore(dataDir: string) {
         write(userId, 'setting', key, { value }, Math.max(now, row ? Number(row.m) + 1 : 0), false)
       })
     },
+
+    // ---- mi piace e commenti (fase 9.2) ----
+    // Le righe di chi non e' (piu') amico del proprietario non si leggono mai: l'amicizia si ricontrolla a ogni richiesta.
+    /** Per ogni allenamento: quanti mi piace e commenti, se c'e' il tuo, gli ultimi che l'hanno messo. */
+    socialOf(owner: number, viewer: number, uuids: string[]) {
+      const out = new Map<string, { likes: { n: number; me: boolean; recent: { username: string; name: string }[] }; comments: number }>()
+      if (!uuids.length) return out
+      const ok = new Set([owner, ...(q.friendsOf.all(owner) as unknown as Person[]).map((p) => p.id)])
+      for (const u of uuids) out.set(u, { likes: { n: 0, me: false, recent: [] }, comments: 0 })
+      const marks = uuids.map(() => '?').join(',')
+      for (const r of db.prepare(`SELECT l.workout, l.user_id, u.username, u.name FROM likes l JOIN users u ON u.id = l.user_id WHERE l.owner = ? AND l.workout IN (${marks}) ORDER BY l.created_at DESC`).all(owner, ...uuids) as { workout: string; user_id: number; username: string; name: string }[]) {
+        if (!ok.has(r.user_id)) continue
+        const e = out.get(r.workout)!
+        e.likes.n++
+        if (r.user_id === viewer) e.likes.me = true
+        if (e.likes.recent.length < 3) e.likes.recent.push({ username: r.username, name: r.name })
+      }
+      for (const r of db.prepare(`SELECT workout, user_id, COUNT(*) AS n FROM comments WHERE owner = ? AND workout IN (${marks}) GROUP BY workout, user_id`).all(owner, ...uuids) as { workout: string; user_id: number; n: number }[]) {
+        if (ok.has(r.user_id)) out.get(r.workout)!.comments += Number(r.n)
+      }
+      return out
+    },
+    /** Mette il mi piace (di nuovo = niente). `true` se e' nuovo. */
+    addLike: (owner: number, workout: string, user: number, now = Date.now()) => Number(q.insertLike.run(owner, workout, user, now).changes) > 0,
+    removeLike: (owner: number, workout: string, user: number) => Number(q.delLike.run(owner, workout, user).changes) > 0,
+    commentCount: (owner: number, workout: string) => Number((q.countComments.get(owner, workout) as { n: number }).n),
+    addComment: (owner: number, workout: string, user: number, body: string, now = Date.now()) =>
+      Number(q.insertComment.run(owner, workout, user, body, now).lastInsertRowid),
+    /** Tutti i commenti di un allenamento, dal piu' vecchio, solo di chi e' ancora amico del proprietario (o lui). */
+    commentsOf(owner: number, workout: string, viewer: number) {
+      const ok = new Set([owner, ...(q.friendsOf.all(owner) as unknown as Person[]).map((p) => p.id)])
+      return (q.commentsOf.all(owner, workout) as { id: number; user_id: number; body: string; created_at: number; username: string; name: string }[])
+        .filter((r) => ok.has(r.user_id))
+        .map((r) => ({ id: r.id, user: { id: r.user_id, username: r.username, name: r.name }, text: r.body, date: r.created_at, mine: r.user_id === viewer, canDelete: r.user_id === viewer || owner === viewer }))
+    },
+    /** Toglie un commento: lo puo' fare chi l'ha scritto o il proprietario dell'allenamento. */
+    deleteComment(owner: number, workout: string, id: number, by: number): boolean {
+      const c = q.getComment.get(id, owner, workout) as { id: number; user_id: number } | undefined
+      if (!c || (c.user_id !== by && owner !== by)) return false
+      q.delComment.run(id)
+      return true
+    },
+    /** Quando hai letto le novita' l'ultima volta (ms), 0 se mai. */
+    seenAt: (user: number) => Number((q.getSeen.get(user) as { seen_at: number } | undefined)?.seen_at ?? 0),
+    markSeen: (user: number, now = Date.now()) => void q.putSeen.run(user, now),
+    /** Mi piace e commenti arrivati sui tuoi allenamenti dopo `since`, di altri (mai i tuoi): grezzi, li filtra chi chiama. */
+    socialSince(owner: number, since: number) {
+      type Ev = { workout: string; user_id: number; created_at: number; username: string; name: string }
+      return { likes: q.newLikes.all(owner, since) as Ev[], comments: q.newComments.all(owner, since) as Ev[] }
+    },
+    /** Toglie tutto il sociale di un utente (mi piace e commenti fatti e ricevuti): per la cancellazione dell'account. */
+    purgeSocial(user: number) { tx(() => { q.delUserLikes.run(user); q.delUserComments.run(user); db.prepare('DELETE FROM notif_seen WHERE user_id = ?').run(user) }) },
 
     // ---- foto ----
     savePhoto: (userId: number, sha: string, bytes: Uint8Array, now = Date.now()) => void q.insertPhoto.run(userId, sha, bytes, now),

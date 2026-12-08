@@ -69,14 +69,18 @@ function versionLinks(files: Map<string, { body: Buffer; type: string; cache: st
   }
 }
 
-export interface AppOptions { dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string; /** Per i test: al posto della vera chiamata al servizio push. */ send?: Send }
+export interface AppOptions {
+  dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string
+  /** Per i test: al posto della vera chiamata al servizio push. */ send?: Send
+  /** Per i test: attesa e pausa degli avvisi sociali, in ms. */ socialTiming?: { delay: number; cooldown: number }
+}
 
 /** Costruisce il server senza metterlo in ascolto (i test lo avviano su una porta a caso). */
-export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, 'web/dist'), send }: AppOptions) {
+export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, 'web/dist'), send, socialTiming }: AppOptions) {
   const store = openStore(dataDir)
   store.migrateCatalog() // collega al catalogo gli esercizi che non hanno ancora l'id (una volta per esercizio)
   const auth = createAuth(store, loadAuthConfig(env), dataDir)
-  const push = createPush(store, dataDir, (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, ''), send)
+  const push = createPush(store, dataDir, (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, ''), send, socialTiming)
   const api = createApi(store, auth, push, commitOf)
   const files = loadStatic(staticDir)
   const portal = createPortal(store, env.YG_PORTAL_TOKEN)

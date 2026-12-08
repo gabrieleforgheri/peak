@@ -19,7 +19,7 @@ const MAX_PHOTO = 1_000_000
 const MAX_PHOTOS_PER_USER = 500
 
 export function createApi(store: Store, auth: Auth, push: Push, commit: () => string) {
-  const social = createSocialApi(store)
+  const social = createSocialApi(store, push)
   /** Gestisce /api/*. Restituisce false se il percorso non è suo. */
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
     if (!path.startsWith('/api/')) return false
@@ -192,9 +192,9 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
 
     // Web Push: iscrizione del browser e orario di fine del recupero
     if (path === '/api/push' && (method === 'POST' || method === 'DELETE')) {
-      const { endpoint } = (await readJson(req, 4096)) as { endpoint?: unknown }
+      const { endpoint, social } = (await readJson(req, 4096)) as { endpoint?: unknown; social?: unknown }
       if (!endpointOk(endpoint)) throw new HttpError(400, 'endpoint')
-      if (method === 'POST') push.subscribe(user.id, endpoint)
+      if (method === 'POST') push.subscribe(user.id, endpoint, social === true)
       else push.unsubscribe(user.id, endpoint)
       sendJson(res, 200, { ok: true })
       return true
