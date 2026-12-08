@@ -41,7 +41,7 @@
 	const colorOf = (mu: string) => `var(--cat-${MUSCLES.indexOf(mu as Muscle) + 1})`
 	const best = $derived(r.bestMonth ? r.months.find((x) => x.month === r.bestMonth)! : null)
 	const bestName = $derived(r.bestMonth ? cap(monthLong.format(localDate(`${r.bestMonth}-01`))) : '')
-	const streakText = $derived(r.streak && r.streak.weeks > 1 ? t('dal {0} al {1}', weekShort.format(localDate(r.streak.from)), weekShort.format(localDate(r.streak.to))) : '')
+	const streakText = $derived(r.streak && r.streak.weeks > 1 ? `${weekShort.format(localDate(r.streak.from))} – ${weekShort.format(localDate(r.streak.to))}` : '')
 	const muscleList = $derived(Object.entries(r.muscles).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => ({ id, n })))
 	const mtop = $derived(Math.max(1, ...muscleList.map((x) => x.n)))
 	const top = $derived(r.exercises.flatMap((x) => { const ex = m.exById.get(x.exercise); return ex ? [{ ...x, ex }] : [] }))
@@ -89,7 +89,7 @@
 	const first = $derived(r.first ? dayLong.format(localDate(r.first.day)) : '')
 	const last = $derived(r.last ? dayLong.format(localDate(r.last.day)) : '')
 	const cards = $derived<Record<Kind, ShareCard>>({
-		intro: { title: t('Il mio {0}', String(year)), subtitle: t('dal {0} al {1}', first, last), stats: [{ value: String(r.totals.workouts), label: t('Allenamenti') }] },
+		intro: { title: t('Il mio {0}', String(year)), subtitle: `${first} – ${last}`, stats: [{ value: String(r.totals.workouts), label: t('Allenamenti') }] },
 		totals: { title: t('Il mio {0}', String(year)), stats: [
 			{ value: String(r.totals.workouts), label: t('Allenamenti') }, { value: duration(r.totals.seconds), label: t('Durata') },
 			{ value: V(r.totals.volume), label: t('Volume') }, { value: nf.format(r.totals.sets), label: t('Serie') }] },
@@ -137,7 +137,7 @@
 						<div class="kicker">{t('Il tuo anno in allenamento')}</div>
 						<div class="huge">{year}</div>
 						<div class="big num">{tn(r.totals.workouts, '1 allenamento', '{0} allenamenti')}</div>
-						<p class="muted">{t('Dal {0} al {1}', first, last)}</p>
+						<p class="muted">{first} – {last}</p>
 					{:else if kind === 'totals'}
 						<div class="kicker">{t('In tutto')}</div>
 						<div class="tiles">
