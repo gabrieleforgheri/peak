@@ -201,6 +201,13 @@
 					<input class="toggle" type="checkbox" checked={push === 'on'} disabled={push === 'needs-install' || push === 'denied'} onchange={(e) => togglePush(e.currentTarget.checked)} /></label>
 			{/if}{/if}
 		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
+		<label class="row between"><span>{t('RPE')}<br /><span class="small muted">{t('Una colonna per dire quanto era dura la serie, da 6 a 10.')}</span></span>
+			<input class="toggle" type="checkbox" checked={s.rpeEnabled} onchange={(e) => setSetting('rpeEnabled', e.currentTarget.checked)} /></label>
+		<div><div>{t('Precedente')}</div><div class="small muted">{t('Da dove viene il valore grigio della colonna «Precedente».')}</div></div>
+		<div class="seg"><button class:on={s.previousFrom === 'any'} onclick={() => setSetting('previousFrom', 'any')}>{t('Ultima volta')}</button><button class:on={s.previousFrom === 'template'} onclick={() => setSetting('previousFrom', 'template')}>{t('Stessa scheda')}</button></div>
+		<label class="row between"><span>{t('Scorri nei superset')}<br /><span class="small muted">{t('Dopo la spunta la pagina va all\'esercizio successivo del gruppo.')}</span></span>
+			<input class="toggle" type="checkbox" checked={s.supersetScroll} onchange={(e) => setSetting('supersetScroll', e.currentTarget.checked)} /></label>
+		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
 		<label class="row between"><span>{t('Prossimo carico consigliato')}</span><input class="toggle" type="checkbox" checked={s.progressionEnabled} onchange={(e) => setSetting('progressionEnabled', e.currentTarget.checked)} /></label>
 		{#if s.progressionEnabled}
 			<div class="row"><div class="grow"><div class="small muted">{t('Ripetizioni minime')}</div><Stepper integer value={s.repRangeMin} step={1} min={1} max={30} onchange={(v) => { setSetting('repRangeMin', v); if (v > s.repRangeMax) setSetting('repRangeMax', v) }} /></div></div>

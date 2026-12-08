@@ -141,31 +141,44 @@ export interface TickRow { type: RowType; weight: number | null; repsMin: number
 export interface TickRef { weight: number; reps: number; seconds?: number; distance?: number }
 
 /**
- * I valori della serie che nasce da una spunta. Un campo vuoto prende il grigio: il consiglio di carico (`hint`, solo se la
- * riga viene da una scheda e non è di riscaldamento) o la serie della volta scorsa (`prev`); le ripetizioni di una riga
- * sono un valore solo se minimo e massimo coincidono (un intervallo è un obiettivo, non un valore). Se manca ancora un campo
- * obbligatorio si dice quale, per metterci il cursore: non si salva mai uno 0 al suo posto. Il peso 0 vale dove il peso è
- * un'aggiunta o un aiuto (weighted, assisted, durationWeight, weightDistance): lì vuoto = 0.
+ * I valori che una riga mostra e, spuntata, scrive. Un campo vuoto prende il grigio: il consiglio di carico (`hint`, solo se la
+ * riga viene da una scheda e non è di riscaldamento) o la serie della volta scorsa (`prev`); le ripetizioni di una riga sono un
+ * valore solo se minimo e massimo coincidono (un intervallo è un obiettivo, non un valore). Il peso 0 scritto vale dove il peso è
+ * un'aggiunta o un aiuto (qualsiasi misura diversa da peso x ripetizioni); altrove è vuoto. `weight` null = nessun valore.
+ */
+export function effectiveValues(
+  measure: Measure | undefined, row: TickRow, prev: TickRef | null, hint: { weight: number | null; reps: number | null } | null,
+): { weight: number | null; reps: number; seconds: number; distance: number } {
+  const useHint = hint !== null && row.type !== 'warmup'
+  const zeroOk = measure !== undefined
+  const weight = row.weight !== null && (row.weight > 0 || (zeroOk && row.weight === 0)) ? row.weight
+    : (useHint && hint.weight !== null && hint.weight > 0 ? hint.weight : prev && prev.weight > 0 ? prev.weight : null)
+  const exact = row.repsMin === row.repsMax && row.repsMax > 0 ? row.repsMax : 0
+  return {
+    weight,
+    reps: exact || (useHint && hint.reps !== null && hint.reps > 0 ? hint.reps : prev && prev.reps > 0 ? prev.reps : 0),
+    seconds: row.seconds && row.seconds > 0 ? row.seconds : prev?.seconds && prev.seconds > 0 ? prev.seconds : 0,
+    distance: row.distance && row.distance > 0 ? row.distance : prev?.distance && prev.distance > 0 ? prev.distance : 0,
+  }
+}
+
+/**
+ * I valori della serie che nasce da una spunta (vedi `effectiveValues`). Se manca ancora un campo obbligatorio si dice quale,
+ * per metterci il cursore: non si salva mai uno 0 al suo posto. Dove il peso è un'aggiunta o un aiuto (weighted, assisted,
+ * durationWeight, weightDistance) un peso vuoto vale 0; il tempo di distanceDuration è facoltativo.
  */
 export function tickValues(
   measure: Measure | undefined, row: TickRow, prev: TickRef | null, hint: { weight: number | null; reps: number | null } | null,
 ): { weight: number; reps: number; seconds?: number; distance?: number } | { missing: Field } {
   const cols = columnsOf(measure)
-  const useHint = hint !== null && row.type !== 'warmup'
-  const zeroOk = measure !== undefined // weighted, assisted, durationWeight, weightDistance (e reps/duration, dove il peso non c'è)
-  const weight = row.weight !== null && (row.weight > 0 || (zeroOk && row.weight === 0)) ? row.weight
-    : (useHint && hint.weight !== null && hint.weight > 0 ? hint.weight : prev && prev.weight > 0 ? prev.weight : null)
-  const exact = row.repsMin === row.repsMax && row.repsMax > 0 ? row.repsMax : 0
-  const reps = exact || (useHint && hint.reps !== null && hint.reps > 0 ? hint.reps : prev && prev.reps > 0 ? prev.reps : 0)
-  const seconds = row.seconds && row.seconds > 0 ? row.seconds : prev?.seconds && prev.seconds > 0 ? prev.seconds : 0
-  const distance = row.distance && row.distance > 0 ? row.distance : prev?.distance && prev.distance > 0 ? prev.distance : 0
-  if (cols.includes('weight') && weight === null && !zeroOk) return { missing: 'weight' }
-  if (cols.includes('reps') && reps < 1) return { missing: 'reps' }
-  if (cols.includes('seconds') && measure !== 'distanceDuration' && seconds < 1) return { missing: 'seconds' }
-  if (cols.includes('distance') && distance <= 0) return { missing: 'distance' }
+  const v = effectiveValues(measure, row, prev, hint)
+  if (cols.includes('weight') && v.weight === null && measure === undefined) return { missing: 'weight' }
+  if (cols.includes('reps') && v.reps < 1) return { missing: 'reps' }
+  if (cols.includes('seconds') && measure !== 'distanceDuration' && v.seconds < 1) return { missing: 'seconds' }
+  if (cols.includes('distance') && v.distance <= 0) return { missing: 'distance' }
   return {
-    weight: cols.includes('weight') ? weight ?? 0 : 0, reps: cols.includes('reps') ? reps : 0,
-    ...(cols.includes('seconds') && seconds > 0 ? { seconds } : {}), ...(cols.includes('distance') ? { distance } : {}),
+    weight: cols.includes('weight') ? v.weight ?? 0 : 0, reps: cols.includes('reps') ? v.reps : 0,
+    ...(cols.includes('seconds') && v.seconds > 0 ? { seconds: v.seconds } : {}), ...(cols.includes('distance') ? { distance: v.distance } : {}),
   }
 }
 

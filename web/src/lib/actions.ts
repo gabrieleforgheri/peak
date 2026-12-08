@@ -217,7 +217,8 @@ export function saveExercise(id: string | null, d: Omit<ExerciseDoc, 'createdAt'
 	const prev = docOf('exercise', uuid)
 	const top = getModel().exercises.reduce((m, e) => Math.max(m, e.sortIndex), -1)
 	// il tipo di misura non si sceglie ancora da qui: si tiene quello che c'è
-	put('exercise', uuid, { ...d, ...(d.measure === undefined && prev?.measure ? { measure: prev.measure } : {}), createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 })
+	// il timer spento si tiene finché da qui non si sceglie un recupero preciso
+	put('exercise', uuid, { ...d, ...(d.measure === undefined && prev?.measure ? { measure: prev.measure } : {}), ...(d.restOff === undefined && prev?.restOff && !(d.restSeconds > 0) ? { restOff: true as const } : {}), createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 })
 	return uuid
 }
 

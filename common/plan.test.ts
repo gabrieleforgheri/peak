@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, moveItem, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withTargets } from './plan.ts'
+import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, joinSuperset, leaveSuperset, moveItem, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withTargets } from './plan.ts'
 import { cleanItems } from './docs.ts'
 
 const item = (exercise: string, sets = 4) => ({ exercise, sets, repsMin: 8, repsMax: 10, weight: 60 })
@@ -31,6 +31,16 @@ test('la nota di oggi (today): resta nella lista di oggi, non va in una scheda n
   assert.equal(sessionItems(plan, [], all)[0].today, 'solo oggi')
   for (const mode of ['targets', 'done'] as const) assert.ok(!('today' in sessionItems(plan, [set('a', 60, 8)], all, mode)[0]), mode)
   assert.deepEqual(withNewRowIds(plan, () => 'x')[0], { ...item('a'), note: 'scheda' })
+})
+
+test('superset: raggruppare e togliere (fixture plan.json)', () => {
+  const F = JSON.parse(readFileSync(new URL('./fixtures/plan.json', import.meta.url), 'utf8'))
+  const mk = (l: [string, number | null][]) => l.map(([e, s]) => ({ ...item(e), ...(s === null ? {} : { superset: s }) }))
+  const pairs = (l: { exercise: string; superset?: number }[]) => l.map((i) => [i.exercise, i.superset ?? null])
+  for (const c of F.superset) {
+    const out = 'join' in c ? joinSuperset(mk(c.items), c.join) : leaveSuperset(mk(c.items), c.leave)
+    assert.deepEqual(pairs(out), c.expected, c.name)
+  }
 })
 
 test('aggiungi, togli, sostituisci, sposta', () => {

@@ -51,6 +51,7 @@ export interface Settings {
 	/** Solo per il livello di forza: private, mai agli amici. '' e 0 = non detti. */
 	sex: '' | 'm' | 'f'; birthYear: number
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
+	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
 }
 export interface Model {
 	exercises: Ex[]

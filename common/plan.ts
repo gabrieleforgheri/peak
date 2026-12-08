@@ -118,3 +118,47 @@ export function differsFromTemplate(today: TemplateItem[], template: TemplateIte
   const b = template.filter((i) => exists(i.exercise)).map((i) => i.exercise)
   return a.length !== b.length || a.some((id, k) => id !== b[k])
 }
+
+// ---- superset: le righe di fila con lo stesso numero (1..20) ------------------------------------------------------------
+
+/** Un gruppo che resta con una riga sola non è più un superset: gli si toglie il numero. */
+function dropLoneSupersets(list: TemplateItem[]): TemplateItem[] {
+  const count = new Map<number, number>()
+  for (const i of list) if (i.superset !== undefined) count.set(i.superset, (count.get(i.superset) ?? 0) + 1)
+  return list.map((i) => {
+    if (i.superset === undefined || (count.get(i.superset) ?? 0) > 1) return i
+    const { superset: _s, ...rest } = i
+    return rest
+  })
+}
+
+/**
+ * Mette `exercises` (due o più) nello stesso superset. Il numero è quello del primo di loro che già ne ha uno, altrimenti il
+ * più piccolo libero; entrano nel gruppo anche gli altri che avevano quel numero. Il gruppo si ricompone di fila, al posto del
+ * primo dei suoi membri; i gruppi che perdono righe e restano con una sola perdono il numero. Meno di due esercizi in lista: niente.
+ */
+export function joinSuperset(list: TemplateItem[], exercises: string[]): TemplateItem[] {
+  const chosen = list.filter((i) => exercises.includes(i.exercise))
+  if (chosen.length < 2) return list
+  const used = new Set(list.flatMap((i) => (i.superset === undefined ? [] : [i.superset])))
+  let n = chosen.find((i) => i.superset !== undefined)?.superset
+  if (n === undefined) for (let k = 1; k <= 20 && n === undefined; k++) if (!used.has(k)) n = k
+  if (n === undefined) return list
+  const group = list.filter((i) => i.superset === n || exercises.includes(i.exercise)).map((i) => ({ ...i, superset: n }))
+  const first = list.findIndex((i) => i.superset === n || exercises.includes(i.exercise))
+  const rest = list.filter((i) => !(i.superset === n || exercises.includes(i.exercise)))
+  return dropLoneSupersets([...rest.slice(0, first), ...group, ...rest.slice(first)])
+}
+
+/** Toglie l'esercizio dal suo superset: va subito dopo gli altri del gruppo, senza numero; se ne resta uno solo perde il numero anche lui. */
+export function leaveSuperset(list: TemplateItem[], exercise: string): TemplateItem[] {
+  const i = list.findIndex((x) => x.exercise === exercise)
+  const n = list[i]?.superset
+  if (n === undefined) return list
+  const { superset: _s, ...me } = list[i]!
+  const rest = list.filter((_, k) => k !== i)
+  let last = -1
+  rest.forEach((x, k) => { if (x.superset === n) last = k })
+  const at = last < 0 ? i : last + 1
+  return dropLoneSupersets([...rest.slice(0, at), me, ...rest.slice(at)])
+}

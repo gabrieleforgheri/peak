@@ -71,6 +71,10 @@
 	--pos-rgb: 95, 217, 138;
 	--band: rgba(var(--pos-rgb), 0.14);
 	--band-edge: rgba(var(--pos-rgb), 0.45);
+	/* tipi di serie (tabella dell'allenamento): riscaldamento giallo, cedimento rosso, drop set azzurro */
+	--set-warmup: var(--spalle);
+	--set-failure: var(--neg);
+	--set-drop: var(--schiena);
 	/* i metalli delle medaglie */
 	--bronze: #e0955a;
 	--silver: #dfe4ec;
