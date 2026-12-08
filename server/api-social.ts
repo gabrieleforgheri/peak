@@ -3,8 +3,9 @@
 // chi chiede non deve poter distinguere. L'autenticazione (cookie same-origin o Bearer) l'ha già fatta api.ts.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { decodeCursor, feedPage } from './feed.ts'
-import { HttpError, sendJson } from './http.ts'
+import { normUuid } from '../common/docs.ts'
+import { decodeCursor, feedPage, workoutDetail } from './feed.ts'
+import { HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
 export const notFound = () => new HttpError(404, 'non trovato')
@@ -24,6 +25,15 @@ export function createSocialApi(store: Store) {
     return c
   }
 
+  /** Un allenamento che `me` puo' guardare adesso: il proprietario e' lui o un amico, e l'allenamento e' vivo, finito e 'friends'. */
+  const visibleWorkout = (me: User, id: number, rawUuid: string) => {
+    const owner = ownerFor(me, id)
+    const uuid = normUuid(rawUuid)
+    const w = uuid ? store.friendWorkout(id, uuid) : null
+    if (!uuid || !w) throw notFound()
+    return { owner, uuid, w }
+  }
+
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams, user: User): Promise<boolean> {
     const method = req.method ?? 'GET'
 
@@ -38,6 +48,18 @@ export function createSocialApi(store: Store) {
     if (list && method === 'GET') {
       const { items, next } = feedPage(store, [ownerFor(user, Number(list[1]))], cursorOf(query))
       sendJson(res, 200, { allenamenti: items, prossimo: next })
+      return true
+    }
+
+    const one = /^\/api\/amici\/(\d+)\/allenamenti\/([0-9A-Fa-f-]{36})(?:\/foto\/([0-9a-f]{64}))?$/.exec(path)
+    if (one && method === 'GET') {
+      const { owner, uuid, w } = visibleWorkout(user, Number(one[1]), one[2])
+      if (!one[3]) { sendJson(res, 200, workoutDetail(store, owner, uuid, w)); return true }
+      // la foto si serve solo se e' una di quelle dell'allenamento: le foto dei progressi (misure) e degli esercizi non passano di qui
+      const bytes = w.photos?.includes(one[3]) ? store.getPhoto(owner.id, one[3]) : null
+      if (!bytes) throw notFound()
+      res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-cache', ...SECURITY_HEADERS })
+      res.end(bytes)
       return true
     }
 

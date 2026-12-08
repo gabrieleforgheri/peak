@@ -8,10 +8,11 @@
 // ponytail: per il dettaglio si rilegge l'archivio dell'autore (servono i record); il feed legge solo serie ed esercizi
 // degli allenamenti della pagina. Una cache per utente se gli utenti diventano centinaia.
 
-import { normUuid, type ExerciseDoc, type LiveDoc, type WorkoutDoc } from '../common/docs.ts'
+import { normUuid, split, type ExerciseDoc, type LiveDoc, type WorkoutDoc } from '../common/docs.ts'
 import type { Measure } from '../common/domain.ts'
 import type { Muscle } from '../common/muscle-info.ts'
-import type { StatsLookup } from '../common/statistics.ts'
+import { deriveRecords } from '../common/records.ts'
+import { digestWorkout, type StatsLookup } from '../common/statistics.ts'
 import { CATALOG } from './catalog.ts'
 import type { Person, Store } from './store.ts'
 
@@ -124,3 +125,67 @@ export function feedPage(store: Store, owners: Person[], cursor: Cursor | null):
   return { items, next: rows.length > FEED_PAGE && last ? encodeCursor({ date: last.data.date, owner: last.o.id, uuid: last.uuid }) : null }
 }
 
+
+// ---- dettaglio di un allenamento ------------------------------------------------------------------------
+
+export interface DetailSet { weight: number; reps: number; warmup?: true; type?: string; seconds?: number; distance?: number; singleArm?: true; record?: true }
+export interface DetailExercise { catalog: string; name: string; group: string; measure?: Measure; muscles: readonly Muscle[]; sets: DetailSet[] }
+/** Quello che serve per ricopiare l'allenamento come scheda: esercizio, serie e ripetizioni, mai pesi, note o recuperi. */
+export interface CopyRow { catalog: string; name: string; group: string; measure?: Measure; muscles?: readonly Muscle[]; sets: number; repsMin: number; repsMax: number }
+export interface Detail extends FeedItem {
+  exercises: DetailExercise[]
+  /** Serie per muscolo (1 al principale, mezza ai secondari) e per gruppo, riscaldamento escluso. */
+  muscles: Record<string, number>; groups: Record<string, number>
+  /** I record battuti in questo allenamento. */
+  records: { catalog: string; name: string; weight: number; reps: number; seconds?: number; distance?: number }[]
+  copy: { name: string; rows: CopyRow[] }
+}
+
+export function workoutDetail(store: Store, owner: Person, uuid: string, w: WorkoutDoc): Detail {
+  const d = split(store.live(owner.id))
+  const lk = lookupOf(d.exercises)
+  const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
+  const liveWk = new Set(d.workouts.map((x) => x.uuid))
+  const { prSets } = deriveRecords(
+    d.records.map((r) => ({ uuid: r.uuid, exercise: r.data.exercise, date: Date.parse(r.data.date), weight: r.data.weight, reps: r.data.reps, singleArm: r.data.singleArm === true })),
+    d.sets.map((s) => ({ uuid: s.uuid, exercise: s.data.exercise, workout: s.data.workout, weight: s.data.weight, reps: s.data.reps, isWarmup: s.data.isWarmup, order: s.data.order, createdAt: Date.parse(s.data.createdAt), noRecord: s.data.noRecord, singleArm: s.data.singleArm, seconds: s.data.seconds, distance: s.data.distance })),
+    liveWk, measures,
+  )
+  const mine = shownSets(d.sets.filter((s) => s.data.workout === uuid), lk)
+  const byId = new Map<string, DetailExercise>()
+  const records: Detail['records'] = []
+  for (const s of mine) {
+    const e = lk.shown.get(s.data.exercise!)!.data
+    let ex = byId.get(s.data.exercise!)
+    if (!ex) {
+      ex = { catalog: e.catalog, name: e.name, group: e.muscleGroup, ...(e.measure ? { measure: e.measure } : {}), muscles: musclesOfExercise(e), sets: [] }
+      byId.set(s.data.exercise!, ex)
+    }
+    const x = s.data
+    const pr = prSets.has(s.uuid) && !x.isWarmup
+    ex.sets.push({
+      weight: x.weight, reps: x.reps, ...(x.isWarmup ? { warmup: true as const } : {}), ...(x.type ? { type: x.type } : {}),
+      ...(x.seconds !== undefined ? { seconds: x.seconds } : {}), ...(x.distance !== undefined ? { distance: x.distance } : {}),
+      ...(x.singleArm ? { singleArm: true as const } : {}), ...(pr ? { record: true as const } : {}),
+    })
+    if (pr) records.push({ catalog: e.catalog, name: e.name, weight: x.weight, reps: x.reps, ...(x.seconds !== undefined ? { seconds: x.seconds } : {}), ...(x.distance !== undefined ? { distance: x.distance } : {}) })
+  }
+  const exercises = [...byId.values()]
+  const work = mine.filter((s) => !s.data.isWarmup)
+  const digest = digestWorkout({
+    id: uuid, date: Date.parse(w.date), seconds: durationOf(w), volume: 0,
+    sets: work.map((s) => ({ exercise: s.data.exercise, weight: s.data.weight, reps: s.data.reps, isWarmup: false })),
+  }, lk)
+  const rows: CopyRow[] = exercises.map((e) => {
+    const reps = e.sets.filter((s) => !s.warmup).map((s) => s.reps).filter((r) => r > 0)
+    const n = e.sets.filter((s) => !s.warmup).length
+    return {
+      catalog: e.catalog, name: e.name, group: e.group, ...(e.measure ? { measure: e.measure } : {}), ...(e.catalog ? {} : { muscles: e.muscles }),
+      sets: Math.min(20, n), repsMin: reps.length ? Math.min(100, ...reps) : 0, repsMax: reps.length ? Math.min(100, Math.max(...reps)) : 0,
+    }
+  })
+  return {
+    ...feedItem(owner, uuid, w, d.sets.filter((s) => s.data.workout === uuid), lk),
+    exercises, muscles: digest.muscles, groups: digest.groups, records, copy: { name: w.name, rows },
+  }
+}

@@ -6,6 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
+import { createHash } from 'node:crypto'
 import { createApp } from './index.ts'
 import type { WireDoc } from './store.ts'
 
@@ -137,4 +138,137 @@ test('feed: pagine fisse di 20 con cursore, nessun doppione né buco anche a par
   const own = await json(`/api/amici/${a.user.id}/allenamenti`, hub.h)
   assert.equal(own.allenamenti.length, 20)
   assert.ok(own.prossimo)
+})
+
+// ---- il mondo completo: un utente con TUTTO compilato, per provare che non esce nulla di troppo -----------------------
+
+const sha = (c: string) => c.repeat(64)
+const jpeg = (n: number) => Buffer.from([0xff, 0xd8, 0xff, 0xdb, n, 2, 3, 4])
+const shaOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
+/** Valori (e nomi di campo) che un amico non deve mai ricevere, in nessuna risposta. */
+const FORBIDDEN = ['SENTINEL', '83.37', '1987', '17.77', '8.75', '143.21', '4321.5', '"rpe"', '"today"', '"rest"', '"restSeconds"', '"kcal"', '"hr"', '"sex"', '"birthYear"', '"bodyFat"', '"createdAt"', '"notes"', '"superset"', '"paused"']
+let worldCache: ReturnType<typeof buildWorld> | null = null
+const world = () => (worldCache ??= buildWorld())
+
+function buildWorld() {
+  const ann = login('wann'), ben = login('wben'), cat = login('wcat'), dan = login('wdan'), eve = login('weve')
+  befriend(ann, ben); befriend(ann, dan); befriend(ann, eve)
+  const p1 = jpeg(11), p2 = jpeg(12), prog = jpeg(13), exPhoto = jpeg(14)
+  const P1 = shaOf(p1), P2 = shaOf(p2), PROG = shaOf(prog), EXP = shaOf(exPhoto)
+  for (const [b, s] of [[p1, P1], [p2, P2], [prog, PROG], [exPhoto, EXP]] as const) app.store.savePhoto(ann.user.id, s, b)
+  put(ann, [
+    { kind: 'exercise', uuid: U(1), data: exercise({ name: 'Panca piana', notes: 'SENTINEL_EXNOTE', restSeconds: 97, photo: EXP }) },
+    { kind: 'exercise', uuid: U(2), data: exercise({ name: 'SENTINEL_HIDDEN_EX', hidden: true, catalog: 'pec-deck' }) },
+    { kind: 'exercise', uuid: U(3), data: exercise({ name: 'Mio attrezzo', catalog: '', custom: true, muscles: ['chest', 'triceps'], measure: 'reps', muscleGroup: 'petto' }) },
+    { kind: 'exercise', uuid: U(4), data: exercise({ name: 'SENTINEL_ARCHIVED_EX', isArchived: true, catalog: 'lat-pulldown' }) },
+    { kind: 'record', uuid: U(50), data: { exercise: U(1), date: iso(NOW - 80 * DAY), weight: 90, reps: 3, note: 'SENTINEL_RECNOTE', singleArm: false } },
+    { kind: 'bodyweight', uuid: U(60), data: { date: iso(NOW - 2 * DAY), weight: 83.37, fromHealth: false } },
+    { kind: 'setting', uuid: 'sex', data: { value: 'f' } },
+    { kind: 'setting', uuid: 'birthYear', data: { value: 1987 } },
+    { kind: 'measurement', uuid: U(70), data: { date: iso(NOW - DAY), bodyFat: 17.77, note: 'SENTINEL_MEAS', photo: PROG } },
+    { kind: 'template', uuid: U(80), data: { name: 'Push', items: [{ exercise: U(1), sets: 3, repsMin: 5, repsMax: 8, weight: 70, note: 'SENTINEL_PLAN', rest: 77, superset: 3, today: 'SENTINEL_TODAY' }], sortIndex: 0, createdAt: iso(NOW - 50 * DAY), hidden: false, icon: '', program: '', weekday: -1 } },
+  ])
+  const plan = [{ exercise: U(1), sets: 3, repsMin: 5, repsMax: 8, weight: 70, note: 'SENTINEL_PLAN_NOTE', rest: 91, superset: 2, today: 'SENTINEL_TODAY' }]
+  const at = (d: number, m = 0) => iso(NOW - d * DAY + m)
+  const set = (n: number, wk: number, ex: number, weight: number, reps: number, d: number, order: number, extra: object = {}) =>
+    ({ kind: 'set', uuid: U(n), data: { workout: U(wk), exercise: U(ex), weight, reps, rpe: 8.75, isWarmup: false, order, createdAt: at(d, order * 90_000), noRecord: false, singleArm: false, ...extra } })
+  put(ann, [
+    // W1: visibile, con descrizione, foto, record, riscaldamento, esercizio nascosto e archiviato, esercizio personalizzato
+    { kind: 'workout', uuid: U(200), data: { date: at(2), endedAt: at(2, 3600_000), note: 'descrizione pubblica', name: 'Push A', focus: 'petto', template: U(80), plan, photos: [P1, P2], visibility: 'friends' } },
+    set(300, 200, 1, 40, 10, 2, 0, { isWarmup: true }), set(301, 200, 1, 100, 5, 2, 1), set(302, 200, 1, 100, 6, 2, 2), set(303, 200, 2, 55.5, 12, 2, 3), set(304, 200, 3, 0, 15, 2, 4), set(305, 200, 4, 60, 10, 2, 5),
+    // W2: privato (nessuna visibilità), nome segreto
+    { kind: 'workout', uuid: U(201), data: { date: at(1), endedAt: at(1, 3600_000), note: 'SENTINEL_PRIVATE_NOTE', name: 'SENTINEL_PRIVATE_WORKOUT', focus: '', photos: [P2] } },
+    set(310, 201, 1, 120, 3, 1, 0),
+    // W3: visibile ma vecchio, senza foto
+    { kind: 'workout', uuid: U(202), data: { date: at(20), endedAt: at(20, 3000_000), note: '', name: 'Push B', focus: '', visibility: 'friends' } },
+    set(320, 202, 1, 80, 8, 20, 0),
+  ])
+  // campi che i documenti validati non hanno più (battito, kcal), ma che un database vecchio o scritto a mano potrebbe avere
+  app.store.db.prepare("UPDATE docs SET data = json_set(data, '$.hr', json('{\"avg\":143.21}'), '$.kcal', 4321.5) WHERE user_id = ? AND kind = 'workout' AND uuid = ?").run(ann.user.id, U(200))
+  app.store.removeFriend(ann.user.id, dan.user.id) // dan era amico: ora è un ex
+  return { ann, ben, cat, dan, eve, P1, P2, PROG, EXP }
+}
+
+/** Nessuna risposta deve contenere un valore proibito: la serializzazione intera, non campo per campo. */
+const assertClean = (what: string, body: unknown) => {
+  const text = typeof body === 'string' ? body : JSON.stringify(body)
+  for (const bad of FORBIDDEN) assert.ok(!text.includes(bad), `${what}: contiene ${bad}`)
+}
+
+test('dettaglio: serie, record, muscoli e come copiarlo; mai note, rpe, orari, recuperi, nascosti', async () => {
+  const w = world()
+  const res = await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(200)}`, w.ben.h)
+  assert.equal(res.status, 200)
+  const d = await res.json() as any
+  assertClean('dettaglio', d)
+  assert.equal(d.name, 'Push A')
+  assert.equal(d.note, 'descrizione pubblica')
+  assert.deepEqual(d.photos, [w.P1, w.P2])
+  assert.deepEqual(d.exercises.map((e: any) => e.name), ['Panca piana', 'Mio attrezzo'], 'esercizi nascosto e archiviato fuori, nell\'ordine in cui si sono fatti')
+  const panca = d.exercises[0]
+  assert.deepEqual(panca.sets, [
+    { weight: 40, reps: 10, warmup: true },
+    { weight: 100, reps: 5, record: true },
+    { weight: 100, reps: 6, record: true },
+  ])
+  assert.deepEqual(panca.muscles, ['chest', 'triceps'])
+  assert.deepEqual(d.exercises[1], { catalog: '', name: 'Mio attrezzo', group: 'petto', measure: 'reps', muscles: ['chest', 'triceps'], sets: [{ weight: 0, reps: 15, record: true }] })
+  assert.deepEqual(d.records.map((r: any) => [r.name, r.weight, r.reps]), [['Panca piana', 100, 5], ['Panca piana', 100, 6], ['Mio attrezzo', 0, 15]])
+  assert.deepEqual(d.muscles, { chest: 3, triceps: 1.5 }, 'serie di lavoro: 1 al principale, mezza ai secondari; il riscaldamento no')
+  assert.equal(d.sets, 3)
+  assert.equal(d.volume, 100 * 5 + 100 * 6, 'peso x ripetizioni; le serie a corpo libero non pesano')
+  assert.deepEqual(d.copy, { name: 'Push A', rows: [
+    { catalog: 'bench-press-barbell', name: 'Panca piana', group: 'petto', sets: 2, repsMin: 5, repsMax: 6 },
+    { catalog: '', name: 'Mio attrezzo', group: 'petto', measure: 'reps', muscles: ['chest', 'triceps'], sets: 1, repsMin: 15, repsMax: 15 },
+  ] })
+  // il proprietario lo legge anche lui; l'altro allenamento visibile pure
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(200)}`, w.ann.h)).status, 200)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(202)}`, w.ben.h)).status, 200)
+})
+
+test('dettaglio: sconosciuto, ex amico, senza sessione, privato, inesistente, cancellato: la stessa 404', async () => {
+  const w = world()
+  const answers = new Map<string, string>()
+  const ask = async (label: string, path: string, h: Record<string, string>) => {
+    const r = await call(path, h)
+    answers.set(label, `${r.status} ${await r.text()}`)
+  }
+  const mine = `/api/amici/${w.ann.user.id}/allenamenti`
+  await ask('sconosciuto', `${mine}/${U(200)}`, w.cat.h)
+  await ask('ex amico', `${mine}/${U(200)}`, w.dan.h)
+  await ask('privato', `${mine}/${U(201)}`, w.ben.h)
+  await ask('inesistente', `${mine}/${U(999)}`, w.ben.h)
+  await ask('uuid rotto', `${mine}/non-un-uuid-non-un-uuid-non-un-uuid-1`, w.ben.h)
+  await ask('utente inesistente', `/api/amici/99999/allenamenti/${U(200)}`, w.ben.h)
+  // cancellato
+  put(w.ann, [{ kind: 'workout', uuid: U(203), data: { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 1000), note: '', name: 'x', focus: '', visibility: 'friends' } }])
+  assert.equal((await call(`${mine}/${U(203)}`, w.ben.h)).status, 200)
+  put(w.ann, [{ kind: 'workout', uuid: U(203), data: null, deleted: true }])
+  await ask('cancellato', `${mine}/${U(203)}`, w.ben.h)
+  assert.deepEqual([...new Set(answers.values())], ['404 {"error":"non trovato"}'], JSON.stringify([...answers]))
+  assert.equal((await call(`${mine}/${U(200)}`, { 'sec-fetch-site': 'same-origin' })).status, 401)
+  assert.equal((await call(`${mine}/${U(200)}`, {})).status, 401)
+  // la foto di un allenamento privato non esce
+  assert.equal((await call(`${mine}/${U(201)}/foto/${w.P2}`, w.ben.h)).status, 404)
+})
+
+test('foto dell\'allenamento: solo agli amici e solo se è una delle sue; mai quelle dei progressi o degli esercizi', async () => {
+  const w = world()
+  const mine = `/api/amici/${w.ann.user.id}/allenamenti/${U(200)}/foto`
+  const ok = await call(`${mine}/${w.P1}`, w.ben.h)
+  assert.equal(ok.status, 200)
+  assert.equal(ok.headers.get('content-type'), 'image/jpeg')
+  assert.deepEqual(Buffer.from(await ok.arrayBuffer()), jpeg(11))
+  assert.equal((await call(`${mine}/${w.P1}`, w.ann.h)).status, 200, 'il proprietario')
+  for (const [label, h] of [['sconosciuto', w.cat.h], ['ex amico', w.dan.h], ['senza sessione', {}]] as const) assert.notEqual((await call(`${mine}/${w.P1}`, h)).status, 200, label)
+  assert.equal((await call(`${mine}/${w.PROG}`, w.ben.h)).status, 404, 'foto dei progressi: mai')
+  assert.equal((await call(`${mine}/${w.EXP}`, w.ben.h)).status, 404, 'foto di un esercizio: no')
+  assert.equal((await call(`${mine}/${sha('e')}`, w.ben.h)).status, 404)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(202)}/foto/${w.P1}`, w.ben.h)).status, 404, 'una foto di un altro allenamento')
+  // l'amico non può più leggerla se l'allenamento torna privato
+  const wk = { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 1000), note: '', name: 'tmp', focus: '', photos: [w.P1] }
+  put(w.ann, [{ kind: 'workout', uuid: U(204), data: { ...wk, visibility: 'friends' } }])
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(204)}/foto/${w.P1}`, w.ben.h)).status, 200)
+  put(w.ann, [{ kind: 'workout', uuid: U(204), data: wk }])
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(204)}/foto/${w.P1}`, w.ben.h)).status, 404)
 })
