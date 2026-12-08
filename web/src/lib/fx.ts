@@ -310,6 +310,9 @@ export const celebrated = {
 	/** La settimana (inizio in ms) e gli allenamenti già festeggiati: "<weekStartMs>:<count>". */
 	week(): { ws: number; n: number } | null { const m = /^(\d+):(\d+)$/.exec(rd('week') ?? ''); return m ? { ws: +m[1]!, n: +m[2]! } : null },
 	setWeek: (ws: number, n: number) => wr('week', `${ws}:${n}`),
+	/** I report già aperti, o chiusi con la X dall'avviso in «Allenamento» (chiavi di `noticeKey`, common/reports.ts), gli ultimi 12. Solo su questo dispositivo. */
+	reports: (): string[] => (rd('reports') ?? '').split(',').filter(Boolean),
+	markReport(key: string) { const all = celebrated.reports(); if (!all.includes(key)) wr('reports', [...all, key].slice(-12).join(',')) },
 }
 
 /** True la prima volta che si chiede `key` in questa scheda del browser: il riepilogo non rifà la festa se lo riapri. */
