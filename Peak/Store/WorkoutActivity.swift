@@ -20,6 +20,11 @@ enum WorkoutActivity {
         )
     }
 
+    /// A fine recupero lo stato è «vecchio»: iOS ridisegna da solo (entro un minuto circa), anche con l'app in secondo piano, e si torna alla durata.
+    private static func content(for workout: Workout, unit: WeightUnit) -> ActivityContent<WorkoutActivityAttributes.ContentState> {
+        ActivityContent(state: state(for: workout, unit: unit), staleDate: RestTimer.shared.end)
+    }
+
     /// Il primo esercizio della lista di oggi ancora senza serie.
     private static func next(for workout: Workout) -> String? {
         guard let context = workout.modelContext else { return nil }
@@ -40,13 +45,13 @@ enum WorkoutActivity {
         guard current == nil else { return update(for: workout, unit: unit) }
         _ = try? Activity.request(
             attributes: WorkoutActivityAttributes(startDate: workout.date, english: !Lang.isItalian),
-            content: .init(state: state(for: workout, unit: unit), staleDate: nil)
+            content: content(for: workout, unit: unit)
         )
     }
 
     static func update(for workout: Workout, unit: WeightUnit) {
         guard let activity = current else { return }
-        let content = ActivityContent(state: state(for: workout, unit: unit), staleDate: nil)
+        let content = content(for: workout, unit: unit)
         Task { await activity.update(content) }
     }
 

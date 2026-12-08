@@ -71,12 +71,15 @@ private func w(_ context: ActivityViewContext<WorkoutActivityAttributes>, _ it: 
     context.attributes.english ? en : it
 }
 
+/// La fine del recupero in corso; a recupero finito lo stato è «vecchio» (`staleDate`) e non c'è più.
+private func restEnd(_ context: ActivityViewContext<WorkoutActivityAttributes>) -> Date? {
+    context.isStale ? nil : context.state.restEnd
+}
+
 /// Durante il recupero conta alla rovescia, altrimenti mostra la durata della sessione.
-// ponytail: a recupero finito con l'app in background resta su 0:00 finché l'app
-// non aggiorna l'attività; per tornare da solo alla durata servirebbe un push.
 @ViewBuilder
 private func timer(_ context: ActivityViewContext<WorkoutActivityAttributes>) -> some View {
-    if let restEnd = context.state.restEnd {
+    if let restEnd = restEnd(context) {
         Text(timerInterval: Date.now...max(restEnd, .now), countsDown: true)
             .monospacedDigit()
             .multilineTextAlignment(.trailing)
@@ -102,7 +105,7 @@ private struct LockScreenView: View {
                 Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress") : context.state.exercise)
                     .font(.system(.headline, design: .rounded))
                     .lineLimit(1)
-                Text(context.state.restEnd == nil
+                Text(restEnd(context) == nil
                      ? "\(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets")) · \(context.state.volume)"
                      : "\(w(context, "Recupero", "Rest")) · \(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets"))")
                     .font(.system(.caption, design: .rounded).weight(.medium))
