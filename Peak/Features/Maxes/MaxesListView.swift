@@ -51,6 +51,7 @@ struct MaxesListView: View {
             }
             .screenBackground(settings.accentColor)
             .navigationTitle("Macchinari")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .searchable(text: $search, prompt: "Cerca macchinario")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

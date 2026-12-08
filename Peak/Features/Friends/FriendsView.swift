@@ -45,6 +45,7 @@ struct FriendsView: View {
             }
             .screenBackground(settings.accentColor)
             .navigationTitle("Amici")
+            .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: FriendPerson.self) { FriendProfileView(person: $0) }
             .sheet(isPresented: $showingInvite) { InviteSheet() }
             .sheet(isPresented: $showingConnect) { ConnectSheet() }
