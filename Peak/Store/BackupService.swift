@@ -113,6 +113,7 @@ enum BackupService {
                     perSide: exercise.perSide ? true : nil,
                     limbs: exercise.limbsRaw,
                     measure: exercise.measure.stored,
+                    restOff: exercise.restOff == true ? true : nil,
                     records: exercise.recordList.map { record in
                         MaxRecordDTO(
                             uuid: record.uuid,
@@ -294,6 +295,7 @@ enum BackupService {
             exercise.perSide = dto.perSide ?? false
             exercise.limbsRaw = dto.limbs.flatMap { Limbs(rawValue: $0) }?.rawValue
             exercise.measure = Measure(raw: dto.measure)
+            exercise.restOff = dto.restOff == true ? true : nil
             context.insert(exercise)
             exercisesByUUID[dto.uuid] = exercise
             addMissingRecords(from: dto, to: exercise, context: context)

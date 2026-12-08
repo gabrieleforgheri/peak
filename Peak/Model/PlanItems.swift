@@ -58,6 +58,8 @@ struct TemplateItem: Codable, Hashable, Identifiable {
     var note: String?
     /// Le righe con lo stesso numero (1...20) sono un superset.
     var superset: Int?
+    /// Una nota solo per questo allenamento: non passa in una scheda né in un allenamento nuovo (`Plan.withoutToday`).
+    var today: String?
 
     var id: UUID { exercise }
 }
@@ -84,6 +86,7 @@ enum TemplateItems {
             if let rest = item.rest { d["rest"] = rest }
             if let note = item.note, !note.isEmpty { d["note"] = note }
             if let superset = item.superset { d["superset"] = superset }
+            if let today = item.today, !today.isEmpty { d["today"] = today }
             return d
         }
     }
@@ -108,6 +111,7 @@ enum TemplateItems {
             item.rest = (d["rest"] as? NSNumber)?.intValue
             if let note = d["note"] as? String, !note.isEmpty { item.note = note }
             item.superset = (d["superset"] as? NSNumber)?.intValue
+            if let today = d["today"] as? String, !today.isEmpty { item.today = today }
             return item
         }
     }
@@ -125,7 +129,7 @@ enum TemplateItems {
     /// Questo documento del server (`items` o `plan`) porta dei campi nuovi? Serve alla prima sincronizzazione dopo
     /// l'aggiornamento (vedi `SyncService.refreshBeforePush`).
     static func hasNewFields(_ value: Any?) -> Bool {
-        (value as? [[String: Any]] ?? []).contains { $0["rows"] != nil || $0["rest"] != nil || $0["note"] != nil || $0["superset"] != nil }
+        (value as? [[String: Any]] ?? []).contains { $0["rows"] != nil || $0["rest"] != nil || $0["note"] != nil || $0["superset"] != nil || $0["today"] != nil }
     }
 }
 
@@ -145,6 +149,14 @@ enum Plan {
     enum Mode { case view, targets, done }
 
     static func blank(_ exercise: UUID) -> TemplateItem { TemplateItem(exercise: exercise) }
+
+    /// La nota di oggi vale solo per l'allenamento in corso: non entra in una scheda né in un allenamento nuovo.
+    static func withoutToday(_ item: TemplateItem) -> TemplateItem {
+        guard item.today != nil else { return item }
+        var copy = item
+        copy.today = nil
+        return copy
+    }
 
     /// Serie di lavoro, ripetizioni min–max e peso più alto (kg) di un esercizio.
     static func item(from sets: [PlanSet], exercise: UUID) -> TemplateItem {
@@ -167,11 +179,12 @@ enum Plan {
         var seen = Set<UUID>()
         for p in plan where !seen.contains(p.exercise) && exists(p.exercise) {
             seen.insert(p.exercise)
-            if mode == .done {
+            switch mode {
+            case .done:
                 let done = item(from: sets, exercise: p.exercise)
-                out.append(done.sets > 0 ? withTargets(p, done) : p)
-            } else {
-                out.append(p)
+                out.append(withoutToday(done.sets > 0 ? withTargets(p, done) : p))
+            case .targets: out.append(withoutToday(p))
+            case .view: out.append(p)
             }
         }
         for s in sets {
@@ -253,9 +266,9 @@ enum Plan {
     /// nuovi, presi da `newId` in ordine. Senza, due allenamenti dalla stessa scheda creerebbero serie con lo stesso uuid.
     static func withNewRowIds(_ items: [TemplateItem], newId: () -> UUID = { UUID() }) -> [TemplateItem] {
         items.map { item in
-            guard let rows = item.rows else { return item }
             var copy = item
-            copy.rows = rows.map { var r = $0; r.id = newId(); return r }
+            copy.today = nil
+            copy.rows = item.rows?.map { var r = $0; r.id = newId(); return r }
             return copy
         }
     }
@@ -287,6 +300,7 @@ enum Plan {
             if out.rest == nil { out.rest = old.rest }
             if out.note == nil { out.note = old.note }
             if out.superset == nil { out.superset = old.superset }
+            if out.today == nil { out.today = old.today }
             let sameTargets = item.sets == old.sets && item.repsMin == old.repsMin && item.repsMax == old.repsMax && item.weight == old.weight
             if out.rows == nil, sameTargets { out.rows = old.rows }
             return out
