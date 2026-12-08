@@ -3347,7 +3347,8 @@
         "minutes": 60,
         "focus": [
           "biceps"
-        ]
+        ],
+        "block": 1
       },
       "owned": [],
       "expected": {
@@ -3758,7 +3759,8 @@
         "minutes": 60,
         "focus": [
           "biceps"
-        ]
+        ],
+        "block": 2
       },
       "owned": [],
       "expected": {

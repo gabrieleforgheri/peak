@@ -3,14 +3,14 @@
 // I risultati si codificano in JSON e si confrontano con quelli attesi: numeri a 1e-6, un campo assente vale null.
 import Foundation
 
-private func isoDate(_ text: String) -> Date {
+func isoDate(_ text: String) -> Date {
     let withMs = ISO8601DateFormatter(); withMs.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
     let plain = ISO8601DateFormatter(); plain.formatOptions = [.withInternetDateTime]
     return withMs.date(from: text) ?? plain.date(from: text)!
 }
 
 /// Il calendario dei vettori: Roma, come `process.env.TZ` nelle prove TypeScript.
-private let rome: Calendar = {
+let rome: Calendar = {
     var c = Calendar(identifier: .gregorian)
     c.timeZone = TimeZone(identifier: "Europe/Rome")!
     return c
@@ -23,10 +23,10 @@ private func localDate(_ text: String) -> Date {
 }
 
 private func ms(_ v: Any?) -> Date { Date(timeIntervalSince1970: ((v as? NSNumber)?.doubleValue ?? 0) / 1000) }
-private func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
-private func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
+func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
 
-private func same(_ a: Any?, _ b: Any?) -> Bool {
+func same(_ a: Any?, _ b: Any?) -> Bool {
     let a = a is NSNull ? nil : a, b = b is NSNull ? nil : b
     switch (a, b) {
     case (nil, nil): return true
@@ -40,11 +40,11 @@ private func same(_ a: Any?, _ b: Any?) -> Bool {
     }
 }
 
-private func json<T: Encodable>(_ value: T) -> Any {
+func json<T: Encodable>(_ value: T) -> Any {
     (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value), options: .fragmentsAllowed)) ?? NSNull()
 }
 
-private func load(_ path: String) -> [String: Any] {
+func load(_ path: String) -> [String: Any] {
     try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as! [String: Any]
 }
 

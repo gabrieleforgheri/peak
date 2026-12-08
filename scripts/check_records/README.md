@@ -8,6 +8,7 @@ Eseguibile Swift a riga di comando (`main.swift`) che applica i vettori di prova
 - Tipo `Vector` (`name`, `workouts`, `manual`, `sets`, `pr`), decodificato dal JSON.
 - Usa `RecordRules.personalRecordSets(manual:sets:)`, `RecordRules.ManualRecord`, `RecordRules.SetEntry` (da `Peak/Model/`).
 - `profile_checks.swift`: `common/fixtures/onboarding.json` su `ProfileFacts` (primo avvio, fase 11).
+- `coach_checks.swift`: `program-days.json`, `programs-save.json`, `reports.json` e `coach.json` (con `common/catalog.json`) su `Plan`, `ReadyPrograms`, `Reports` e `Coach`.
 - Lanciato da [scripts](../README.md) tramite `check_records.sh`.
 
 ## Invariants

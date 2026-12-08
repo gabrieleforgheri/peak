@@ -27,7 +27,8 @@ enum SyncDocs {
         "rpeEnabled", "previousFrom", "supersetScroll", // fase 1
         "weekStart", "sex", "birthYear", "photosOnAccount", "lengthUnit",
         "warmupSteps", "bars", "keepAwake", "warmupInStats", "timerVolume", "checkVolume", "recordVolume", // 1.10, 1.11, 1.17
-        "height", "heardFrom", "welcomeLetterClosed" // fase 11
+        "height", "heardFrom", "welcomeLetterClosed", // fase 11
+        "defaultVisibility", "mutedFriends", "coach", "excludedExercises" // fasi 7, 9, 10
     ]
 
     private static func settingValue(_ name: String, _ settings: AppSettings) -> Any {
@@ -67,6 +68,10 @@ enum SyncDocs {
         case "timerVolume": return settings.timerVolume
         case "checkVolume": return settings.checkVolume
         case "recordVolume": return settings.recordVolume
+        case "defaultVisibility": return settings.defaultVisibility
+        case "mutedFriends": return settings.mutedFriends
+        case "coach": return coachJSON(settings.coach)
+        case "excludedExercises": return settings.excludedExercises
         default: return NSNull()
         }
     }
@@ -109,8 +114,28 @@ enum SyncDocs {
         case "timerVolume": return D.timerVolume
         case "checkVolume": return D.checkVolume
         case "recordVolume": return D.recordVolume
+        case "defaultVisibility": return D.defaultVisibility
+        case "mutedFriends": return D.mutedFriends
+        case "coach": return coachJSON(D.coach)
+        case "excludedExercises": return D.excludedExercises
         default: return NSNull()
         }
+    }
+
+    nonisolated private static func coachJSON(_ c: Coach.Setting?) -> Any {
+        guard let c else { return NSNull() }
+        return ["program": c.program, "level": c.level.rawValue, "goal": c.goal.rawValue, "equipment": c.equipment, "days": c.days, "minutes": c.minutes,
+                "focus": c.focus, "deload": c.deload, "startedAt": PeakDates.string(c.startedAt)] as [String: Any]
+    }
+
+    /// Come `cleanCoach` in common/docs.ts: tutti i campi giusti, altrimenti si scarta.
+    private static func parseCoach(_ d: [String: Any]) -> Coach.Setting? {
+        guard let program = (d["program"] as? String).flatMap(UUID.init(uuidString:)), let level = (d["level"] as? String).flatMap(Coach.Level.init(rawValue:)),
+              let goal = (d["goal"] as? String).flatMap(Coach.Goal.init(rawValue:)), let equipment = d["equipment"] as? [String], equipment.allSatisfy(Equipment.all.contains),
+              let days = (d["days"] as? NSNumber)?.intValue, Coach.dayRange.contains(days), let minutes = (d["minutes"] as? NSNumber)?.intValue, Coach.minuteRange.contains(minutes),
+              let focus = d["focus"] as? [String], focus.count <= Coach.maxFocus, focus.allSatisfy({ MuscleId(rawValue: $0) != nil }), let deload = d["deload"] as? Bool,
+              let startedAt = (d["startedAt"] as? String).flatMap(PeakDates.date) else { return nil }
+        return Coach.Setting(program: program.uuidString, level: level, goal: goal, equipment: equipment, days: days, minutes: minutes, focus: focus, deload: deload, startedAt: startedAt)
     }
 
     /// L'hash del documento `setting:<name>` col valore di base: se l'impostazione locale lo ha uguale, è ancora intatta.
@@ -159,6 +184,13 @@ enum SyncDocs {
         case "timerVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.timerVolume = Int(v)
         case "checkVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.checkVolume = Int(v)
         case "recordVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.recordVolume = Int(v)
+        case "defaultVisibility": guard let v = value as? String, ["", "me", "friends"].contains(v) else { return false }; settings.defaultVisibility = v
+        case "mutedFriends": guard let v = value as? [String], v.count <= 500 else { return false }; settings.mutedFriends = v
+        case "excludedExercises": guard let v = value as? [String], v.count <= 300 else { return false }; settings.excludedExercises = v
+        case "coach":
+            if value == nil || value is NSNull { settings.coach = nil; return true }
+            guard let d = value as? [String: Any], let c = parseCoach(d) else { return false }
+            settings.coach = c
         case "warmupSteps":
             // come `cleanSetting`: al massimo 8 passi, percentuale 0...100 e ripetizioni 1...50, interi; altrimenti si scarta tutto
             guard let list = value as? [[String: Any]], list.count <= Warmup.maxSteps else { return false }

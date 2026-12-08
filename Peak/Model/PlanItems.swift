@@ -324,6 +324,51 @@ enum Plan {
         return copy
     }
 
+    /// L'esercizio con le sue serie previste: i vecchi campi seguono (`summarizeRows`); senza serie `rows` si toglie. Fixture program-days.json.
+    static func withRows(_ item: TemplateItem, _ rows: [PlanRow]) -> TemplateItem {
+        let t = summarizeRows(rows)
+        var copy = item
+        copy.sets = t.sets; copy.repsMin = t.repsMin; copy.repsMax = t.repsMax; copy.weight = t.weight
+        copy.rows = rows.isEmpty ? nil : rows
+        return copy
+    }
+
+    /// La serie che «Aggiungi serie» mette in fondo: i valori dell'ultima, come serie normale; senza righe, una vuota.
+    static func nextRow(_ rows: [PlanRow], id: UUID = UUID()) -> PlanRow {
+        guard var row = rows.last else { return PlanRow(id: id) }
+        row.id = id
+        row.type = .normal
+        return row
+    }
+
+    // MARK: - Schede e giorni: dove finisce un giorno spostato (`placeDays` in common/plan.ts, fixture program-days.json)
+
+    struct DayPlace: Equatable { var id: String; var program: String; var weekday: Int; var sortIndex: Int }
+
+    /// Il giorno della settimana che un giorno spostato in un'altra scheda può tenere: solo se quella ha giorni fissi e nessun altro lo ha già.
+    static func weekday(_ weekday: Int, useDays: Bool, taken: [Int]) -> Int { useDays && weekday >= 0 && !taken.contains(weekday) ? weekday : -1 }
+
+    /// Dopo un riordino: `order` è l'elenco piatto delle schede (intestazioni) e dei loro giorni, come si vede. Ogni giorno va nella scheda
+    /// dell'intestazione sopra di lui (prima della prima, nella prima scheda); `sortIndex` è la sua posizione fra i giorni.
+    static func placeDays(order: [String], days: [(id: String, program: String, weekday: Int)], programs: [(id: String, useDays: Bool)]) -> [DayPlace] {
+        let progs = Dictionary(programs.map { ($0.id, $0.useDays) }, uniquingKeysWith: { $1 })
+        let byId = Dictionary(days.map { ($0.id, $0) }, uniquingKeysWith: { $1 })
+        var current = programs.first?.id ?? ""
+        var placed: [(id: String, program: String)] = []
+        for id in order {
+            if progs[id] != nil { current = id } else if byId[id] != nil { placed.append((id, current)) }
+        }
+        var taken: [String: [Int]] = [:]
+        for p in placed where byId[p.id]!.program == p.program { taken[p.program, default: []].append(byId[p.id]!.weekday) }
+        return placed.enumerated().map { index, p in
+            let d = byId[p.id]!
+            if d.program == p.program { return DayPlace(id: p.id, program: p.program, weekday: d.weekday, sortIndex: index) }
+            let w = weekday(d.weekday, useDays: progs[p.program] ?? false, taken: taken[p.program] ?? [])
+            taken[p.program, default: []].append(w)
+            return DayPlace(id: p.id, program: p.program, weekday: w, sortIndex: index)
+        }
+    }
+
     // MARK: - Superset: le righe di fila con lo stesso numero (1...20). Stessi conti di `common/plan.ts`, fixture plan.json.
 
     /// Un gruppo che resta con una riga sola non è più un superset: gli si toglie il numero.

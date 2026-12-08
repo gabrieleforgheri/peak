@@ -267,8 +267,8 @@ enum Statistics {
         return ((from, today), (addDays(from, -days), addDays(from, -1)))
     }
 
-
-    private static func totals(_ ds: [Digest], _ range: (String, String), groupIds: [String]) -> PeriodTotals {
+    /// I totali e le serie per gruppo di un intervallo di giorni (estremi inclusi); un intervallo al contrario è vuoto. Come `totalsIn`.
+    static func totals(_ ds: [Digest], _ range: (String, String), groupIds: [String]) -> PeriodTotals {
         var out = PeriodTotals(workouts: 0, seconds: 0, volume: 0, sets: 0, groups: Dictionary(uniqueKeysWithValues: groupIds.map { ($0, 0) }))
         for d in ds where d.day >= range.0 && d.day <= range.1 {
             out.workouts += 1; out.seconds += d.seconds; out.volume += d.volume; out.sets += d.sets
@@ -277,11 +277,16 @@ enum Statistics {
         return out
     }
 
-    static func comparePeriods(_ ds: [Digest], days: Int, today: String, groupIds: [String]) -> PeriodComparison {
-        let r = periodRanges(days, today: today)
-        let current = totals(ds, r.current, groupIds: groupIds), previous = totals(ds, r.previous, groupIds: groupIds)
+    /// Due intervalli di giorni a confronto: l'attuale e il precedente (il radar e i quattro riquadri).
+    static func compareRanges(_ ds: [Digest], current c: (String, String), previous p: (String, String), groupIds: [String]) -> PeriodComparison {
+        let current = totals(ds, c, groupIds: groupIds), previous = totals(ds, p, groupIds: groupIds)
         return PeriodComparison(current: current, previous: previous, delta: .init(workouts: current.workouts - previous.workouts, seconds: current.seconds - previous.seconds,
                                                                                    volume: current.volume - previous.volume, sets: current.sets - previous.sets))
+    }
+
+    static func comparePeriods(_ ds: [Digest], days: Int, today: String, groupIds: [String]) -> PeriodComparison {
+        let r = periodRanges(days, today: today)
+        return compareRanges(ds, current: r.current, previous: r.previous, groupIds: groupIds)
     }
 
     // MARK: 3.2 e 3.5 mappa del corpo

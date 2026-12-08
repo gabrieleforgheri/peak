@@ -1,6 +1,6 @@
 // L'allenatore automatico (HEVY.md fase 10): regole scritte, niente intelligenza artificiale e niente caso. Stesso ingresso, stessa
 // uscita; dove serve varietà, viene dal numero del blocco (6 settimane). Funzioni pure: le pagine web e le schermate iPhone
-// (Peak/Model/Coach.swift, da scrivere) leggono gli stessi vettori di prova in fixtures/coach.json.
+// (Peak/Model/Coach.swift) leggono gli stessi vettori di prova in fixtures/coach.json.
 //
 // Cosa c'è qui:
 //   generateProgram  10.1  la scheda dalle risposte (livello, obiettivo, attrezzi, giorni, minuti, muscoli da curare)

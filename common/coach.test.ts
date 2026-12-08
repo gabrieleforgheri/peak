@@ -134,7 +134,7 @@ const DELOAD_PLAN: { name: string; plan: TemplateItem[]; steps: Record<string, n
 
 const writeFixture = (): void => {
   const fx: Fx = {
-    generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
+    generate: GENERATE.map((c) => ({ name: c.name, answers: c.rotateTo === undefined ? c.answers : { ...c.answers, block: c.rotateTo }, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
     alternatives: ALTERNATIVES.map((c) => ({ ...c, expected: alternatives(c.exercise, CATALOG, c.context).map((e) => e.id) })),
     loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
     coachWeek: WEEKS.map((c) => ({ ...c, week: coachWeek(c.coach, Date.parse(c.now)), block: coachBlock(c.coach, Date.parse(c.now)), deload: deloadWeek(c.coach, Date.parse(c.now)) })),

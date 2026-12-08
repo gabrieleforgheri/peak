@@ -224,8 +224,3 @@ extension Exercise {
         return ex
     }
 }
-
-/// Gli attrezzi che un esercizio personalizzato può dichiarare: stessa lista di `EQUIPMENT` in common/docs.ts.
-enum Equipment {
-    static let all = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "plates", "bodyweight", "band", "cardio", "other"]
-}

@@ -114,6 +114,11 @@ final class AppSettings {
         static let timerVolume = 100
         static let checkVolume = 80
         static let recordVolume = 80
+        // HEVY 7.1, 9.2 e 10
+        static let defaultVisibility = ""
+        static let mutedFriends: [String] = []
+        static let coach: Coach.Setting? = nil
+        static let excludedExercises: [String] = []
     }
 
     /// Una sbarra su misura (EZ, corta, trap bar…) per il calcolatore dischi: peso in kg. Come `bars` in common/docs.ts (al massimo 12, nome fino a 30).
@@ -170,6 +175,11 @@ final class AppSettings {
         static let timerVolume = "settings.timerVolume"
         static let checkVolume = "settings.checkVolume"
         static let recordVolume = "settings.recordVolume"
+        static let defaultVisibility = "settings.defaultVisibility"
+        static let mutedFriends = "settings.mutedFriends"
+        static let coach = "settings.coach"
+        static let excludedExercises = "settings.excludedExercises"
+        static let seenReports = "settings.seenReports"
     }
 
     private let defaults: UserDefaults
@@ -395,6 +405,31 @@ final class AppSettings {
         didSet { defaults.set(recordVolume, forKey: Key.recordVolume) }
     }
 
+    /// Chi vede gli allenamenti nuovi: "" = non l'hai ancora deciso (si chiede una volta; fino ad allora come "me"), "me" o "friends". Segue l'account.
+    var defaultVisibility: String {
+        didSet { defaults.set(defaultVisibility, forKey: Key.defaultVisibility) }
+    }
+
+    /// Gli username degli amici di cui non vuoi notifiche di mi piace o commenti. Segue l'account.
+    var mutedFriends: [String] {
+        didSet { defaults.set(mutedFriends, forKey: Key.mutedFriends) }
+    }
+
+    /// L'allenatore automatico (HEVY fase 10); nil = mai usato. Segue l'account.
+    var coach: Coach.Setting? {
+        didSet { defaults.set(coach.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.coach) }
+    }
+
+    /// «Non proporre più»: id del catalogo che l'allenatore non suggerisce (al massimo 300). Segue l'account.
+    var excludedExercises: [String] {
+        didSet { defaults.set(excludedExercises, forKey: Key.excludedExercises) }
+    }
+
+    /// Gli avvisi di report del mese e dell'anno già visti (`Reports.noticeKey`). Resta di questo iPhone.
+    var seenReports: [String] {
+        didSet { defaults.set(seenReports, forKey: Key.seenReports) }
+    }
+
     /// L'unità con cui si mostrano i pesi di un esercizio: la sua, altrimenti quella generale.
     func unit(for exercise: Exercise?) -> WeightUnit { exercise?.unit(unit) ?? unit }
 
@@ -447,6 +482,11 @@ final class AppSettings {
         self.timerVolume = defaults.object(forKey: Key.timerVolume) as? Int ?? Defaults.timerVolume
         self.checkVolume = defaults.object(forKey: Key.checkVolume) as? Int ?? Defaults.checkVolume
         self.recordVolume = defaults.object(forKey: Key.recordVolume) as? Int ?? Defaults.recordVolume
+        self.defaultVisibility = defaults.string(forKey: Key.defaultVisibility) ?? Defaults.defaultVisibility
+        self.mutedFriends = defaults.stringArray(forKey: Key.mutedFriends) ?? Defaults.mutedFriends
+        self.coach = defaults.data(forKey: Key.coach).flatMap { try? JSONDecoder().decode(Coach.Setting.self, from: $0) } ?? Defaults.coach
+        self.excludedExercises = defaults.stringArray(forKey: Key.excludedExercises) ?? Defaults.excludedExercises
+        self.seenReports = defaults.stringArray(forKey: Key.seenReports) ?? []
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)

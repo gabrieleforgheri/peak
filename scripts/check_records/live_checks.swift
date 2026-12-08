@@ -15,31 +15,6 @@ private func isoString(_ date: Date?) -> Any {
     return f.string(from: date)
 }
 
-private func num(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
-private func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
-
-private func same(_ a: Any?, _ b: Any?) -> Bool {
-    let a = a is NSNull ? nil : a, b = b is NSNull ? nil : b
-    switch (a, b) {
-    case (nil, nil): return true
-    case let (x as [String: Any], y as [String: Any]):
-        return Swift.Set(x.keys).union(y.keys).allSatisfy { same(x[$0], y[$0]) }
-    case let (x as [Any], y as [Any]):
-        return x.count == y.count && zip(x, y).allSatisfy { same($0, $1) }
-    case let (x as String, y as String): return x == y
-    case let (x as NSNumber, y as NSNumber): return abs(x.doubleValue - y.doubleValue) < 1e-6
-    default: return false
-    }
-}
-
-private func json<T: Encodable>(_ value: T) -> Any {
-    (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value), options: .fragmentsAllowed)) ?? NSNull()
-}
-
-private func load(_ path: String) -> [String: Any] {
-    try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as! [String: Any]
-}
-
 /// Esegue tutti i vettori; restituisce quanti sono falliti. Il secondo numero è quanti controlli ha fatto.
 func runLiveChecks(duration: String, liveRecords: String, warmup: String, plates: String, sound: String, warmupStats: String) -> (total: Int, failed: Int) {
     var total = 0, failed = 0
