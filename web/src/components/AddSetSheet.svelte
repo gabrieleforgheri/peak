@@ -14,8 +14,10 @@
 	import Sheet from './Sheet.svelte'
 	import Stepper from './Stepper.svelte'
 
-	let { workout, ex, set = null, onclose, onadded }: {
-		workout: Wk; ex: Ex; set?: SetItem | null; onclose: () => void; onadded?: (r: { isPR: boolean; isWarmup: boolean; uuid?: string }) => void
+	/** Senza `onsave` registra una serie (nuova o `set`); con `onsave` è solo il foglio dei dettagli di una riga della tabella (dischi, storico): consegna i valori e basta. */
+	let { workout, ex, set = null, initial = null, onsave, onclose, onadded }: {
+		workout: Wk; ex: Ex; set?: SetItem | null; initial?: { kg: number; reps: number; warm: boolean; arm: boolean } | null
+		onsave?: (v: { kg: number; reps: number; warm: boolean; arm: boolean }) => void; onclose: () => void; onadded?: (r: { isPR: boolean; isWarmup: boolean; uuid?: string }) => void
 	} = $props()
 	const m = getModel()
 	const step = stepOf(ex, m)
@@ -38,6 +40,7 @@
 	// il massimale (almeno 5 rip), quattro passi
 	function start(): { w: number; r: number } {
 		if (set) return { w: toDisplayWeight(set.weight), r: set.reps }
+		if (initial && initial.kg > 0) return { w: toDisplayWeight(initial.kg), r: initial.reps || 8 }
 		const inWorkout = [...workout.sets].reverse().find((s) => s.exercise === ex.uuid && !s.isWarmup)
 		const prev = inWorkout ?? ex.sets.find((s) => !s.isWarmup) ?? [...workout.sets].reverse().find((s) => s.exercise === ex.uuid) ?? ex.sets[0]
 		if (prev) return { w: toDisplayWeight(prev.weight), r: prev.reps }
@@ -48,12 +51,12 @@
 	const init = start()
 	let weight = $state(init.w)
 	let reps = $state(init.r)
-	let warm = $state(set?.isWarmup ?? false)
+	let warm = $state(set?.isWarmup ?? initial?.warm ?? false)
 	// il selettore «2 | 1» c'è solo sui macchinari che si fanno in tutti e due i modi; sugli altri il segno non conta e si salva falso.
 	// Una serie nuova riparte dal selettore dell'ultima di questo esercizio (in questo allenamento, altrimenti in archivio)
 	const either = ex.limbs === 'either' && hasSides(ex.muscleGroup)
 	const lastWork = [...workout.sets].reverse().find((s) => s.exercise === ex.uuid && !s.isWarmup) ?? ex.sets.find((s) => !s.isWarmup)
-	let arm = $state(either && (set ? set.singleArm : lastWork?.singleArm === true))
+	let arm = $state(either && (set ? set.singleArm : initial ? initial.arm : lastWork?.singleArm === true))
 	// il peso di prima del dimezzamento (totale, unità scelta): se non lo si tocca, tornando a due bracci si rimette identico
 	let armMemo: ArmMemo | null = null
 	let showRecent = $state(false)
@@ -101,6 +104,7 @@
 
 	function save(isWarm: boolean = warm) {
 		if (!(absWeight > 0) || reps < 1) return
+		if (onsave) { onsave({ kg, reps, warm: isWarm, arm }); onclose(); return }
 		if (set) { const isPR = patchSet(set.uuid, { weight: kg, reps, isWarmup: isWarm, singleArm: arm }); onadded?.({ isPR, isWarmup: isWarm, uuid: set.uuid }) }
 		else { const r = addSet(workout.uuid, ex.uuid, kg, reps, isWarm, arm); onadded?.({ isPR: r.isPR, isWarmup: isWarm, uuid: r.uuid }) }
 		onclose()
@@ -263,8 +267,8 @@
 			<button class="btn block" style="background:rgba(255,255,255,0.06);border-color:var(--stroke)" onclick={() => save(true)} disabled={!(absWeight > 0)}>
 				<Icon name="flame" size={17} />{t('Riscaldamento')}
 			</button>
-			<button class="btn primary block" onclick={() => save(set ? warm : false)} disabled={!(absWeight > 0)} data-tour="save">
-				<Icon name="plus" size={17} />{set ? t('Salva') : t('Aggiungi serie')}
+			<button class="btn primary block" onclick={() => save(set || onsave ? warm : false)} disabled={!(absWeight > 0)} data-tour="save">
+				<Icon name="plus" size={17} />{set || onsave ? t('Salva') : t('Aggiungi serie')}
 			</button>
 		</div>
 

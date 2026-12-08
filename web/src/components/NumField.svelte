@@ -7,8 +7,8 @@
 	 * si registra quando si esce dal campo o si preme Invio (mai a ogni tasto). `time`: «1:30» o i secondi; vuoto = nessun valore.
 	 * Il grigio (`placeholder`) è ciò che si userebbe spuntando a campo vuoto.
 	 */
-	let { value, placeholder = '', kind = 'decimal', label, tone = '', max = 1e6, oncommit, el = $bindable() }: {
-		value: number | null; placeholder?: string; kind?: 'decimal' | 'int' | 'time'; label: string; tone?: '' | 'muted' | 'on'; max?: number
+	let { value, placeholder = '', kind = 'decimal', label, tone = '', max = 1e6, dataKey = '', oncommit, el = $bindable() }: {
+		value: number | null; placeholder?: string; dataKey?: string; kind?: 'decimal' | 'int' | 'time'; label: string; tone?: '' | 'muted' | 'on'; max?: number
 		oncommit: (v: number | null) => void; el?: HTMLInputElement
 	} = $props()
 
@@ -47,6 +47,7 @@
 	enterkeyhint="done"
 	autocomplete="off"
 	aria-label={label}
+	data-key={dataKey || undefined}
 	{placeholder}
 	value={shown}
 	onfocus={(e) => {

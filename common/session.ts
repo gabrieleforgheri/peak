@@ -17,7 +17,7 @@ export interface TSet {
  * `extra`: una serie fatta senza riga (client vecchio, Watch, allenamento di prima delle serie previste): conta come spuntata.
  * `virtual`: una serie che la riga senza `rows` prevede ancora (`sets`), mai scritta: diventa vera al primo tocco (`convertRows`).
  */
-export interface TRow { id: string; kind: 'plan' | 'extra' | 'virtual'; row: PlanRow | null; set: TSet | null }
+export interface TRow<S extends TSet = TSet> { id: string; kind: 'plan' | 'extra' | 'virtual'; row: PlanRow | null; set: S | null }
 
 const byOrder = (a: TSet, b: TSet) => a.order - b.order || (a.uuid < b.uuid ? -1 : a.uuid > b.uuid ? 1 : 0)
 
@@ -26,16 +26,16 @@ const byOrder = (a: TSet, b: TSet) => a.order - b.order || (a.uuid < b.uuid ? -1
  * poi le serie senza riga per `order`. Senza `rows` (vecchio significato di `sets`): prima le serie fatte, poi tante righe
  * ancora da fare quante ne mancano per arrivare a `sets` (il riscaldamento non conta, come in `summarizeRows`).
  */
-export function tableRows(item: TemplateItem, sets: TSet[]): TRow[] {
+export function tableRows<S extends TSet>(item: TemplateItem, sets: S[]): TRow<S>[] {
   if (item.rows?.length) {
     const byId = new Map(sets.map((s) => [s.uuid, s]))
     const used = new Set(item.rows.map((r) => r.id))
-    const out: TRow[] = item.rows.map((row) => ({ id: row.id, kind: 'plan', row, set: byId.get(row.id) ?? null }))
+    const out: TRow<S>[] = item.rows.map((row) => ({ id: row.id, kind: 'plan', row, set: byId.get(row.id) ?? null }))
     for (const s of [...sets].sort(byOrder)) if (!used.has(s.uuid)) out.push({ id: s.uuid, kind: 'extra', row: null, set: s })
     return out
   }
   const done = [...sets].sort(byOrder)
-  const out: TRow[] = done.map((s) => ({ id: s.uuid, kind: 'extra', row: null, set: s }))
+  const out: TRow<S>[] = done.map((s) => ({ id: s.uuid, kind: 'extra', row: null, set: s }))
   const missing = Math.max(0, item.sets - done.filter((s) => !s.isWarmup).length)
   for (let k = 0; k < missing; k++) {
     const id = `v${k}`
