@@ -136,7 +136,7 @@ struct SessionRowView: View {
             .accessibilityLabel(ticked ? "Togli la spunta, serie \(label)" : "Spunta la serie \(label)")
             .accessibilityAddTraits(ticked ? .isSelected : [])
         }
-        .padding(.vertical, 2)
+        .padding(.vertical, Theme.Space.xs / 2)
         .background(ticked ? Theme.positive.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
         .keyframeAnimator(initialValue: 0.0, trigger: glow) { view, g in
             view.overlay { RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous).fill(Theme.positive.opacity(0.32 * g)).allowsHitTesting(false) }

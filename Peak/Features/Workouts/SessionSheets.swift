@@ -260,7 +260,7 @@ struct SupersetSheet: View {
                     ChoiceRow(name: i.superset.map { "\(name) · Superset \($0)" } ?? name, selected: picked.contains(i.exercise), action: {
                         if let at = picked.firstIndex(of: i.exercise) { picked.remove(at: at) } else { picked.append(i.exercise) }
                     }) {
-                        RoundedRectangle(cornerRadius: 2).fill(i.superset.map(supersetColor) ?? .clear).frame(width: 4, height: 28)
+                        Capsule().fill(i.superset.map(supersetColor) ?? .clear).frame(width: 4, height: 28)
                     }
                 }
             }

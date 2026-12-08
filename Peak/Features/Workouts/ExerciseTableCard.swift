@@ -140,7 +140,7 @@ struct ExerciseTableCard: View {
         .glassSurface(tint: isCurrent ? exercise.muscleGroup.tint : nil)
         .overlay(alignment: .leading) {
             if let n = item.superset {
-                RoundedRectangle(cornerRadius: 2).fill(supersetColor(n)).frame(width: 4).padding(.vertical, Theme.Space.m)
+                Capsule().fill(supersetColor(n)).frame(width: 4).padding(.vertical, Theme.Space.m)
                     .accessibilityHidden(true)
             }
         }
