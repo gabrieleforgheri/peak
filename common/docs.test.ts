@@ -199,3 +199,21 @@ test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash de
     for (const f of ['rows', 'rest', 'note2', 'superset', 'today', 'restOff', 'type', 'seconds', 'distance', 'measure']) assert.ok(!(f in out), `${k}.${f}`)
   }
 })
+
+test('allenamento: foto (al massimo 3, sha256) e visibilità restano assenti al valore di base', () => {
+  const base = { date: '2026-10-01T08:00:00Z', endedAt: null, note: '', name: 'Push', focus: '' }
+  const sha = (c: string) => c.repeat(64)
+  const ok = parseDoc('workout', U(9), { ...base, photos: [sha('a'), sha('b'), sha('a')], visibility: 'friends' })
+  assert.deepEqual(ok, { data: { ...base, template: '', plan: [], photos: [sha('a'), sha('b')], visibility: 'friends' } })
+  assert.deepEqual(parseDoc('workout', U(9), { ...base, photos: [], visibility: 'me' }), { data: { ...base, template: '', plan: [] } }, 'array vuoto e «solo io» = assenti')
+  assert.deepEqual(parseDoc('workout', U(9), { ...base, visibility: 'tutti' }), { data: { ...base, template: '', plan: [] } }, 'un valore sconosciuto vale «solo tu»')
+  for (const bad of [[sha('a'), sha('b'), sha('c'), sha('d')], ['xyz'], [sha('A')], 'abc', [1]]) assert.deepEqual(parseDoc('workout', U(9), { ...base, photos: bad }), { error: 'photos' })
+})
+
+test('impostazioni: visibilità di base e amici silenziati', () => {
+  assert.deepEqual(SETTING_DEFAULTS.defaultVisibility, '')
+  for (const v of ['', 'me', 'friends']) assert.deepEqual(parseDoc('setting', 'defaultVisibility', { value: v }), { data: { value: v } })
+  assert.deepEqual(parseDoc('setting', 'defaultVisibility', { value: 'tutti' }), { error: 'value' })
+  assert.deepEqual(parseDoc('setting', 'mutedFriends', { value: ['ben', 'ann', 'ben'] }), { data: { value: ['ben', 'ann'] } })
+  for (const bad of ['ben', [1], [''], ['x'.repeat(65)], Array.from({ length: 501 }, (_, i) => `u${i}`)]) assert.deepEqual(parseDoc('setting', 'mutedFriends', { value: bad }), { error: 'value' })
+})

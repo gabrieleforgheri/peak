@@ -179,3 +179,13 @@ test('riepilogo yG: i record seguono il tipo di misura dell\'esercizio', () => {
   const s = summarize(docs, t + 3600_000)
   assert.equal(s.trentaGiorni.record, 2, '30 s e 60 s sono record, 45 s no')
 })
+
+test('un client vecchio che rimanda un allenamento non cancella foto e visibilità; uno nuovo sì', () => {
+  const sha = 'a'.repeat(64)
+  const wk = { date: '2026-01-01T10:00:00Z', endedAt: '2026-01-01T11:00:00Z', note: '', name: 'Push', focus: '' }
+  send([doc('workout', U(40), { ...wk, photos: [sha], visibility: 'friends' }, T0)], 2)
+  send([doc('workout', U(40), { ...wk, name: 'Push 2' }, T0 + 1)])
+  assert.deepEqual([stored('workout', U(40)).data!.name, stored('workout', U(40)).data!.photos, stored('workout', U(40)).data!.visibility], ['Push 2', [sha], 'friends'])
+  send([doc('workout', U(40), wk, T0 + 2)], 2)
+  assert.ok(!('photos' in stored('workout', U(40)).data!) && !('visibility' in stored('workout', U(40)).data!), 'client nuovo: assente = privato, senza foto')
+})

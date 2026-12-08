@@ -100,9 +100,11 @@ export function openStore(dataDir: string) {
     insertPhoto: db.prepare('INSERT OR IGNORE INTO photos (user_id, sha, data, created_at) VALUES (?, ?, ?, ?)'),
     getPhoto: db.prepare('SELECT data FROM photos WHERE user_id = ? AND sha = ?'),
     countPhotos: db.prepare('SELECT COUNT(*) AS n FROM photos WHERE user_id = ?'),
+    // `$.photo`: esercizi e misure; `$.photos[*]`: gli allenamenti (fino a 3)
     sweepPhotos: db.prepare(`DELETE FROM photos WHERE created_at < ? AND NOT EXISTS (
       SELECT 1 FROM docs d WHERE d.user_id = photos.user_id AND d.deleted = 0
-      AND json_extract(d.data, '$.photo') = photos.sha)`),
+      AND (json_extract(d.data, '$.photo') = photos.sha
+        OR (d.kind = 'workout' AND EXISTS (SELECT 1 FROM json_each(d.data, '$.photos') j WHERE j.value = photos.sha))))`),
     allUsers: db.prepare('SELECT * FROM users'),
     delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     delUserDevices: db.prepare('DELETE FROM devices WHERE user_id = ?'),
@@ -153,7 +155,7 @@ export function openStore(dataDir: string) {
    */
   const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null) => {
     if (!before) return
-    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff'] : []
+    const keys = kind === 'set' ? ['type', 'seconds', 'distance'] : kind === 'exercise' ? ['measure', 'restOff'] : kind === 'workout' ? ['photos', 'visibility'] : []
     for (const key of keys) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return

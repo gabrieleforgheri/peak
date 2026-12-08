@@ -4,7 +4,7 @@
 
 import { createHash } from 'node:crypto'
 import {
-  CATALOG_ID_RE, cleanFocus, isoSec, LENGTH_FIELDS, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
+  CATALOG_ID_RE, cleanFocus, isoSec, LENGTH_FIELDS, MAX_ITEMS, MAX_ROWS, MAX_WORKOUT_PHOTOS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
   type DocDataMap, type ExerciseDoc, type Kind, type LengthField, type LiveDoc, type MeasurementDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
 import { deriveRecords, type RecManual, type RecSet } from '../common/records.ts'
 import { EPSILON, LIMBS, MEASURES, type Limbs, type Measure } from '../common/domain.ts'
@@ -45,6 +45,8 @@ export interface ProgramDTO { uuid: string; name: string; sortIndex: number; cre
 export interface WorkoutDTO {
   uuid: string; date: string; endedAt?: string; note: string; focus: string; name: string; sets: SetDTO[]
   template?: string; plan?: ItemDTO[]
+  /** Fino a 3 foto dell'allenamento, JPEG in base64 (come quella degli esercizi); `visibility`: 'friends', assente = solo tu. */
+  photos?: string[]; visibility?: string
 }
 export interface BodyWeightDTO { uuid: string; date: string; weight: number; fromHealth: boolean }
 /** Una voce delle misure (stessi nomi del formato di sync); lunghezze in cm, `photo` in base64 come quella degli esercizi. Assente nei backup vecchi. */
@@ -154,6 +156,9 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (w.endedAt) dto.endedAt = w.endedAt
       if (w.template) dto.template = w.template
       if (w.plan.length) dto.plan = toItemDTOs(w.plan, liveEx)
+      const photos = (w.photos ?? []).flatMap((sha) => { const bytes = photo(sha); return bytes ? [Buffer.from(bytes).toString('base64')] : [] })
+      if (photos.length) dto.photos = photos
+      if (w.visibility) dto.visibility = w.visibility
       return dto
     })
 
@@ -291,6 +296,8 @@ export function parseBackup(raw: unknown): ParseResult {
       uuid, date: isoSec(date), endedAt: endedAt === null ? undefined : isoSec(endedAt), note: typeof w.note === 'string' ? w.note : '',
       focus: typeof w.focus === 'string' ? w.focus : '', name: typeof w.name === 'string' ? w.name : '', sets,
       template: normUuid(w.template) ?? undefined, plan: plan.length ? plan : undefined,
+      photos: Array.isArray(w.photos) ? w.photos.filter((p): p is string => typeof p === 'string').slice(0, MAX_WORKOUT_PHOTOS) : undefined,
+      visibility: typeof w.visibility === 'string' ? w.visibility : undefined,
     })
   }
   const bodyWeights: BodyWeightDTO[] = []
@@ -494,7 +501,12 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       date: w.date, endedAt: w.endedAt ?? null, note: cut(w.note, 2000), name: cut(w.name, 80), focus: cleanFocus(w.focus) ?? '',
       template: w.template ?? '', plan: mapItems(w.plan),
     }
+    // le foto non decodificabili si scartano una per una; solo 'friends' vale come visibilità, il resto è «solo tu»
+    const shots = [...new Map((w.photos ?? []).flatMap((b64) => { const p = decodePhoto(b64); return p ? [[p.sha, p] as const] : [] })).values()]
+    if (shots.length) Object.assign(workoutDoc, { photos: shots.map((p) => p.sha) })
+    if (w.visibility === 'friends') Object.assign(workoutDoc, { visibility: 'friends' })
     if (!add('workout', w.uuid, workoutDoc, 'allenamenti')) continue
+    for (const p of shots) plan.photos.set(p.sha, p.bytes)
     for (const s of w.sets) {
       const ex = s.exerciseUUID ? (exMap.get(s.exerciseUUID) ?? (liveEx.has(s.exerciseUUID) ? s.exerciseUUID : null)) : null
       add('set', s.uuid, {
