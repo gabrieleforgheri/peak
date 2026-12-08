@@ -12,9 +12,11 @@ struct WorkoutsListView: View {
     @State private var path: [Workout] = []
     @State private var reportMonth: String?
     @State private var reportYear: Int?
-    @State private var showingFocusPicker = false
     @State private var editingTemplate: WorkoutTemplate?
-    @State private var showingNewTemplate = false
+    @State private var newDayProgram: String?
+    @State private var reordering = false
+    @AppStorage("peak.progOpen") private var openRaw = ""
+    @Query private var exercises: [Exercise]
     @State private var editingProgram: WorkoutProgram?
     @State private var showingNewProgram = false
     @State private var choosingGoal = false
@@ -62,122 +64,34 @@ struct WorkoutsListView: View {
                 }
 
                 Section {
-                    if programs.count > 1 {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
-                                ForEach(programs) { p in
-                                    Button { settings.activeProgram = p.uuid.uuidString; Haptics.tap() } label: {
-                                        Text(p.name).font(Theme.rounded(13, .semibold))
-                                            .padding(.horizontal, 12).padding(.vertical, 8)
-                                            .background(p.uuid == program?.uuid ? settings.accentColor.opacity(0.22) : Theme.card, in: Capsule())
-                                            .foregroundStyle(p.uuid == program?.uuid ? settings.accentColor : Theme.textSecondary)
-                                    }
-                                    .buttonStyle(PressStyle())
-                                }
-                            }
-                        }
-                        .appear(2)
-                        .plainListRow()
+                    HStack(spacing: Theme.Space.m) {
+                        Button("Nuova scheda") { showingNewProgram = true }.buttonStyle(SecondaryButtonStyle())
                     }
-                    if let program {
-                        HStack {
-                            Text(program.name).font(Theme.rounded(15, .bold)).lineLimit(1)
-                            Spacer()
-                            Button("Modifica scheda") { editingProgram = program }
-                                .font(Theme.rounded(13, .bold)).foregroundStyle(settings.accentColor).buttonStyle(.plain)
-                        }
-                        .appear(2)
-                        .plainListRow()
-                    }
-                    if days.isEmpty {
-                        Text("Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.")
-                            .font(Theme.rounded(13, .medium))
-                            .foregroundStyle(Theme.textTertiary)
-                            .plainListRow()
-                    } else {
-                        ForEach(Array(days.enumerated()), id: \.element.persistentModelID) { i, template in
-                            Button {
-                                editingTemplate = template
-                            } label: {
-                                GlassCard(padding: 14) {
-                                    HStack(spacing: 12) {
-                                        TemplateIconView(icon: template.iconRaw, name: template.name, size: 20)
-                                            .frame(width: 30)
-                                        VStack(alignment: .leading, spacing: 1) {
-                                            Text(template.name)
-                                                .font(Theme.rounded(15, .bold))
-                                                .foregroundStyle(Theme.textPrimary)
-                                            Text(template.items.count == 1 ? "1 esercizio" : "\(template.items.count) esercizi")
-                                                .font(Theme.rounded(11, .medium))
-                                                .foregroundStyle(Theme.textTertiary)
-                                        }
-                                        Spacer()
-                                        if program?.useDays == true {
-                                            Text(template.weekday >= 0 ? Programs.weekdays[template.weekday] : "Nessuno")
-                                                .font(Theme.rounded(11, .bold))
-                                                .foregroundStyle(template.weekday >= 0 ? settings.accentColor : Theme.textTertiary)
-                                        }
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(Theme.textTertiary)
-                                    }
-                                }
-                            }
-                            .buttonStyle(PressStyle())
-                            .appear(3 + i, key: "day-\(template.uuid)")
-                            .plainListRow()
-                        }
-                    }
-                    Button { showingNewTemplate = true } label: { Label("Nuovo giorno", systemImage: "plus") }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .tourTarget("new-template")
-                        .plainListRow()
-                } header: {
-                    HStack {
-                        SectionHeader(title: "Scheda")
-                        Button("Nuova scheda") { showingNewProgram = true }
-                            .font(Theme.rounded(13, .bold))
-                            .foregroundStyle(settings.accentColor)
-                            .buttonStyle(.plain)
-                    }
-                    .textCase(nil)
-                    .padding(.horizontal, 2)
+                    .plainListRow()
                 }
 
-                if finishedWorkouts.isEmpty {
-                    Section {
-                        Text("Gli allenamenti conclusi finiscono qui, con volume e record della giornata.")
-                            .font(Theme.rounded(13, .medium))
-                            .foregroundStyle(Theme.textTertiary)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity)
-                            .padding(.top, 40)
-                            .plainListRow()
+                Section {
+                    if blocks.isEmpty {
+                        Text("Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.")
+                            .font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary).plainListRow()
                     }
-                } else {
-                    Section {
-                        SectionHeader(title: "Storico", trailing: "\(finishedWorkouts.count)")
-                            .plainListRow()
-                    }
-                    MonthSections(
-                        items: finishedWorkouts,
-                        date: \.date,
-                        count: { $0 == 1 ? "1 allenamento" : "\($0) allenamenti" }
-                    ) { workout in
-                        ZStack {
-                            NavigationLink(value: workout) { EmptyView() }.opacity(0)
-                            WorkoutRow(workout: workout)
-                        }
-                        .appear(key: "wk-\(workout.uuid)")
-                        .plainListRow()
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                workoutToDelete = workout
-                            } label: {
-                                Label("Elimina", systemImage: "trash")
+                    ForEach(Array(blocks.enumerated()), id: \.offset) { i, p in
+                        let list = daysIn(p)
+                        if let p { programHeader(p, count: list.count).plainListRow() }
+                        if isOpen(p) {
+                            ForEach(list) { d in dayCard(d, useDays: p?.useDays == true).appear(key: "day-\(d.uuid)").plainListRow() }
+                            if list.isEmpty {
+                                Text("Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.")
+                                    .font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary).plainListRow()
                             }
+                            Button { newDayProgram = p?.uuid.uuidString ?? "" } label: { Label("Nuovo giorno", systemImage: "plus") }
+                                .buttonStyle(SecondaryButtonStyle())
+                                .tourTarget(i == 0 ? "new-template" : "new-template-\(i)")
+                                .plainListRow()
                         }
                     }
+                } header: {
+                    SectionHeader(title: "Schede").textCase(nil)
                 }
             }
             .listStyle(.plain)
@@ -200,22 +114,139 @@ struct WorkoutsListView: View {
             .fullScreenCover(isPresented: $choosingGoal) {
                 GoalPickerView(current: settings.weeklyGoal, suggested: Stats.weeklyGoal(workouts: finishedWorkouts)) { choosingGoal = false }
             }
-            .sheet(isPresented: $showingFocusPicker) {
-                FocusPickerSheet(confirmTitle: "Inizia", onStartTemplate: { startWorkout(template: $0) }) { name, focus in
-                    startWorkout(name: name, focus: focus)
-                }
-            }
             .onAppear(perform: consumeNavRequests)
             .onChange(of: AppNav.shared.templateToStart) { consumeNavRequests() }
             .onChange(of: AppNav.shared.resumeActive) { consumeNavRequests() }
             .sheet(item: $editingTemplate) { template in
                 TemplateEditorView(template: template)
             }
-            .sheet(isPresented: $showingNewTemplate) {
-                TemplateEditorView()
+            .sheet(isPresented: Binding(get: { newDayProgram != nil }, set: { if !$0 { newDayProgram = nil } })) {
+                TemplateEditorView(program: newDayProgram?.isEmpty == false ? newDayProgram : nil)
             }
+            .sheet(isPresented: $reordering) { ReorderDaysSheet(programs: programs, templates: templates) }
             .sheet(item: $editingProgram) { ProgramEditorView(program: $0) }
             .sheet(isPresented: $showingNewProgram) { ProgramEditorView() }
+        }
+    }
+
+    // MARK: - Le schede (6.1): quella in uso per prima e aperta, le altre chiuse finché non si aprono (si ricorda quali)
+
+    private var blocks: [WorkoutProgram?] {
+        if programs.isEmpty { return Programs.days(of: nil, in: templates).isEmpty ? [] : [nil] }
+        return (program.map { [$0] } ?? []) + programs.filter { $0.uuid != program?.uuid }
+    }
+
+    /// Con i giorni fissi si elencano in ordine di settimana (quelli senza giorno in fondo).
+    private func daysIn(_ p: WorkoutProgram?) -> [WorkoutTemplate] {
+        let d = Programs.days(of: p, in: templates)
+        guard p?.useDays == true else { return d }
+        func key(_ t: WorkoutTemplate) -> Int { t.weekday < 0 ? 9 : t.weekday }
+        return d.enumerated().sorted { (key($0.element), $0.offset) < (key($1.element), $1.offset) }.map(\.element)
+    }
+
+    private var openMap: [String: Bool] { (try? JSONDecoder().decode([String: Bool].self, from: Data(openRaw.utf8))) ?? [:] }
+    private func isOpen(_ p: WorkoutProgram?) -> Bool { p.map { openMap[$0.uuid.uuidString] ?? ($0.uuid == program?.uuid) } ?? true }
+    private func toggle(_ p: WorkoutProgram) {
+        var m = openMap
+        m[p.uuid.uuidString] = !isOpen(p)
+        openRaw = (try? JSONEncoder().encode(m)).flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    }
+
+    private func lineOf(_ d: WorkoutTemplate) -> String {
+        let byId = Dictionary(exercises.map { ($0.uuid, $0.displayName) }, uniquingKeysWith: { a, _ in a })
+        let names = d.items.compactMap { byId[$0.exercise] }
+        return names.isEmpty ? "0 esercizi".tr : names.joined(separator: ", ")
+    }
+
+    private func weekdayName(_ w: Int) -> String { Calendar.current.shortStandaloneWeekdaySymbols[(w + 1) % 7] }
+
+    private func programHeader(_ p: WorkoutProgram, count: Int) -> some View {
+        HStack(spacing: Theme.Space.s) {
+            Button { withAnimation(.snappy) { toggle(p) } } label: {
+                HStack(spacing: Theme.Space.s) {
+                    Image(systemName: "chevron.right").font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
+                        .rotationEffect(.degrees(isOpen(p) ? 90 : 0))
+                    Text(verbatim: p.name).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                    if p.uuid == program?.uuid {
+                        Text("In uso").font(Theme.Text.micro).foregroundStyle(settings.accentColor)
+                            .padding(.horizontal, Theme.Space.s).padding(.vertical, Theme.Space.xs)
+                            .background(settings.accentColor.opacity(0.16), in: Capsule())
+                    }
+                    Spacer(minLength: Theme.Space.s)
+                    Text(verbatim: (count == 1 ? "1 giorno" : "\(count) giorni").tr).font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isOpen(p) ? Text("Aperta") : Text("Chiusa"))
+            Menu {
+                Button { editingProgram = p } label: { Label("Modifica scheda", systemImage: "pencil") }
+                if p.uuid != program?.uuid {
+                    Button { settings.activeProgram = p.uuid.uuidString; Haptics.tap() } label: { Label("Usa questa scheda", systemImage: "checkmark") }
+                }
+                Button { newDayProgram = p.uuid.uuidString } label: { Label("Nuovo giorno", systemImage: "plus") }
+                Button { Programs.duplicate(p, context: context) } label: { Label("Duplica scheda", systemImage: "plus.square.on.square") }
+                if templates.count > 1 || programs.count > 1 {
+                    Button { reordering = true } label: { Label("Riordina i giorni", systemImage: "list.bullet") }
+                }
+            } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
+            .foregroundStyle(Theme.textSecondary)
+            .accessibilityLabel("Altro")
+        }
+    }
+
+    private func dayCard(_ d: WorkoutTemplate, useDays: Bool) -> some View {
+        GlassCard(padding: Theme.Space.m) {
+            HStack(spacing: Theme.Space.s) {
+                Button { editingTemplate = d } label: {
+                    HStack(spacing: Theme.Space.m) {
+                        TemplateIconView(icon: d.iconRaw, name: d.name, size: 18)
+                            .frame(width: 36, height: 36)
+                            .background(RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous).fill(settings.accentColor.opacity(0.16)))
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            HStack(spacing: Theme.Space.s) {
+                                Text(verbatim: d.name).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                                if useDays {
+                                    if d.weekday >= 0 {
+                                        Text(verbatim: weekdayName(d.weekday)).font(Theme.Text.micro).foregroundStyle(settings.accentColor)
+                                    } else {
+                                        Text("Nessuno").font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
+                                    }
+                                }
+                            }
+                            Text(verbatim: lineOf(d)).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                Button("Inizia") { startWorkout(template: d) }
+                    .font(Theme.Text.caption.weight(.bold))
+                    .foregroundStyle(Theme.bg)
+                    .padding(.horizontal, Theme.Space.m)
+                    .frame(minHeight: 44)
+                    .background(settings.accentColor.opacity(activeWorkout == nil ? 1 : 0.35), in: Capsule())
+                    .buttonStyle(.plain)
+                    .disabled(activeWorkout != nil)
+                    .accessibilityLabel(Text(verbatim: "Avvia \(d.name)".tr))
+                Menu {
+                    Button { editingTemplate = d } label: { Label("Modifica", systemImage: "pencil") }
+                    Button { Programs.duplicate(d, context: context) } label: { Label("Duplica giorno", systemImage: "plus.square.on.square") }
+                    let others = programs.filter { $0.uuid.uuidString != d.programRaw }
+                    if !others.isEmpty {
+                        Menu {
+                            ForEach(others) { p in Button(p.name) { Programs.move(d, to: p, programs: programs, templates: templates, context: context) } }
+                        } label: { Label("Sposta in un'altra scheda", systemImage: "arrow.right.square") }
+                    }
+                    if templates.count > 1 {
+                        Button { reordering = true } label: { Label("Riordina i giorni", systemImage: "list.bullet") }
+                    }
+                } label: { Image(systemName: "ellipsis").frame(minWidth: 44, minHeight: 44) }
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityLabel("Altro")
+            }
         }
     }
 
@@ -258,28 +289,28 @@ struct WorkoutsListView: View {
                     }
                     .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
                     .tourTarget("start")
+                    // per buttare una sessione lasciata aperta senza doverci entrare
+                    Button(role: .destructive) { workoutToDelete = activeWorkout } label: { Label("Elimina", systemImage: "trash") }
+                        .buttonStyle(SecondaryButtonStyle())
                 }
             }
-        } else if let today = todayTemplate {
-            VStack(spacing: 10) {
-                NextWorkoutBar(
-                    title: "Avvia \(today.name)",
-                    subtitle: today.items.count == 1 ? "1 esercizio" : "\(today.items.count) esercizi",
-                    symbol: TemplateIcon.symbol(TemplateIcon.resolved(today.iconRaw, name: today.name))
-                ) { startWorkout(template: today) }
-                .tourTarget("start")
-
-                Button("oppure scegli tu") { showingFocusPicker = true }
-                    .font(Theme.rounded(13, .bold)).foregroundStyle(settings.accentColor).buttonStyle(.plain)
-            }
         } else {
-            Button {
-                showingFocusPicker = true
-            } label: {
-                Label("Avvia allenamento", systemImage: "bolt.fill")
+            VStack(spacing: Theme.Space.m) {
+                if let today = todayTemplate {
+                    NextWorkoutBar(
+                        title: "Avvia \(today.name)",
+                        subtitle: today.items.count == 1 ? "1 esercizio" : "\(today.items.count) esercizi",
+                        symbol: TemplateIcon.symbol(TemplateIcon.resolved(today.iconRaw, name: today.name))
+                    ) { startWorkout(template: today) }
+                    .tourTarget("start")
+                    Button { startWorkout(name: "", focus: []) } label: { Label("Avvia allenamento vuoto", systemImage: "plus") }
+                        .buttonStyle(SecondaryButtonStyle())
+                } else {
+                    Button { startWorkout(name: "", focus: []) } label: { Label("Avvia allenamento vuoto", systemImage: "plus") }
+                        .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
+                        .tourTarget("start")
+                }
             }
-            .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
-            .tourTarget("start")
         }
     }
 
@@ -292,7 +323,7 @@ struct WorkoutsListView: View {
         }
         if let id = nav.templateToStart {
             nav.templateToStart = nil
-            if let template = templates.first(where: { $0.uuid == id }) { startWorkout(template: template) } else { showingFocusPicker = true }
+            if let template = templates.first(where: { $0.uuid == id }) { startWorkout(template: template) } else { startWorkout(name: "", focus: []) }
         }
     }
 
@@ -312,71 +343,6 @@ struct WorkoutsListView: View {
     }
 }
 
-// MARK: - Riga
-
-private struct WorkoutRow: View {
-    @Environment(AppSettings.self) private var settings
-    let workout: Workout
-
-    private var prCount: Int { workout.setList.filter(\.isPersonalRecord).count }
-
-    private var groups: [MuscleGroup] {
-        var seen: [MuscleGroup] = []
-        for exercise in workout.exercisesInOrder where !seen.contains(exercise.muscleGroup) {
-            seen.append(exercise.muscleGroup)
-        }
-        return seen
-    }
-
-    var body: some View {
-        GlassCard(padding: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(workout.name.isEmpty ? Fmt.relativeDay(workout.date) : workout.name)
-                            .font(Theme.rounded(15, .bold))
-                            .foregroundStyle(Theme.textPrimary)
-                        if !workout.name.isEmpty {
-                            Text(Fmt.relativeDay(workout.date))
-                                .font(Theme.rounded(11, .medium))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
-                    }
-                    if prCount > 0 {
-                        PRBadge(text: prCount == 1 ? "1 PR" : "\(prCount) PR")
-                    }
-                    Spacer()
-                    if let duration = workout.duration {
-                        Text(Fmt.duration(duration))
-                            .font(Theme.rounded(11, .medium))
-                            .foregroundStyle(Theme.textTertiary)
-                    }
-                }
-
-                if !workout.note.isEmpty {
-                    Text(workout.note)
-                        .font(Theme.rounded(12, .medium))
-                        .foregroundStyle(Theme.textSecondary)
-                        .lineLimit(2)
-                }
-
-                HStack(spacing: 16) {
-                    MiniStat(value: "\(workout.workingSetCount)", label: "serie")
-                    MiniStat(value: Fmt.volume(workout.totalVolume, unit: settings.unit), label: "volume")
-                    Spacer()
-                    HStack(spacing: 5) {
-                        ForEach(groups.prefix(4), id: \.self) { group in
-                            Image(systemName: group.symbol)
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(group.tint)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
 struct MiniStat: View {
     let value: String
     let label: String
@@ -390,6 +356,46 @@ struct MiniStat: View {
             Text(label)
                 .font(Theme.rounded(11, .medium))
                 .foregroundStyle(Theme.textTertiary)
+        }
+    }
+}
+
+/// Riordina i giorni trascinando, anche da una scheda all'altra: le intestazioni delle schede restano ferme (vedi `Plan.placeDays`).
+private struct ReorderDaysSheet: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(AppSettings.self) private var settings
+    let programs: [WorkoutProgram]
+    let templates: [WorkoutTemplate]
+    @State private var order: [String]
+
+    init(programs: [WorkoutProgram], templates: [WorkoutTemplate]) {
+        self.programs = programs
+        self.templates = templates
+        _order = State(initialValue: Programs.flat(programs, templates))
+    }
+
+    var body: some View {
+        let progs = Dictionary(programs.map { ($0.uuid.uuidString, $0.name) }, uniquingKeysWith: { a, _ in a })
+        let days = Dictionary(templates.map { ($0.uuid.uuidString, $0.name) }, uniquingKeysWith: { a, _ in a })
+        NavigationStack {
+            List {
+                ForEach(order, id: \.self) { id in
+                    if let name = progs[id] {
+                        Text(verbatim: name).font(Theme.Text.headline).foregroundStyle(settings.accentColor).moveDisabled(true)
+                    } else {
+                        Text(verbatim: days[id] ?? "").font(Theme.Text.body)
+                    }
+                }
+                .onMove { order.move(fromOffsets: $0, toOffset: $1) }
+            }
+            .environment(\.editMode, .constant(.active))
+            .navigationTitle("Riordina i giorni")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Annulla") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Fine") { Programs.place(order: order, context: context); dismiss() } }
+            }
         }
     }
 }

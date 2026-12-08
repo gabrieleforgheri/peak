@@ -103,6 +103,72 @@ enum Programs {
         return p
     }
 
+    // MARK: - Duplica, riordina, sposta (come `duplicateTemplate`, `duplicateProgram`, `placeTemplates`, `moveTemplate` in web/src/lib/actions.ts)
+
+    /// Una copia del giorno in fondo alla stessa scheda, senza giorno della settimana, con id di serie nuovi.
+    @MainActor
+    static func duplicate(_ day: WorkoutTemplate, context: ModelContext) {
+        let top = ((try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []).map(\.sortIndex).max() ?? -1
+        let copy = WorkoutTemplate(name: "\(day.name) (copia)".tr, items: Plan.withNewRowIds(day.items), sortIndex: top + 1)
+        copy.isHidden = day.isHidden
+        copy.iconRaw = day.iconRaw
+        copy.programRaw = day.programRaw
+        context.insert(copy)
+        try? context.save()
+    }
+
+    /// Una copia della scheda con tutti i suoi giorni (che tengono il giorno della settimana: la copia è una scheda a parte). Non diventa quella in uso.
+    @MainActor
+    static func duplicate(_ program: WorkoutProgram, context: ModelContext) {
+        let all = ((try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        let progTop = ((try? context.fetch(FetchDescriptor<WorkoutProgram>())) ?? []).map(\.sortIndex).max() ?? -1
+        let copy = WorkoutProgram(name: "\(program.name) (copia)".tr, sortIndex: progTop + 1)
+        copy.useDays = program.useDays
+        context.insert(copy)
+        let dayTop = all.map(\.sortIndex).max() ?? -1
+        for (i, d) in days(of: program, in: all).enumerated() {
+            let t = WorkoutTemplate(name: d.name, items: Plan.withNewRowIds(d.items), sortIndex: dayTop + 1 + i)
+            t.isHidden = d.isHidden
+            t.iconRaw = d.iconRaw
+            t.programRaw = copy.uuid.uuidString
+            t.weekday = d.weekday
+            context.insert(t)
+        }
+        try? context.save()
+    }
+
+    /// Dopo un riordino (`order`: schede e giorni in elenco piatto, vedi `Plan.placeDays`): si scrivono solo i giorni che cambiano.
+    @MainActor
+    static func place(order: [String], context: ModelContext) {
+        let days = (try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []
+        let progs = ((try? context.fetch(FetchDescriptor<WorkoutProgram>())) ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        let byId = Dictionary(days.map { ($0.uuid.uuidString, $0) }, uniquingKeysWith: { a, _ in a })
+        let places = Plan.placeDays(order: order, days: days.map { ($0.uuid.uuidString, $0.programRaw, $0.weekday) }, programs: progs.map { ($0.uuid.uuidString, $0.useDays) })
+        for p in places {
+            guard let d = byId[p.id] else { continue }
+            if d.sortIndex != p.sortIndex { d.sortIndex = p.sortIndex }
+            if d.programRaw != p.program { d.programRaw = p.program }
+            if d.weekday != p.weekday { d.weekday = p.weekday }
+        }
+        try? context.save()
+    }
+
+    /// L'elenco piatto come si vede: ogni scheda seguita dai suoi giorni.
+    static func flat(_ programs: [WorkoutProgram], _ templates: [WorkoutTemplate]) -> [String] {
+        programs.flatMap { p in [p.uuid.uuidString] + days(of: p, in: templates).map(\.uuid.uuidString) }
+    }
+
+    /// Il giorno in fondo a un'altra scheda.
+    @MainActor
+    static func move(_ day: WorkoutTemplate, to program: WorkoutProgram, programs: [WorkoutProgram], templates: [WorkoutTemplate], context: ModelContext) {
+        var order = flat(programs, templates.filter { $0.uuid != day.uuid })
+        let ids = Set(programs.map(\.uuid.uuidString))
+        guard var end = order.firstIndex(of: program.uuid.uuidString).map({ $0 + 1 }) else { return }
+        while end < order.count, !ids.contains(order[end]) { end += 1 }
+        order.insert(day.uuid.uuidString, at: end)
+        place(order: order, context: context)
+    }
+
     /// Nomi dei giorni della settimana, 0 = lunedì.
     static let weekdays = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 }

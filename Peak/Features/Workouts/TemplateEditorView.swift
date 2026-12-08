@@ -38,13 +38,14 @@ struct TemplateEditorView: View {
     @State private var weekday: Int
     @State private var muscleDetailExercise: Exercise? = nil
 
-    init(template: WorkoutTemplate? = nil, initialName: String = "", initialItems: [TemplateItem] = [], onSaved: (() -> Void)? = nil) {
+    /// `program`: la scheda in cui nasce un giorno nuovo (nil = quella in uso).
+    init(template: WorkoutTemplate? = nil, program: String? = nil, initialName: String = "", initialItems: [TemplateItem] = [], onSaved: (() -> Void)? = nil) {
         self.template = template
         self.onSaved = onSaved
         _name = State(initialValue: template?.name ?? initialName)
         _isHidden = State(initialValue: template?.isHidden ?? false)
         _icon = State(initialValue: template?.iconRaw ?? "")
-        _programRaw = State(initialValue: template?.programRaw ?? "")
+        _programRaw = State(initialValue: template?.programRaw ?? program ?? "")
         _weekday = State(initialValue: template?.weekday ?? -1)
         // i pesi si scrivono nell'unità scelta: la conversione in `rowsFor` serve ai kg salvati
         // una scheda nata da un allenamento ha serie previste con id propri: quelle dell'allenamento non si riusano

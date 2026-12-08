@@ -8,7 +8,7 @@ Modello dati SwiftData e regole di dominio pure (record, medaglie, progressione,
 - Tipi di supporto: `MuscleGroup`, `TemplateItem`/`TemplateItems`, `PlanSet`, `Plan`, `Programs`, `TemplateIcon`, `Catalog`/`CatalogEntry`.
 - `Progression.next` restituisce `Suggestion(weight, reps, up)`: `up` = si sale di carico, altrimenti si resta; mai un calo. Vettori condivisi in `common/fixtures/progression.json`.
 - `ProfileFacts` (fase 11): `heardFrom`, `heightRange`, `feetInches`/`centimeters`, `missing`/`percent` del profilo; gemella di `common/onboarding.ts`, fixture `common/fixtures/onboarding.json`.
-- Fasi 6, 7 e 10 (solo Foundation, gemelle di `programs.ts`, `reports.ts` e `coach.ts` in `common/`): `ReadyProgram`/`ReadyPrograms` (programmi pronti da `programs.json`, `items` per salvarne un giorno), `Reports` (report del mese, riepilogo dell'anno, avvisi), `Coach` (scheda generata, alternative, scarico, report; `Coach.Setting` è l'impostazione salvata). `Plan.withRows`/`nextRow`/`placeDays`: serie di un giorno e giorni spostati.
+- Fasi 6, 7 e 10 (solo Foundation, gemelle di `programs.ts`, `reports.ts` e `coach.ts` in `common/`): `ReadyProgram`/`ReadyPrograms` (programmi pronti da `programs.json`, `items` per salvarne un giorno), `Reports` (report del mese, riepilogo dell'anno, avvisi), `Coach` (scheda generata, alternative, scarico, report; `Coach.Setting` è l'impostazione salvata). `Plan.withRows`/`nextRow`/`placeDays`: serie di un giorno e giorni spostati. `Programs.duplicate`/`move`/`place`: copie e spostamenti di giorni e schede, come `actions.ts` del web.
 - Regole: `RecordRules`, `MaxRanking`, `OneRepMax`, `Progression`, `Warmup`, `Plates`, `Medals` (`MedalID`, `Medal`, `MedalInput`, `Motivation` (estensione in `MedalsAt`)).
 
 ## Invariants
