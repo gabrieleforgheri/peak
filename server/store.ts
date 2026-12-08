@@ -1,5 +1,6 @@
 // SQLite (node:sqlite, WAL): utenti, sessioni, dispositivi, documenti sincronizzati, foto.
-// Un solo processo e DatabaseSync sincrono: il contatore `rev` in memoria è sicuro (vedi push()).
+// Più processi possono aprire lo stesso file (le due versioni di «Blu e verde»): il contatore `rev` sta nel database,
+// si incrementa nella stessa transazione IMMEDIATE della scrittura, e `pull` legge documenti e rev in una sola transazione.
 
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomBytes } from 'node:crypto'
@@ -39,7 +40,13 @@ CREATE TABLE IF NOT EXISTS friends (
 CREATE INDEX IF NOT EXISTS friends_b ON friends(b);
 CREATE TABLE IF NOT EXISTS invites (
   code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id), expires_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rev_counter (id INTEGER PRIMARY KEY CHECK (id = 1), rev INTEGER NOT NULL);
+INSERT OR IGNORE INTO rev_counter (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM docs;
 `
+
+/** Le due ricerche per token, uguali per il server e per lo smistatore (che le legge in sola lettura). */
+export const SESSION_USER_SQL = 'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
+export const DEVICE_USER_SQL = 'SELECT u.*, d.id AS device_id, d.used_at AS used_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?'
 
 export interface User { id: number; sub: string; email: string; username: string; name: string }
 /** Chi si mostra agli altri: l'username di yG, mai l'email. */
@@ -54,7 +61,7 @@ export interface PushResult {
 }
 
 const DAY = 86_400_000
-const hash = (token: string) => createHash('sha256').update(token).digest('hex')
+export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
 /** Una m dal futuro bloccherebbe per sempre il documento: si rifiuta oltre due giorni. */
 const MAX_FUTURE_MS = 2 * DAY
@@ -62,14 +69,12 @@ const MAX_FUTURE_MS = 2 * DAY
 export function openStore(dataDir: string) {
   mkdirSync(dataDir, { recursive: true })
   const db = new DatabaseSync(join(dataDir, 'peak.db'))
+  db.exec('PRAGMA busy_timeout = 5000') // prima di tutto il resto: due processi che aprono insieme si aspettano
   db.exec('PRAGMA journal_mode = WAL')
-  db.exec('PRAGMA busy_timeout = 5000')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
   const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (version() < 1) db.exec('PRAGMA user_version = 1')
-
-  let rev = Number((db.prepare('SELECT COALESCE(MAX(rev), 0) AS r FROM docs').get() as { r: number }).r)
 
   const q = {
     userBySub: db.prepare('SELECT * FROM users WHERE sub = ?'),
@@ -79,11 +84,13 @@ export function openStore(dataDir: string) {
     updateUser: db.prepare('UPDATE users SET email = ?, username = ?, name = ? WHERE id = ?'),
     delExpired: db.prepare('DELETE FROM sessions WHERE expires_at < ?'),
     insertSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)'),
-    sessionUser: db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'),
+    sessionUser: db.prepare(SESSION_USER_SQL),
     delSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
     insertDevice: db.prepare('INSERT INTO devices (user_id, name, token_hash, created_at) VALUES (?, ?, ?, ?)'),
     delDeviceByName: db.prepare('DELETE FROM devices WHERE user_id = ? AND name = ?'),
-    deviceUser: db.prepare('SELECT u.*, d.id AS device_id, d.used_at AS used_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?'),
+    deviceUser: db.prepare(DEVICE_USER_SQL),
+    nextRev: db.prepare('UPDATE rev_counter SET rev = rev + 1 WHERE id = 1 RETURNING rev'),
+    curRev: db.prepare('SELECT rev FROM rev_counter WHERE id = 1'),
     touchDevice: db.prepare('UPDATE devices SET used_at = ? WHERE id = ?'),
     listDevices: db.prepare('SELECT id, name, created_at, used_at FROM devices WHERE user_id = ? ORDER BY created_at DESC'),
     delDevice: db.prepare('DELETE FROM devices WHERE id = ? AND user_id = ?'),
@@ -141,14 +148,17 @@ export function openStore(dataDir: string) {
     return data
   }
 
+  const currentRev = () => Number((q.curRev.get() as { rev: number }).rev)
+  /** Sempre dentro `tx` (BEGIN IMMEDIATE): chi scrive è uno solo alla volta, anche fra processi. */
   const write = (userId: number, kind: Kind, uuid: string, data: unknown, m: number, deleted: boolean) => {
-    q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, ++rev, deleted ? 1 : 0)
+    const rev = Number((q.nextRev.get() as { rev: number }).rev)
+    q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, rev, deleted ? 1 : 0)
   }
 
   return {
     db,
     close: () => db.close(),
-    get rev() { return rev },
+    get rev() { return currentRev() },
 
     // ---- utenti e sessioni ----
     userById: (id: number) => q.userById.get(id) as unknown as User | undefined,
@@ -260,8 +270,14 @@ export function openStore(dataDir: string) {
     },
 
     // ---- documenti ----
+    /** Documenti e rev in una sola lettura: il client non riceve mai una rev più alta dei documenti che ha visto. */
     pull(userId: number, dopo: number): { rev: number; docs: WireDoc[] } {
-      return { rev, docs: (q.pull.all(userId, dopo) as Record<string, unknown>[]).map(toWire) }
+      db.exec('BEGIN')
+      try {
+        const rev = currentRev()
+        // cursore oltre la revisione del server: database ripristinato da un backup, il client deve rileggere tutto
+        return { rev, docs: (q.pull.all(userId, dopo > rev ? 0 : dopo) as Record<string, unknown>[]).map(toWire) }
+      } finally { db.exec('COMMIT') }
     },
 
     /**
@@ -292,8 +308,8 @@ export function openStore(dataDir: string) {
           if (data) data = keepMissing(d.kind, d.data as Record<string, unknown>, data as Record<string, unknown>, row)
           write(userId, d.kind, uuid, data, d.m, d.deleted)
         }
+        out.rev = currentRev() // dentro la transazione: è la rev di questa scrittura, non di un'altra arrivata dopo
       })
-      out.rev = rev
       return out
     },
 
@@ -302,9 +318,11 @@ export function openStore(dataDir: string) {
      * personalizzati fissa l'icona. Una volta sola per esercizio: poi il campo c'è, anche vuoto. Ritorna quanti ne ha toccati.
      */
     migrateCatalog(now = Date.now()): number {
-      const rows = db.prepare("SELECT user_id, uuid, data, m FROM docs WHERE kind = 'exercise' AND deleted = 0 AND json_extract(data, '$.catalog') IS NULL").all() as
-        { user_id: number; uuid: string; data: string; m: number }[]
+      type Row = { user_id: number; uuid: string; data: string; m: number }
+      // le letture stanno dentro la transazione: un altro processo non può scrivere fra la lettura e la riscrittura
+      let rows: Row[] = []
       tx(() => {
+        rows = db.prepare("SELECT user_id, uuid, data, m FROM docs WHERE kind = 'exercise' AND deleted = 0 AND json_extract(data, '$.catalog') IS NULL").all() as Row[]
         for (const r of rows) {
           const data = JSON.parse(r.data) as Record<string, unknown>
           data.catalog = matchByName(CATALOG, String(data.name))?.id ?? ''
@@ -316,9 +334,9 @@ export function openStore(dataDir: string) {
       // una volta per database (versione 2): prima un'icona vuota voleva dire «dedotta dal nome», ora «nessuna». Fissa anche
       // quelle degli esercizi collegati da una 3.0 di prima, che il giro sopra non rivede.
       if (version() >= 2) return rows.length
-      const blank = db.prepare("SELECT user_id, uuid, data, m FROM docs WHERE kind = 'exercise' AND deleted = 0 AND json_extract(data, '$.catalog') = '' AND COALESCE(json_extract(data, '$.glyph'), '') = ''").all() as
-        { user_id: number; uuid: string; data: string; m: number }[]
+      let blank: Row[] = []
       tx(() => {
+        blank = db.prepare("SELECT user_id, uuid, data, m FROM docs WHERE kind = 'exercise' AND deleted = 0 AND json_extract(data, '$.catalog') = '' AND COALESCE(json_extract(data, '$.glyph'), '') = ''").all() as Row[]
         for (const r of blank) {
           const data = JSON.parse(r.data) as Record<string, unknown>
           data.glyph = suggestedGlyph(String(data.name), data.muscleGroup as MuscleGroup)
