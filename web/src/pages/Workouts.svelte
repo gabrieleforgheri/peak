@@ -55,6 +55,15 @@
 	let movingDay = $state<Tpl | null>(null)
 	let sharing = $state<{ kind: 'template' | 'program'; uuid: string; name: string } | null>(null)
 	let reordering = $state(false)
+	// «Workout» (le tue schede) o «Trainer» (il programma dell'allenatore), come il titolo con la freccia di Hevy; si ricorda quale
+	const MODE_KEY = 'peak.workoutMode'
+	let mode = $state<'workout' | 'trainer'>((() => { try { return localStorage.getItem(MODE_KEY) === 'trainer' ? 'trainer' : 'workout' } catch { return 'workout' } })())
+	let modeMenu = $state(false)
+	function setMode(v: 'workout' | 'trainer') {
+		mode = v; modeMenu = false
+		try { localStorage.setItem(MODE_KEY, v) } catch { /* vale finché la pagina è aperta */ }
+	}
+	const coachProg = $derived(m.settings.coach ? m.programs.find((p) => p.uuid === m.settings.coach!.program) ?? null : null)
 	// l'elenco piatto che si trascina: ogni scheda con i suoi giorni; le intestazioni non si spostano (vedi `placeDays`)
 	const flat = $derived(blocks.flatMap((p) => (p ? [{ id: p.uuid, name: p.name }, ...daysIn(p).map((d) => ({ id: d.uuid, name: d.name }))] : [])))
 
@@ -106,7 +115,59 @@
 	})
 </script>
 
+{#snippet dayRow(d: Tpl, p: Prg | null)}
+	<div class="card day">
+		<button class="dmain" onclick={() => (editing = { tpl: d })}>
+			<span class="ti"><TemplateIconView icon={d.icon} name={d.name} size={22} /></span>
+			<span class="grow dtxt">
+				<span class="row between"><b class="ellipsis">{d.name}</b>{#if p?.useDays}{#if d.weekday >= 0}<span class="badge accent">{weekdayName(d.weekday)}</span>{:else}<span class="small faint">{t('Nessuno')}</span>{/if}{/if}</span>
+				<span class="small muted line">{lineOf(d) || tn(0, '1 esercizio', '{0} esercizi')}</span>
+			</span>
+		</button>
+		<button class="btn small primary" onclick={() => startDay(d)} disabled={!!active} aria-label={t('Avvia {0}', d.name)} data-tour={tourDay && d.uuid === tourDay ? 'start' : undefined}>{t('Inizia')}</button>
+		<button class="icon-btn" onclick={() => (dayMenu = d)} aria-label={t('Altro')}><Icon name="more" /></button>
+	</div>
+{/snippet}
+
 <main class="screen page split" use:stagger>
+	<div class="modebar">
+		<button class="mode" onclick={() => (modeMenu = true)} aria-haspopup="dialog" aria-label={t('Cambia modo')}>
+			<h1 class="mode-t">{mode === 'trainer' ? t('Trainer') : t('Workout')}</h1><Icon name="down" size={22} />
+		</button>
+	</div>
+
+	{#if mode === 'trainer'}
+		<div class="blk">
+			{#if m.settings.coach}
+				<CoachCard />
+				{#if today && !active}
+					<button class="next" onclick={() => startDay(today)}>
+						<span class="ni"><TemplateIconView icon={today.icon} name={today.name} size={26} /></span>
+						<span class="nt"><b>{t('Avvia {0}', today.name)}</b><span class="small muted">{tn(today.items.filter((i) => m.exById.has(i.exercise)).length, '1 esercizio', '{0} esercizi')}</span></span>
+						<Icon name="right" size={20} />
+					</button>
+				{/if}
+				{#if active}<button class="btn primary block" style="margin-top:12px" onclick={() => go(`allenamento/${active.uuid}`)}>{t('Riprendi allenamento')}</button>{/if}
+			{:else}
+				<div class="card intro">
+					<b>{t('Segui un programma guidato con progressione.')}</b>
+					<div><b>{t('Programma personalizzato')}</b><span class="small muted">{t('Generato in base alle tue preferenze.')}</span></div>
+					<div><b>{t('Sovraccarico progressivo')}</b><span class="small muted">{t('I pesi aumentano man mano che migliori.')}</span></div>
+					<div><b>{t('Consigli dell\'allenatore')}</b><span class="small muted">{t('Suggerimenti su quando cambiare o sostituire gli esercizi.')}</span></div>
+				</div>
+				<button class="btn primary block" style="margin-top:12px" onclick={() => go('allenamento/allenatore/domande')}>{t('Inizia con il Trainer')}</button>
+				<button class="btn block" style="margin-top:8px" onclick={() => setMode('workout')}>{t('Creo io i miei allenamenti')}</button>
+			{/if}
+		</div>
+		{#if coachProg}
+			<div class="blk">
+				<div class="sec-title">{t('Giorni del programma')}</div>
+				<div class="stack days">
+					{#each daysIn(coachProg) as d (d.uuid)}{@render dayRow(d, coachProg)}{/each}
+				</div>
+			</div>
+		{/if}
+	{:else}
 
 	<!-- a schermo largo: a sinistra la montagna e cosa fare adesso, a destra le schede -->
 	<div class="blk">
@@ -164,17 +225,7 @@
 				{#if isOpen(p)}
 					<div class="stack days">
 						{#each list as d (d.uuid)}
-							<div class="card day">
-								<button class="dmain" onclick={() => (editing = { tpl: d })}>
-									<span class="ti"><TemplateIconView icon={d.icon} name={d.name} size={22} /></span>
-									<span class="grow dtxt">
-										<span class="row between"><b class="ellipsis">{d.name}</b>{#if p?.useDays}{#if d.weekday >= 0}<span class="badge accent">{weekdayName(d.weekday)}</span>{:else}<span class="small faint">{t('Nessuno')}</span>{/if}{/if}</span>
-										<span class="small muted line">{lineOf(d) || tn(0, '1 esercizio', '{0} esercizi')}</span>
-									</span>
-								</button>
-								<button class="btn small primary" onclick={() => startDay(d)} disabled={!!active} aria-label={t('Avvia {0}', d.name)} data-tour={tourDay && d.uuid === tourDay ? 'start' : undefined}>{t('Inizia')}</button>
-								<button class="icon-btn" onclick={() => (dayMenu = d)} aria-label={t('Altro')}><Icon name="more" /></button>
-							</div>
+							{@render dayRow(d, p)}
 						{/each}
 						{#if list.length === 0}<div class="empty">{t('Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.')}</div>{/if}
 						<button class="btn block" onclick={() => (editing = { tpl: null, where: p?.uuid })}><Icon name="plus" size={20} />{t('Nuovo giorno')}</button>
@@ -183,7 +234,17 @@
 			</section>
 		{/each}
 	</div>
+	{/if}
 </main>
+
+{#if modeMenu}
+	<Sheet title={t('Cambia modo')} onclose={() => (modeMenu = false)}>
+		<div class="stack">
+			<button class="btn block" class:primary={mode === 'workout'} onclick={() => setMode('workout')}><Icon name="dumbbell" size={18} />{t('Workout')}</button>
+			<button class="btn block" class:primary={mode === 'trainer'} onclick={() => setMode('trainer')}><Icon name="bolt" size={18} />{t('Trainer')}</button>
+		</div>
+	</Sheet>
+{/if}
 
 {#if editingProg}<ProgramEditor prog={editingProg === 'new' ? null : editingProg} onclose={() => (editingProg = null)} onsaved={(id) => setActiveProgram(id)} />{/if}
 {#if editing}<TemplateEditor tpl={editing.tpl} where={editing.where} onclose={() => (editing = null)} />{/if}
@@ -228,6 +289,11 @@
 {/if}
 
 <style>
+	.modebar { grid-column: 1 / -1; }
+	.mode { display: inline-flex; align-items: center; gap: var(--s-s); min-height: 44px; margin-top: var(--s-m); padding: 0; border: 0; background: none; color: var(--text); }
+	.mode-t { font-size: var(--fs-display); font-weight: 900; margin: 0; }
+	.intro { display: flex; flex-direction: column; gap: var(--s-m); }
+	.intro div { display: flex; flex-direction: column; gap: var(--s-xs); }
 	.next { display: flex; align-items: center; gap: 12px; width: 100%; margin-top: 12px; padding: 12px 14px; border-radius: 18px; text-align: left; color: inherit;
 		background: var(--card); border: 1px solid var(--stroke); transition: transform var(--dur-1) var(--ease-out); }
 	.next:active { transform: scale(0.98); }
