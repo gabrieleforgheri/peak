@@ -304,14 +304,14 @@ struct WorkoutSummaryView: View {
                             Text(set.exercise?.displayName ?? "Esercizio rimosso")
                                 .font(Theme.rounded(14, .semibold))
                                 .foregroundStyle(Theme.textPrimary)
-                            Text(Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit, singleArm: set.isOneLimbLine, group: set.exercise?.muscleGroup))
+                            Text(Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit(for: set.exercise), singleArm: set.isOneLimbLine, group: set.exercise?.muscleGroup))
                                 .font(Theme.rounded(11, .medium))
                                 .foregroundStyle(Theme.textTertiary)
                         }
 
                         Spacer()
 
-                        Text(Fmt.weightValue(set.weight, unit: settings.unit))
+                        Text(Fmt.weightValue(set.weight, unit: settings.unit(for: set.exercise)))
                             .font(Theme.rounded(15, .bold))
                             .foregroundStyle(Theme.positive)
                     }

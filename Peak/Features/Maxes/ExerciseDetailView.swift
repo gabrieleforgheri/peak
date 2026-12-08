@@ -8,6 +8,8 @@ struct ExerciseDetailView: View {
     @Environment(\.dismiss) private var dismiss
 
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
 
     @Query private var weights: [BodyWeightEntry]
 
@@ -37,7 +39,7 @@ struct ExerciseDetailView: View {
     private var line: Bool { hasArmLine && oneLimb }
     private var bodyKg: Double { weights.max { $0.date < $1.date }?.weight ?? 0 }
 
-    private var warmupPlan: [Warmup.Step] { exercise.warmupPlan(unit: settings.unit) }
+    private var warmupPlan: [Warmup.Step] { exercise.warmupPlan(unit: unit) }
 
     @State private var board: [BoardRow]?
 
@@ -58,7 +60,7 @@ struct ExerciseDetailView: View {
                             Text("\(i + 1)").font(Theme.rounded(14, .heavy)).foregroundStyle(i == 0 ? tint : Theme.textTertiary).frame(width: 22, alignment: .leading)
                             Text(row.isMe ? "Tu" : "@\(row.username)").font(Theme.rounded(15, row.isMe ? .heavy : .semibold))
                             Spacer()
-                            Text(Fmt.weight(row.oneRm, unit: settings.unit)).font(Theme.rounded(15, .heavy))
+                            Text(Fmt.weight(row.oneRm, unit: unit)).font(Theme.rounded(15, .heavy))
                             Text("1RM").font(Theme.rounded(11, .medium)).foregroundStyle(Theme.textTertiary)
                         }
                     }
@@ -135,12 +137,12 @@ struct ExerciseDetailView: View {
         ExerciseChartCard(exercise: exercise, data: page, workouts: workouts, tint: tint).appear(1)
         StrengthLevelCard(exercise: exercise, oneRm: page.oneRm, bodyKg: bodyKg, tint: tint).appear(2)
         leaderboardCard.appear(3)
-        if settings.progressionEnabled, let next = exercise.progression(range: settings.repRange, unit: settings.unit) {
+        if settings.progressionEnabled, let next = exercise.progression(range: settings.repRange, unit: unit) {
             GlassCard(padding: 16) {
                 HStack {
                     SectionHeader(title: "Prossima volta")
                     Spacer()
-                    Text(Fmt.setLine(weight: next.weight, reps: next.reps, unit: settings.unit))
+                    Text(Fmt.setLine(weight: next.weight, reps: next.reps, unit: unit))
                         .font(Theme.Text.headline)
                         .foregroundStyle(tint)
                 }
@@ -186,7 +188,7 @@ struct ExerciseDetailView: View {
                                     .foregroundStyle(Theme.textSecondary)
                             }
                             if exercise.barWeight > 0 {
-                                Text("Sbarra \(Fmt.weight(exercise.barWeight, unit: settings.unit))")
+                                Text("Sbarra \(Fmt.weight(exercise.barWeight, unit: unit))")
                                     .font(Theme.rounded(11, .semibold))
                                     .foregroundStyle(Theme.textSecondary)
                             }
@@ -205,10 +207,10 @@ struct ExerciseDetailView: View {
                         if let best = exercise.bestRecord {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                    CountText(value: best.weight) { Fmt.weightValue($0, unit: settings.unit) }
+                                    CountText(value: best.weight) { Fmt.weightValue($0, unit: unit) }
                                         .font(Theme.display(52))
                                         .foregroundStyle(Theme.textPrimary)
-                                    Text(settings.unit.symbol)
+                                    Text(unit.symbol)
                                         .font(Theme.rounded(18, .semibold))
                                         .foregroundStyle(Theme.textSecondary)
                                     Text("× \(best.reps)")
@@ -224,7 +226,7 @@ struct ExerciseDetailView: View {
                                     }
                                 }
                                 if best.reps > 1 && best.estimatedOneRepMax > 0 {
-                                    Text("≈ \(Fmt.weight(best.estimatedOneRepMax, unit: settings.unit)) di 1RM stimato")
+                                    Text("≈ \(Fmt.weight(best.estimatedOneRepMax, unit: unit)) di 1RM stimato")
                                         .font(Theme.rounded(11, .medium))
                                         .foregroundStyle(Theme.textTertiary)
                                 }
@@ -294,12 +296,12 @@ struct ExerciseDetailView: View {
                             Text(step.percentLabel)
                                 .font(Theme.rounded(10, .bold))
                                 .foregroundStyle(tint)
-                            Text(Fmt.weightValue(step.weight, unit: settings.unit))
+                            Text(Fmt.weightValue(step.weight, unit: unit))
                                 .font(Theme.display(22))
                                 .foregroundStyle(Theme.textPrimary)
                                 .minimumScaleFactor(0.6)
                                 .lineLimit(1)
-                            Text("\(settings.unit.symbol) × \(step.reps)")
+                            Text("\(unit.symbol) × \(step.reps)")
                                 .font(Theme.rounded(11, .medium))
                                 .foregroundStyle(Theme.textTertiary)
                         }
@@ -313,7 +315,7 @@ struct ExerciseDetailView: View {
                     }
                 }
 
-                Text("Pesi sulla griglia del macchinario, a passi (\(Fmt.weight(settings.unit.toKilograms(settings.unit.displayStep(forKilograms: exercise.incrementStep)), unit: settings.unit))).")
+                Text("Pesi sulla griglia del macchinario, a passi (\(Fmt.weight(unit.toKilograms(unit.displayStep(forKilograms: exercise.incrementStep)), unit: unit))).")
                     .font(Theme.rounded(11, .medium))
                     .foregroundStyle(Theme.textTertiary)
             }
@@ -326,9 +328,9 @@ struct ExerciseDetailView: View {
     /// è quello di un arto solo e non di un manico (manubri e cavi), cioè la pila unica.
     private var limbComparison: String? {
         guard !exercise.twoHandles, let one = exercise.singleArmBestRecord, let two = exercise.bestRecord else { return nil }
-        let halved = Fmt.weight(two.weight / 2, unit: settings.unit)
+        let halved = Fmt.weight(two.weight / 2, unit: unit)
         let limb = exercise.worksLegs ? "Per gamba".tr : "Per braccio".tr
-        return "\(limb): \(Fmt.weight(one.weight, unit: settings.unit)) · \("a due".tr) \(halved)"
+        return "\(limb): \(Fmt.weight(one.weight, unit: unit)) · \("a due".tr) \(halved)"
     }
 
     private func recordsCard(title: String, records: [MaxRecord]) -> some View {
@@ -348,7 +350,7 @@ struct ExerciseDetailView: View {
                             .frame(width: 8, height: 8)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Fmt.setLine(weight: record.weight, reps: record.reps, unit: settings.unit, singleArm: record.isOneLimbLine, group: exercise.muscleGroup))
+                            Text(Fmt.setLine(weight: record.weight, reps: record.reps, unit: unit, singleArm: record.isOneLimbLine, group: exercise.muscleGroup))
                                 .font(Theme.rounded(14, .semibold))
                                 .foregroundStyle(Theme.textPrimary)
                             Text(Fmt.date(record.date) + (record.isEstimated ? " · da allenamento" : ""))
@@ -359,7 +361,7 @@ struct ExerciseDetailView: View {
                         Spacer()
 
                         if record.reps > 1 && record.estimatedOneRepMax > 0 {
-                            Text("≈ \(Fmt.weight(record.estimatedOneRepMax, unit: settings.unit))")
+                            Text("≈ \(Fmt.weight(record.estimatedOneRepMax, unit: unit))")
                                 .font(Theme.rounded(12, .semibold))
                                 .foregroundStyle(Theme.textTertiary)
                         }

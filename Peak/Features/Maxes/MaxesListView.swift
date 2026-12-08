@@ -223,10 +223,12 @@ struct MaxesListView: View {
 private struct ExerciseRow: View {
     @Environment(AppSettings.self) private var settings
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
 
     private var best: MaxRecord? { exercise.bestRecord }
 
-    private var warmup: Warmup.Step? { exercise.warmupPlan(unit: settings.unit).first }
+    private var warmup: Warmup.Step? { exercise.warmupPlan(unit: unit).first }
 
     private var deltaPercent: Double? {
         guard let best else { return nil }
@@ -251,7 +253,7 @@ private struct ExerciseRow: View {
                             // In palestra la cosa più utile a colpo d'occhio è con
                             // quanto scaldarsi, non quando è stato aggiornato il record.
                             if let warmup {
-                                Text("Risc. \(Fmt.weight(warmup.weight, unit: settings.unit))")
+                                Text("Risc. \(Fmt.weight(warmup.weight, unit: unit))")
                                     .foregroundStyle(exercise.muscleGroup.tint.opacity(0.9))
                                 Text("·")
                             }
@@ -269,12 +271,12 @@ private struct ExerciseRow: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     if let best {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
-                            Text(Fmt.weightValue(best.weight, unit: settings.unit))
+                            Text(Fmt.weightValue(best.weight, unit: unit))
                                 .font(Theme.display(21))
                                 .foregroundStyle(Theme.textPrimary)
                                 .contentTransition(.numericText()) // un nuovo massimale scorre invece di saltare
                                 .animation(Motion.out(Motion.enter), value: best.weight)
-                            Text("\(settings.unit.symbol) × \(best.reps)")
+                            Text("\(unit.symbol) × \(best.reps)")
                                 .font(Theme.rounded(11, .semibold))
                                 .foregroundStyle(Theme.textTertiary)
                         }

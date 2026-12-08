@@ -4,6 +4,8 @@ import SwiftUI
 /// Come `ExHistory.svelte`. Gli allenamenti si mostrano a blocchi: con migliaia di serie non si costruiscono tutti insieme.
 struct ExerciseHistoryTab: View {
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let tint: Color
 
     @Environment(AppSettings.self) private var settings
@@ -59,7 +61,7 @@ struct ExerciseHistoryTab: View {
                     HStack(spacing: Theme.Space.s) {
                         Text(mark(s, i, entry.sets)).font(Theme.Text.caption).foregroundStyle(s.isWarmup ? Theme.textTertiary : Theme.textSecondary)
                             .frame(minWidth: Theme.Space.xl)
-                        Text(ExerciseText.set(exercise, weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance, singleArm: s.isOneLimbLine, unit: settings.unit))
+                        Text(ExerciseText.set(exercise, weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance, singleArm: s.isOneLimbLine, unit: unit))
                             .font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
                         Spacer(minLength: Theme.Space.s)
                         if s.type == .failure { badge("Cedimento") }

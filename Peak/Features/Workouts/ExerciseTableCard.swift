@@ -8,6 +8,8 @@ struct ExerciseTableCard: View {
 
     let workout: Workout
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let item: TemplateItem
     /// Gli esercizi che esistono (per leggere il piano).
     let known: [UUID: Exercise]
@@ -145,7 +147,7 @@ struct ExerciseTableCard: View {
             }
         }
         .sheet(item: $sheet) { sheetView($0, rows: rows, types: types, labels: labels) }
-        .task(id: "\(exercise.uuid)\(settings.previousFrom)\(settings.unit.rawValue)") { loadReferences() }
+        .task(id: "\(exercise.uuid)\(settings.previousFrom)\(unit.rawValue)") { loadReferences() }
         .onAppear {
             if !armLoaded { armLoaded = true; arm = either && SessionService.lastArm(workout, exercise) }
             stopwatches = Dictionary(uniqueKeysWithValues: rows.compactMap { r in SessionService.Pending.stopwatch(of: r.id).map { (r.id, $0) } })
@@ -156,7 +158,7 @@ struct ExerciseTableCard: View {
         previous = SessionService.previous(workout, exercise, fromTemplate: settings.previousFrom == "template")
         // il consiglio di carico: solo se l'allenamento viene da una scheda che dà un intervallo di ripetizioni a questo esercizio
         if active, settings.progressionEnabled, let t = templateItem, t.repsMin > 0, t.repsMax >= t.repsMin {
-            suggestion = exercise.progression(range: t.repsMin...t.repsMax, unit: settings.unit)
+            suggestion = exercise.progression(range: t.repsMin...t.repsMax, unit: unit)
         } else {
             suggestion = nil
         }
@@ -272,7 +274,7 @@ struct ExerciseTableCard: View {
 
     private func hintLine(_ s: Progression.Suggestion) -> some View {
         // senza il peso della sbarra se la card mostra i carichi «relativi»
-        let w = Fmt.weight(codec.mode == .relative ? max(0, s.weight - exercise.barWeight) : s.weight, unit: settings.unit)
+        let w = Fmt.weight(codec.mode == .relative ? max(0, s.weight - exercise.barWeight) : s.weight, unit: unit)
         return Label(s.up ? "Sali a \(w) · \(s.reps) rip" : "Resta a \(w) · punta a \(s.reps) rip", systemImage: s.up ? "arrow.up" : "equal")
             .font(Theme.Text.caption)
             .foregroundStyle(Theme.textPrimary)
@@ -282,7 +284,7 @@ struct ExerciseTableCard: View {
 
     private func table(rows: [SessionTable.Row], types: [PlanRowType], labels: [String], prev: [PrevSession?]) -> some View {
         let columns = Self.columns
-        let unitName = settings.unit.symbol.uppercased()
+        let unitName = unit.symbol.uppercased()
         func head(_ f: SessionTable.Field) -> String {
             switch f {
             case .weight: return measure == .weighted || measure == .durationWeight ? "+\(unitName)" : measure == .assisted ? "−\(unitName)" : unitName
@@ -414,7 +416,6 @@ struct ExerciseTableCard: View {
         drafts.flush()
         arm = single
         guard !exercise.twoHandles else { return }
-        let unit = settings.unit
         let step = unit.displayStep(forKilograms: exercise.incrementStep) * (codec.mode == .side ? 2 : 1)
         for r in rows where r.set == nil {
             guard let w = r.row?.weight, w > 0 else { continue }

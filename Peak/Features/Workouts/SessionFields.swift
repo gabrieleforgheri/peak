@@ -73,7 +73,7 @@ struct SessionWeight {
     let unit: WeightUnit
 
     init(_ exercise: Exercise, settings: AppSettings) {
-        unit = settings.unit
+        unit = settings.unit(for: exercise)
         let plateBase: Double? = {
             guard settings.plateCalculatorEnabled else { return nil }
             let glyph = exercise.glyph ?? .suggested(for: exercise.name, group: exercise.muscleGroup)

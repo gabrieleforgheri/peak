@@ -16,6 +16,8 @@ struct AddSetSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let mode: Mode
     /// Peso, ripetizioni, riscaldamento, un braccio (o una gamba).
     let onSave: (Double, Int, Bool, Bool) -> Void
@@ -55,7 +57,7 @@ struct AddSetSheet: View {
         OneRepMax.estimate(weight: weight, reps: reps)
     }
 
-    private var warmupPlan: [Warmup.Step] { exercise.warmupPlan(unit: settings.unit, oneLimb: oneLimb) }
+    private var warmupPlan: [Warmup.Step] { exercise.warmupPlan(unit: unit, oneLimb: oneLimb) }
 
     /// Peso senza dischi, se l'esercizio si carica a dischi: bilanciere (anche panche e rack) o leva plate loaded.
     private var plateBase: Double? {
@@ -103,7 +105,7 @@ struct AddSetSheet: View {
             set: { newValue in
                 // manubri e cavi: il peso è già quello di un manico, passando a un arto resta lo stesso
                 guard !exercise.twoHandles else { armMemo = nil; singleArm = newValue; return }
-                let unit = settings.unit
+                let unit = unit
                 let barKg = isSide ? exercise.barWeight : barWeightKg
                 let step = unit.displayStep(forKilograms: exercise.incrementStep) * (isSide ? 2 : 1)
                 let result = ArmSwitch.weight(
@@ -124,8 +126,8 @@ struct AddSetSheet: View {
     }
     private var delta: Double? {
         guard let prev = previousSetWeight else { return nil }
-        let currentU = (settings.unit.fromKilograms(weight) * 100).rounded() / 100
-        let prevU = (settings.unit.fromKilograms(prev) * 100).rounded() / 100
+        let currentU = (unit.fromKilograms(weight) * 100).rounded() / 100
+        let prevU = (unit.fromKilograms(prev) * 100).rounded() / 100
         return abs(currentU - prevU) > 0.01 ? (currentU - prevU) : nil
     }
 
@@ -140,9 +142,9 @@ struct AddSetSheet: View {
 
     /// Il carico da battere, oppure — se lo stai già battendo — quello che stai facendo.
     private var reference: String {
-        if isRecord { return Fmt.setLine(weight: weight, reps: reps, unit: settings.unit, singleArm: singleArm, group: exercise.muscleGroup) }
+        if isRecord { return Fmt.setLine(weight: weight, reps: reps, unit: unit, singleArm: singleArm, group: exercise.muscleGroup) }
         guard let best = referenceRecord else { return "—" }
-        return Fmt.setLine(weight: best.weight, reps: best.reps, unit: settings.unit, singleArm: singleArm, group: exercise.muscleGroup)
+        return Fmt.setLine(weight: best.weight, reps: best.reps, unit: unit, singleArm: singleArm, group: exercise.muscleGroup)
     }
 
     private var isRecord: Bool {
@@ -163,7 +165,7 @@ struct AddSetSheet: View {
                                 SectionHeader(title: isSide ? "Per lato" : isRel ? "Carico dischi" : "Carico")
                                 Spacer()
                                 if let plateBase, plateBase > 0 {
-                                    Text("Sbarra \(Fmt.weight(plateBase, unit: settings.unit))")
+                                    Text("Sbarra \(Fmt.weight(plateBase, unit: unit))")
                                         .font(Theme.rounded(12, .semibold))
                                         .foregroundStyle(Theme.textTertiary)
                                 }
@@ -171,10 +173,10 @@ struct AddSetSheet: View {
                                     SideSegment(singleArm: armBinding, group: exercise.muscleGroup)
                                 }
                             }
-                            WeightStepper(kilograms: stepperWeight, step: exercise.incrementStep, unit: settings.unit, tint: tint)
+                            WeightStepper(kilograms: stepperWeight, step: exercise.incrementStep, unit: unit, tint: tint)
 
                             if isSide {
-                                Text("Totale \(Fmt.weight(weight, unit: settings.unit))")
+                                Text("Totale \(Fmt.weight(weight, unit: unit))")
                                     .font(Theme.rounded(12, .semibold))
                                     .foregroundStyle(Theme.textTertiary)
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,11 +191,11 @@ struct AddSetSheet: View {
                                             .foregroundStyle(Theme.textTertiary)
                                         Spacer()
                                         if isRel {
-                                            Text("\(Fmt.weight(relKg, unit: settings.unit)) (\(Fmt.weight(relKg / 2, unit: settings.unit)) per lato)")
+                                            Text("\(Fmt.weight(relKg, unit: unit)) (\(Fmt.weight(relKg / 2, unit: unit)) per lato)")
                                                 .font(Theme.rounded(13, .bold))
                                                 .foregroundStyle(settings.accentColor)
                                         } else {
-                                            Text(Fmt.weight(weight, unit: settings.unit))
+                                            Text(Fmt.weight(weight, unit: unit))
                                                 .font(Theme.rounded(13, .bold))
                                                 .foregroundStyle(Theme.textPrimary)
                                         }
@@ -204,11 +206,11 @@ struct AddSetSheet: View {
                                             .foregroundStyle(Theme.textTertiary)
                                         Spacer()
                                         if isRel {
-                                            Text(Fmt.weight(weight, unit: settings.unit))
+                                            Text(Fmt.weight(weight, unit: unit))
                                                 .font(Theme.rounded(13, .semibold))
                                                 .foregroundStyle(Theme.textPrimary)
                                         } else {
-                                            Text("\(Fmt.weight(relKg, unit: settings.unit)) (\(Fmt.weight(relKg / 2, unit: settings.unit)) per lato)")
+                                            Text("\(Fmt.weight(relKg, unit: unit)) (\(Fmt.weight(relKg / 2, unit: unit)) per lato)")
                                                 .font(Theme.rounded(13, .semibold))
                                                 .foregroundStyle(settings.accentColor)
                                         }
@@ -222,8 +224,8 @@ struct AddSetSheet: View {
                                 HStack(spacing: 6) {
                                     Image(systemName: delta > 0 ? "arrow.up.right" : "arrow.down.right")
                                     let sign = delta > 0 ? "+" : ""
-                                    let perSide = (plateBase != nil || isSide) ? " (\(sign)\(Fmt.weight(settings.unit.toKilograms(delta / 2), unit: settings.unit)) per lato)" : ""
-                                    Text("\(sign)\(Fmt.weight(settings.unit.toKilograms(delta), unit: settings.unit))\(perSide) rispetto alla serie precedente")
+                                    let perSide = (plateBase != nil || isSide) ? " (\(sign)\(Fmt.weight(unit.toKilograms(delta / 2), unit: unit)) per lato)" : ""
+                                    Text("\(sign)\(Fmt.weight(unit.toKilograms(delta), unit: unit))\(perSide) rispetto alla serie precedente")
                                         .font(Theme.rounded(12, .semibold))
                                 }
                                 .foregroundStyle(delta > 0 ? Theme.positive : Theme.negative)
@@ -250,7 +252,7 @@ struct AddSetSheet: View {
                                 SectionHeader(title: "Dischi per lato")
                                 PlateBarView(
                                     load: Plates.load(total: weight, bar: plateBase, plates: settings.availablePlates),
-                                    unit: settings.unit,
+                                    unit: unit,
                                     tint: tint
                                 )
                             }
@@ -270,7 +272,7 @@ struct AddSetSheet: View {
                                     .contentTransition(.numericText())
                                     .animation(.snappy, value: reference)
                                 if reps > 1 && exercise.measure.hasOneRm {
-                                    Text("questa serie ≈ \(Fmt.weight(estimated, unit: settings.unit)) di 1RM")
+                                    Text("questa serie ≈ \(Fmt.weight(estimated, unit: unit)) di 1RM")
                                         .font(Theme.rounded(11, .medium))
                                         .foregroundStyle(Theme.textTertiary)
                                 }
@@ -297,7 +299,7 @@ struct AddSetSheet: View {
                                             Text(step.percentLabel)
                                                 .font(Theme.rounded(10, .bold))
                                                 .foregroundStyle(Theme.textTertiary)
-                                            Text(Fmt.setLine(weight: dispWeight, reps: step.reps, unit: settings.unit))
+                                            Text(Fmt.setLine(weight: dispWeight, reps: step.reps, unit: unit))
                                                 .font(Theme.rounded(12, .bold))
                                                 .foregroundStyle(Theme.textPrimary)
                                                 .minimumScaleFactor(0.7)
@@ -464,9 +466,9 @@ struct AddSetSheet: View {
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
                     HStack(spacing: 4) {
-                        Text(Fmt.setLine(weight: fieldKg(prev.weight), reps: prev.reps, unit: settings.unit, singleArm: prev.isOneLimbLine, group: exercise.muscleGroup))
+                        Text(Fmt.setLine(weight: fieldKg(prev.weight), reps: prev.reps, unit: unit, singleArm: prev.isOneLimbLine, group: exercise.muscleGroup))
                         if isRel || isSide {
-                            Text("(tot. \(Fmt.weight(prev.weight, unit: settings.unit)))")
+                            Text("(tot. \(Fmt.weight(prev.weight, unit: unit)))")
                                 .font(Theme.rounded(11, .medium))
                                 .foregroundStyle(Theme.textTertiary)
                         }
@@ -477,7 +479,7 @@ struct AddSetSheet: View {
                 }
                 Spacer()
                 if prev.reps > 1 && exercise.measure.hasOneRm {
-                    Text("≈ \(Fmt.weight(prev.estimatedOneRepMax, unit: settings.unit))")
+                    Text("≈ \(Fmt.weight(prev.estimatedOneRepMax, unit: unit))")
                         .font(Theme.rounded(12, .medium))
                         .foregroundStyle(Theme.textTertiary)
                 }
@@ -518,7 +520,7 @@ struct AddSetSheet: View {
                                         .font(Theme.rounded(13, .semibold))
                                         .foregroundStyle(Theme.textPrimary)
                                     Spacer()
-                                    Text("\(group.sets.count) serie · \(Fmt.setLine(weight: fieldKg(best.weight), reps: best.reps, unit: settings.unit, singleArm: best.isOneLimbLine, group: exercise.muscleGroup))")
+                                    Text("\(group.sets.count) serie · \(Fmt.setLine(weight: fieldKg(best.weight), reps: best.reps, unit: unit, singleArm: best.isOneLimbLine, group: exercise.muscleGroup))")
                                         .font(Theme.rounded(12, .medium))
                                         .foregroundStyle(Theme.textTertiary)
                                 }

@@ -4,6 +4,8 @@ import SwiftUI
 /// (`common/strength.json`). Come `ExStrength.svelte`. Sesso e anno di nascita sono facoltativi e privati.
 struct StrengthLevelCard: View {
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let oneRm: Double
     /// L'ultima pesata, in kg; 0 se non c'è.
     let bodyKg: Double
@@ -65,10 +67,10 @@ struct StrengthLevelCard: View {
                         }
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("Livello \(idx + 1) su 4: \(name(result.level))")
-                        Text("1RM stimato \(Fmt.weight(oneRm, unit: settings.unit)) · \(result.ratio.formatted(.number.precision(.fractionLength(0...2))))× il tuo peso")
+                        Text("1RM stimato \(Fmt.weight(oneRm, unit: unit)) · \(result.ratio.formatted(.number.precision(.fractionLength(0...2))))× il tuo peso")
                             .font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
                         if let next = result.next {
-                            Text("Per diventare \(name(next.level)) servono circa \(Fmt.weight(next.kg, unit: settings.unit)) di 1RM.").font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+                            Text("Per diventare \(name(next.level)) servono circa \(Fmt.weight(next.kg, unit: unit)) di 1RM.").font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
                         }
                         Text("Indicativo: soglie approssimative nostre, per sesso ed età. Non sono un giudizio.").font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
                     }

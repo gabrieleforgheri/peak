@@ -4,6 +4,8 @@ import SwiftUI
 /// Come `ExRecords.svelte`.
 struct ExerciseRecordsCard: View {
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let data: ExercisePageData
     let workouts: [String: Workout]
     let oneLimb: Bool
@@ -20,10 +22,10 @@ struct ExerciseRecordsCard: View {
 
     /// Il record come si legge: il massimale di sempre è la serie intera, gli altri il loro valore e sotto la serie da cui vengono.
     private func text(_ r: ExerciseStats.PersonalRecord) -> (main: String, sub: String?) {
-        let perf = ExerciseText.set(exercise, weight: r.weight, reps: r.reps, seconds: r.seconds, distance: r.distance, singleArm: oneLimb, unit: settings.unit)
+        let perf = ExerciseText.set(exercise, weight: r.weight, reps: r.reps, seconds: r.seconds, distance: r.distance, singleArm: oneLimb, unit: unit)
         if r.kind == "best" { return (perf, nil) }
         let metric = ExerciseStats.Metric(rawValue: r.kind) ?? .maxWeight
-        return (metric.text(r.value, unit: settings.unit), r.set == nil ? nil : perf)
+        return (metric.text(r.value, unit: unit), r.set == nil ? nil : perf)
     }
 
     private func open(_ id: String?) -> Workout? {
@@ -74,7 +76,7 @@ struct ExerciseRecordsCard: View {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 SectionHeader(title: "Peso migliore per ripetizioni")
                 ForEach(rows, id: \.reps) { r in
-                    let weight = Fmt.weight(r.weight, unit: settings.unit)
+                    let weight = Fmt.weight(r.weight, unit: unit)
                     row(workout: open(r.workout), label: "\(r.reps) rip: \(weight)") {
                         Text("\(r.reps)").font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary).frame(minWidth: Theme.Space.xxl, alignment: .leading)
                         Text(weight).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)

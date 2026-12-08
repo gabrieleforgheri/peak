@@ -6,6 +6,8 @@ import Charts
 /// che apre l'allenamento. Come `ExerciseChart.svelte`.
 struct ExerciseChartCard: View {
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
     let data: ExercisePageData
     let workouts: [String: Workout]
     let tint: Color
@@ -96,9 +98,9 @@ struct ExerciseChartCard: View {
     @ViewBuilder private var readout: some View {
         if let i = selection {
             let p = points[i]
-            let label = "\(metric.text(p.value, unit: settings.unit)), \(Fmt.date(p.date))"
+            let label = "\(metric.text(p.value, unit: unit)), \(Fmt.date(p.date))"
             let content = HStack(alignment: .firstTextBaseline, spacing: Theme.Space.s) {
-                Text(metric.text(p.value, unit: settings.unit)).font(Theme.Text.title).foregroundStyle(Theme.textPrimary)
+                Text(metric.text(p.value, unit: unit)).font(Theme.Text.title).foregroundStyle(Theme.textPrimary)
                 Text(Fmt.date(p.date)).font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary)
                 Spacer(minLength: Theme.Space.s)
                 if let workout = workouts[p.id], !workout.isActive {
@@ -172,7 +174,7 @@ struct ExerciseChartCard: View {
         .frame(height: 190)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(summary)
-        .accessibilityValue(selection.map { "\(Fmt.date(points[$0].date)): \(metric.text(points[$0].value, unit: settings.unit))" } ?? "")
+        .accessibilityValue(selection.map { "\(Fmt.date(points[$0].date)): \(metric.text(points[$0].value, unit: unit))" } ?? "")
         .accessibilityAdjustableAction { direction in
             let i = selection ?? 0
             selectedIndex = direction == .increment ? min(points.count - 1, i + 1) : max(0, i - 1)
@@ -181,6 +183,6 @@ struct ExerciseChartCard: View {
 
     private var summary: String {
         guard let first = points.first, let last = points.last else { return metric.title }
-        return "\(metric.title): \(points.count) allenamenti, da \(metric.text(first.value, unit: settings.unit)) a \(metric.text(last.value, unit: settings.unit))."
+        return "\(metric.title): \(points.count) allenamenti, da \(metric.text(first.value, unit: unit)) a \(metric.text(last.value, unit: unit))."
     }
 }

@@ -9,6 +9,8 @@ struct EditMaxSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     let exercise: Exercise
+    /// L'unità di questo esercizio (HEVY 1.17): la sua, altrimenti quella generale. I dati restano in kg.
+    private var unit: WeightUnit { settings.unit(for: exercise) }
 
     @State private var weight: Double = 0
     @State private var reps: Int = 1
@@ -42,7 +44,7 @@ struct EditMaxSheet: View {
                                     SideSegment(singleArm: $singleArm, group: exercise.muscleGroup)
                                 }
                             }
-                            WeightStepper(kilograms: $weight, step: exercise.incrementStep, unit: settings.unit, tint: tint)
+                            WeightStepper(kilograms: $weight, step: exercise.incrementStep, unit: unit, tint: tint)
                         }
                     }
 
@@ -98,24 +100,24 @@ struct EditMaxSheet: View {
                 }
 
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(Fmt.weightValue(weight, unit: settings.unit))
+                    Text(Fmt.weightValue(weight, unit: unit))
                         .font(Theme.display(42))
                         .foregroundStyle(isRecord ? Theme.positive : Theme.textPrimary)
                         .contentTransition(.numericText())
                         .animation(.snappy, value: weight)
-                    Text("\(settings.unit.symbol) × \(reps)")
+                    Text("\(unit.symbol) × \(reps)")
                         .font(Theme.rounded(16, .semibold))
                         .foregroundStyle(Theme.textSecondary)
                 }
 
                 if reps > 1 && exercise.measure.hasOneRm {
-                    Text("≈ \(Fmt.weight(estimated, unit: settings.unit)) di 1RM stimato")
+                    Text("≈ \(Fmt.weight(estimated, unit: unit)) di 1RM stimato")
                         .font(Theme.rounded(12, .medium))
                         .foregroundStyle(Theme.textTertiary)
                 }
 
                 if let previousBest {
-                    Text("Precedente: \(Fmt.setLine(weight: previousBest.weight, reps: previousBest.reps, unit: settings.unit, singleArm: singleArm, group: exercise.muscleGroup))")
+                    Text("Precedente: \(Fmt.setLine(weight: previousBest.weight, reps: previousBest.reps, unit: unit, singleArm: singleArm, group: exercise.muscleGroup))")
                         .font(Theme.rounded(12, .medium))
                         .foregroundStyle(Theme.textTertiary)
                 }
