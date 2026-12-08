@@ -264,10 +264,13 @@ print(profile.failed == 0 ? "\n\(profile.total) controlli del profilo passati." 
 let lift = runLiftChecks(argument(19, "common/fixtures/lift.json"))
 print(lift.failed == 0 ? "\n\(lift.total) controlli del peso sollevato passati." : "\n\(lift.failed) controlli del peso sollevato falliti.")
 
+let muscleEdit = runMuscleEditChecks(argument(25, "common/fixtures/muscles-edit.json"))
+print(muscleEdit.failed == 0 ? "\n\(muscleEdit.total) controlli dei muscoli passati." : "\n\(muscleEdit.failed) controlli dei muscoli falliti.")
+
 // Giorni spostati, programmi pronti, report e allenatore (fasi 6, 7 e 10): scripts/check_records/coach_checks.swift.
 let coach = runCoachChecks(days: argument(20, "common/fixtures/program-days.json"), programs: argument(21, "common/fixtures/programs-save.json"),
                            reports: argument(22, "common/fixtures/reports.json"), coach: argument(23, "common/fixtures/coach.json"),
                            catalog: argument(24, "common/catalog.json"), statistics: argument(9, "common/fixtures/statistics.json"))
 print(coach.failed == 0 ? "\n\(coach.total) controlli di schede, report e allenatore passati." : "\n\(coach.failed) controlli di schede, report e allenatore falliti.")
 
-exit(coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
+exit(muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)

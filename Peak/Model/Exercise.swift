@@ -53,7 +53,7 @@ final class Exercise {
     var restOff: Bool?
     /// Unità solo per questo esercizio (HEVY 1.17): "kg" o "lb". nil = quella generale, il valore di base: non si scrive nulla. I pesi restano in kg.
     var unitRaw: String?
-    /// L'attrezzo di un esercizio personalizzato (formato 3, vedi `Equipment`). nil = non detto. Per ora solo andata e ritorno con il server e il backup.
+    /// L'attrezzo di un esercizio personalizzato (formato 3, vedi `Equipment`). nil = non detto. Si sceglie nell'editor (6.7).
     var equipmentRaw: String?
 
     @Relationship(deleteRule: .cascade, inverse: \MaxRecord.exercise)
@@ -227,5 +227,33 @@ extension Exercise {
         ex.barWeight = Plates.defaultBar(for: entry.machineGlyph, name: entry.name, unit: unit)
         ex.plateLoaded = Plates.guessPlateLoaded(glyph: entry.machineGlyph, name: entry.name)
         return ex
+    }
+
+    /// Una copia personalizzata senza storico (HEVY 6.7): stesse impostazioni, scollegata dal catalogo ma con i suoi muscoli,
+    /// pittogramma e attrezzo; né serie né massimali. Come `duplicateExercise` in web/src/lib/actions.ts. Non salva.
+    @MainActor
+    func duplicate(sortIndex: Int, in context: ModelContext) -> Exercise {
+        let entry = Catalog.entry(id: catalogID)
+        let copy = Exercise(name: String(String(format: "%@ (copia)".tr, displayName).prefix(80)), muscleGroup: muscleGroup,
+                            incrementStep: incrementStep, notes: notes, sortIndex: sortIndex)
+        context.insert(copy)
+        copy.glyphRaw = glyphRaw.isEmpty ? (entry?.glyph ?? "") : glyphRaw
+        copy.photo = photo
+        copy.photoOffset = photoOffset
+        copy.restSeconds = restSeconds
+        copy.isHidden = isHidden
+        copy.isCustom = true
+        copy.musclesRaw = entry.map { $0.muscles.joined(separator: ",") } ?? musclesRaw
+        copy.viewRaw = entry?.view ?? viewRaw
+        copy.barWeight = barWeight
+        copy.weightDisplayRaw = weightDisplayRaw
+        copy.plateLoaded = plateLoaded
+        copy.perSide = perSide
+        copy.measureRaw = measureRaw
+        copy.restOff = restOff
+        copy.unitRaw = unitRaw
+        copy.equipmentRaw = equipment
+        copy.setLimbs(limbs)
+        return copy
     }
 }

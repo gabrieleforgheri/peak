@@ -14,3 +14,15 @@ func runLiftChecks(_ path: String) -> (total: Int, failed: Int) {
     }
     return (total, failed)
 }
+
+// Muscolo principale e secondari (6.7): common/fixtures/muscles-edit.json, gli stessi di common/muscles.test.ts, su MuscleEdit.
+func runMuscleEditChecks(_ path: String) -> (total: Int, failed: Int) {
+    let cases = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path))) as! [[String: Any]]
+    var failed = 0
+    for c in cases {
+        let before = c["before"] as! [String], m = c["muscle"] as! String
+        let got = c["op"] as! String == "primary" ? MuscleEdit.withPrimary(before, m) : MuscleEdit.withSecondary(before, m)
+        if got != c["after"] as! [String] { failed += 1; print("FAIL  muscoli: \(c["nome"] ?? "") -> \(got)") }
+    }
+    return (cases.count, failed)
+}

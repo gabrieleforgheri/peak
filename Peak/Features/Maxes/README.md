@@ -6,7 +6,7 @@ Scheda "Macchinari": elenco degli esercizi con il massimale, dettaglio con grafi
 ## Interface
 - `MaxesListView`: elenco e ordinamento (`MaxRanking`).
 - `ExerciseDetailView` (con `ChartPoint`, `LegendDot`): storico, progressione, medaglie.
-- `ExerciseEditorView`: crea/modifica `Exercise`; `CatalogPickerSheet` sceglie dal `Catalog`.
+- `ExerciseEditorView`: crea/modifica `Exercise`; `CatalogPickerSheet` sceglie dal `Catalog`. HEVY 6.7: tipo di misura (`MeasureInfo`; cambiarlo ricalcola i record con `RecordService.recompute`), attrezzo per i personalizzati, muscolo principale e secondari (`MuscleEdit`), «Duplica» (`Exercise.duplicate`, senza serie né massimali).
 - `EditMaxSheet`: massimale manuale (`MaxRecord` con `isEstimated == false`).
 - `CameraPicker`: `UIViewControllerRepresentable` su `UIImagePickerController`.
 - Dipende da [Model](../../Model/README.md), [Store](../../Store/README.md) (`RecordService`), [Design](../../Design/README.md).

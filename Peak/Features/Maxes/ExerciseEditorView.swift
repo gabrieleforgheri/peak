@@ -49,6 +49,16 @@ struct ExerciseEditorView: View {
     /// I muscoli di un macchinario personalizzato, toccati sulla figura. Collegato, valgono quelli della voce.
     @State private var muscles: [MuscleId] = []
     @State private var figureSide: AnatomyView = .front
+    /// Si tocca il muscolo principale o i secondari (6.7): il primo di `muscles` è il principale.
+    @State private var primaryMode = true
+    /// Come si misura una serie e l'attrezzo (solo per i personalizzati; "" = non indicato).
+    @State private var measure: Measure = .weightReps
+    @State private var equipment = ""
+    /// Cambiare la misura con serie o massimali li fa rileggere: lo si dice prima di salvare.
+    private var measureWarned: Bool {
+        guard let exercise, measure != exercise.measure else { return false }
+        return !(exercise.sets ?? []).isEmpty || !(exercise.records ?? []).isEmpty
+    }
     /// Collega (o cambia il collegamento di) un macchinario che c'è già.
     @State private var linking = false
     /// Creazione passo per passo: il passo 3 (essenziale) è aperto; «Altro» è chiuso finché non lo apri.
@@ -311,6 +321,42 @@ struct ExerciseEditorView: View {
         }
     }
 
+    /// Tipo di misura e, per un personalizzato, attrezzo. Come `measureField` e `equipmentField` di ExerciseEditor.svelte.
+    private var measureCard: some View {
+        GlassCard {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                SectionHeader(title: "Tipo di misura")
+                ForEach(Measure.allCases, id: \.self) { m in
+                    Button { measure = m; Haptics.tap() } label: {
+                        HStack(spacing: Theme.Space.m) {
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                Text(MeasureInfo.name(m)).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
+                                Text(MeasureInfo.example(m)).font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
+                            }
+                            Spacer(minLength: Theme.Space.s)
+                            if measure == m { Image(systemName: "checkmark").foregroundStyle(settings.accentColor) }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(measure == m ? .isSelected : [])
+                }
+                if measureWarned {
+                    Text("Cambiando il tipo di misura, i record di questo esercizio vengono ricalcolati con il nuovo tipo. Le serie già fatte restano come sono: nessuna viene cancellata né modificata.")
+                        .font(Theme.Text.footnote).foregroundStyle(Theme.negative)
+                }
+                if catalogID.isEmpty {
+                    Divider().overlay(Theme.stroke)
+                    Picker("Attrezzo", selection: $equipment) {
+                        Text("Non indicato").tag("")
+                        ForEach(Equipment.all, id: \.self) { Text(verbatim: EquipmentNames.name($0)).tag($0) }
+                    }
+                    .tint(settings.accentColor)
+                }
+            }
+        }
+    }
+
     @ViewBuilder
     private var archiveCard: some View {
             GlassCard {
@@ -325,6 +371,20 @@ struct ExerciseEditorView: View {
                         }
                     }
                     .tint(settings.accentColor)
+
+                    Divider().overlay(Theme.stroke)
+
+                    Button {
+                        duplicateExercise()
+                    } label: {
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            Label("Duplica", systemImage: "plus.square.on.square").font(Theme.Text.subhead)
+                            Text("Una copia personalizzata, senza serie né massimali.").font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(settings.accentColor)
 
                     Divider().overlay(Theme.stroke)
 
@@ -374,6 +434,8 @@ struct ExerciseEditorView: View {
                         }
                     }
                 }
+
+                measureCard
 
                 VStack(spacing: 14) {
                     stepCard
@@ -425,6 +487,7 @@ struct ExerciseEditorView: View {
                     catalogCard
                     imageCard(showMuscles: true)
                     groupCard
+                    measureCard
                     stepCard
                     advancedCards
 
@@ -485,6 +548,7 @@ struct ExerciseEditorView: View {
         notes = entry.notes.tr
         barWeight = Plates.defaultBar(for: entry.machineGlyph, name: entry.name, unit: settings.unit)
         plateLoaded = Plates.guessPlateLoaded(glyph: entry.machineGlyph, name: entry.name)
+        measure = Measure(raw: entry.measure)
     }
 
     // MARK: - Foto e pittogramma
@@ -639,8 +703,13 @@ struct ExerciseEditorView: View {
             MuscleFigureView(muscles: entry.muscleIDs, view: AnatomyView(rawValue: entry.view), zoom: false)
                 .frame(maxWidth: 220)
         } else {
-            Text("Tocca i muscoli che lavorano sulla figura.")
-                .font(Theme.rounded(13, .medium))
+            Picker("Muscoli", selection: $primaryMode) {
+                Text("Principale").tag(true)
+                Text("Secondari").tag(false)
+            }
+            .pickerStyle(.segmented)
+            Text(primaryMode ? "Tocca il muscolo che lavora di più: uno solo." : "Tocca gli altri muscoli che lavorano.")
+                .font(Theme.Text.footnote)
                 .foregroundStyle(Theme.textTertiary)
             MuscleFigureView(muscles: muscles, view: figureSide, zoom: false, onTap: toggleMuscle)
                 .frame(maxWidth: 220)
@@ -735,7 +804,7 @@ struct ExerciseEditorView: View {
     }
 
     private func toggleMuscle(_ muscle: MuscleId) {
-        if let i = muscles.firstIndex(of: muscle) { muscles.remove(at: i) } else { muscles.append(muscle) }
+        muscles = primaryMode ? MuscleEdit.withPrimary(muscles, muscle) : MuscleEdit.withSecondary(muscles, muscle)
     }
 
     private func stepChip(_ title: String, isOn: Bool, action: @escaping () -> Void) -> some View {
@@ -795,6 +864,8 @@ struct ExerciseEditorView: View {
         weightDisplay = exercise.weightDisplay
         plateLoaded = exercise.plateLoaded
         perSide = exercise.perSide
+        measure = exercise.measure
+        equipment = exercise.equipmentRaw ?? ""
     }
 
     private func save() {
@@ -820,6 +891,11 @@ struct ExerciseEditorView: View {
             exercise.weightDisplay = weightDisplay
             exercise.plateLoaded = plateLoaded
             exercise.perSide = perSide
+            exercise.equipmentRaw = catalogID.isEmpty && !equipment.isEmpty ? equipment : nil
+            if measure != exercise.measure {
+                exercise.measure = measure
+                RecordService.recompute(exercise, context: context) // i record si rileggono col nuovo tipo
+            }
         } else {
             let nextIndex = (allExercises.map(\.sortIndex).max() ?? 0) + 1
             let new = Exercise(
@@ -843,11 +919,22 @@ struct ExerciseEditorView: View {
             new.weightDisplay = weightDisplay
             new.plateLoaded = plateLoaded
             new.perSide = perSide
+            new.measure = measure
+            new.equipmentRaw = catalogID.isEmpty && !equipment.isEmpty ? equipment : nil
             new.setLimbs(group == .core ? .both : limbsShown)
         }
         try? context.save()
         if isNew { settings.machineTipsSeen = true } // ha creato un macchinario: i suggerimenti hanno fatto il loro
         Haptics.commit()
+        dismiss()
+    }
+
+    /// La copia compare in elenco con «(copia)»; l'editor si chiude.
+    private func duplicateExercise() {
+        guard let exercise else { return }
+        _ = exercise.duplicate(sortIndex: (allExercises.map(\.sortIndex).max() ?? 0) + 1, in: context)
+        try? context.save()
+        Haptics.success()
         dismiss()
     }
 
@@ -867,6 +954,35 @@ struct ExerciseEditorView: View {
             try? context.save()
             // se era quello mostrato sul Watch, il Watch passa al successivo (o si svuota)
             Task { @MainActor in WatchBridge.shared.exerciseRemoved(uuid) }
+        }
+    }
+}
+
+/// Nome e una riga di esempio di ogni tipo di misura. Come `MEASURE_INFO` in web/src/lib/measures.ts.
+enum MeasureInfo {
+    static func name(_ m: Measure) -> String {
+        switch m {
+        case .weightReps: "Peso e ripetizioni".tr
+        case .reps: "Solo ripetizioni".tr
+        case .weighted: "Zavorrata".tr
+        case .assisted: "Assistita".tr
+        case .duration: "Durata".tr
+        case .durationWeight: "Peso e durata".tr
+        case .distanceDuration: "Distanza e durata".tr
+        case .weightDistance: "Peso e distanza".tr
+        }
+    }
+
+    static func example(_ m: Measure) -> String {
+        switch m {
+        case .weightReps: "Panca piana: 80 kg × 8".tr
+        case .reps: "Piegamenti: 20 ripetizioni".tr
+        case .weighted: "Trazioni con 10 kg di zavorra × 6".tr
+        case .assisted: "Trazioni con 20 kg di aiuto × 8".tr
+        case .duration: "Plank: 60 secondi".tr
+        case .durationWeight: "Squat isometrico con 20 kg: 45 secondi".tr
+        case .distanceDuration: "Corsa: 5 km in 28 minuti".tr
+        case .weightDistance: "Passeggiata del contadino: 40 kg per 30 m".tr
         }
     }
 }
