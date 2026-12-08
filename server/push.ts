@@ -1,6 +1,8 @@
 // Web Push per la fine del recupero. Senza dipendenze: il messaggio non ha corpo (il testo lo mette il service
 // worker, tradotto) e si firma con un JWT VAPID (ES256) via node:crypto.
 // Il server tiene l'orario di fine per ogni iscrizione e manda l'avviso con un setTimeout; all'avvio ripianifica.
+// Con due processi sullo stesso database (Blu e verde) ognuno può avere il timer: chi arriva prima «prende» l'avviso
+// azzerando `due_at` nel database (UPDATE ... WHERE due_at = <orario atteso>), gli altri trovano 0 righe e non mandano nulla.
 // ponytail: se Apple scartasse i messaggi senza corpo, aggiungere la cifratura aes128gcm (RFC 8291) con p256dh e auth.
 
 import { createPrivateKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
@@ -28,7 +30,8 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
   const file = join(dataDir, 'vapid.json')
   if (!existsSync(file)) {
     const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-    writeFileSync(file, JSON.stringify(privateKey.export({ format: 'jwk' })), { mode: 0o600 })
+    // flag 'wx': se due processi partono insieme scrive solo il primo, e tutti e due leggono la stessa chiave
+    try { writeFileSync(file, JSON.stringify(privateKey.export({ format: 'jwk' })), { mode: 0o600, flag: 'wx' }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
   }
   const jwk = JSON.parse(readFileSync(file, 'utf8')) as { x: string; y: string; d: string }
   const key: KeyObject = createPrivateKey({ key: { kty: 'EC', crv: 'P-256', ...jwk }, format: 'jwk' })
@@ -39,6 +42,7 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
     upsert: store.db.prepare('INSERT INTO push_subs (user_id, endpoint, due_at) VALUES (?, ?, NULL) ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id'),
     find: store.db.prepare('SELECT id, user_id, endpoint, due_at FROM push_subs WHERE endpoint = ?'),
     due: store.db.prepare('UPDATE push_subs SET due_at = ? WHERE id = ?'),
+    claim: store.db.prepare('UPDATE push_subs SET due_at = NULL WHERE id = ? AND due_at = ?'),
     del: store.db.prepare('DELETE FROM push_subs WHERE id = ?'),
     pending: store.db.prepare('SELECT id, endpoint, due_at FROM push_subs WHERE due_at IS NOT NULL'),
   }
@@ -51,9 +55,10 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
     return `${h}.${p}.${b64u(sign('sha256', Buffer.from(`${h}.${p}`), { key, dsaEncoding: 'ieee-p1363' }))}`
   }
 
-  async function fire(id: number, endpoint: string) {
+  async function fire(id: number, endpoint: string, dueAt: number) {
     timers.delete(id)
-    q.due.run(null, id)
+    // annullato, ripianificato o già preso dall'altro processo: due_at non è più quello atteso
+    if (Number(q.claim.run(id, dueAt).changes) === 0) return
     try {
       const status = await send(endpoint, {
         authorization: `vapid t=${jwt(new URL(endpoint).origin)}, k=${publicKey}`, ttl: '120', urgency: 'high', 'content-length': '0',
@@ -65,7 +70,7 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
 
   function plan(id: number, endpoint: string, dueAt: number, now = Date.now()) {
     clearTimeout(timers.get(id))
-    timers.set(id, setTimeout(() => void fire(id, endpoint), Math.max(0, dueAt - now)))
+    timers.set(id, setTimeout(() => void fire(id, endpoint, dueAt), Math.max(0, dueAt - now)))
   }
 
   return {
