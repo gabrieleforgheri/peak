@@ -7,7 +7,7 @@ build/
 # Peak (server + web)
 data/
 .env
-node_modules/
+node_modules
 /package-lock.json
 
 # clip della pagina yrb4g.com/studio/peak: i render si rifanno, non si tengono
