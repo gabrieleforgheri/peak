@@ -15,6 +15,7 @@
 	import type { Prg, Tpl, Wk } from '../lib/types.ts'
 	import GoalPicker from '../components/GoalPicker.svelte'
 	import InstallBanner from '../components/InstallBanner.svelte'
+	import ReportNotice from '../components/ReportNotice.svelte'
 	import SummitHero from '../components/SummitHero.svelte'
 	import CoachCard from '../components/CoachCard.svelte'
 	import FocusPicker from '../components/FocusPicker.svelte'
@@ -102,6 +103,7 @@
 	<div class="blk">
 		<div bind:this={heroBox}><SummitHero {greeting} name={first || 'Peak'} {streak} weekSessions={shown ?? weekCount} goal={goalN} {roll} onchangegoal={() => (choosing = true)} onavatar={() => go('me')} /></div>
 		<InstallBanner />
+		<ReportNotice />
 		{#if choosing}<GoalPicker current={m.settings.weeklyGoal} suggested={weeklyGoal(stat)} onclose={() => (choosing = false)} />{/if}
 
 		{#if active}

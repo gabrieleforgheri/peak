@@ -235,7 +235,8 @@ export function periodRanges(days: number, now = Date.now()): { current: [string
   return { current: [from, today], previous: [addDays(from, -days), addDays(from, -1)] }
 }
 
-function totalsIn(ds: readonly WorkoutDigest[], [from, to]: [string, string]): PeriodTotals {
+/** I totali e le serie per gruppo di un intervallo di giorni (estremi inclusi); un intervallo al contrario è vuoto. */
+export function totalsIn(ds: readonly WorkoutDigest[], [from, to]: [string, string]): PeriodTotals {
   const out: PeriodTotals = { workouts: 0, seconds: 0, volume: 0, sets: 0, groups: Object.fromEntries(MUSCLE_GROUPS.map((g) => [g, 0])) as Record<MuscleGroup, number> }
   for (const d of ds) {
     if (d.day < from || d.day > to) continue
@@ -245,13 +246,18 @@ function totalsIn(ds: readonly WorkoutDigest[], [from, to]: [string, string]): P
   return out
 }
 
-export function comparePeriods(ds: readonly WorkoutDigest[], days: number, now = Date.now()): PeriodComparison {
-  const r = periodRanges(days, now)
-  const current = totalsIn(ds, r.current), previous = totalsIn(ds, r.previous)
+/** Due intervalli di giorni a confronto: l'attuale e il precedente (il radar e i quattro riquadri). */
+export function compareRanges(ds: readonly WorkoutDigest[], currentRange: [string, string], previousRange: [string, string]): PeriodComparison {
+  const current = totalsIn(ds, currentRange), previous = totalsIn(ds, previousRange)
   return {
     current, previous,
     delta: { workouts: current.workouts - previous.workouts, seconds: current.seconds - previous.seconds, volume: current.volume - previous.volume, sets: current.sets - previous.sets },
   }
+}
+
+export function comparePeriods(ds: readonly WorkoutDigest[], days: number, now = Date.now()): PeriodComparison {
+  const r = periodRanges(days, now)
+  return compareRanges(ds, r.current, r.previous)
 }
 
 // ---- 3.2 e 3.5 mappa del corpo ---------------------------------------------------------------------
