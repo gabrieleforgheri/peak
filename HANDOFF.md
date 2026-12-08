@@ -1,15 +1,15 @@
 # Hevy su `feature/hevy` (8 dicembre 2026)
 
-Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Codice scritto da subagenti Sonnet nei worktree `.claude/worktrees/agent-*`, rivisto e unito qui. Ultimi controlli su `feature/hevy` (dopo il punto 6): `npm test` 457/457, typecheck, `svelte-check` 0 errori, `check-i18n` e `check-i18n-ios` 0 mancanti, `check_rules` ok, `check_records.sh` tutto passato (24 controlli nuovi del profilo), `swift_typecheck.sh` 0 errori, 34 avvisi (baseline). Niente provato sull'iPhone né nel simulatore; il web e' stato provato dagli agenti con Chrome senza finestra a 375x812 e dati di prova.
+Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Codice scritto da subagenti Sonnet nei worktree `.claude/worktrees/agent-*`, rivisto e unito qui. Ultimi controlli su `feature/hevy` (dopo il punto 6): `npm test` 459/459, typecheck, `svelte-check` 0 errori, `check-i18n` e `check-i18n-ios` 0 mancanti, `check_rules` ok, `check_records.sh` tutto passato (24 controlli nuovi del profilo), `swift_typecheck.sh` 0 errori, 34 avvisi (baseline). Provato sull'iPhone vero l'8 dicembre, web e nativa, contro un server locale (vedi «Prova sul telefono»); prima il web era stato provato dagli agenti con Chrome senza finestra a 375x812 e dati di prova.
 
 | Fase | Web | iPhone | Server |
 |---|---|---|---|
 | 0 Basi | fatto | fatto | fatto |
-| 1 Allenamento | 1.1-1.18 | 1.1-1.18 (le migrazioni del formato 3 da provare sull'iPhone con una copia del backup) | — |
+| 1 Allenamento | 1.1-1.18 | 1.1-1.18 (migrazione provata sull'iPhone con una copia dei dati) | — |
 | 2 Pagina dell'esercizio | fatto | fatto | — |
 | 3 Me e statistiche | fatto | fatto | — |
 | 4 Calendario | fatto | 4.1, 4.5; mancano 4.2-4.4 | — |
-| 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: provare la migrazione sul telefono con una copia del backup) | fatto |
+| 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: migrazione provata sul telefono) | fatto |
 | 6 Schede | fatto | da fare | 6.4 |
 | 7 Fine allenamento | fatto | da fare | 7.1 dati |
 | 8 Fuori dall'app | — | da fare | — |
@@ -26,9 +26,14 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
     - Le cartelle `.slots/blu|verde` non si spostano (niente `git worktree move`): se ci sono restano quelle di `blue` e `green`.
     - Restano in italiano di proposito: `friends.status` nel database ('richiesta'/'amici', le due versioni lo condividono: si cambia con una migrazione quando nessuna versione vecchia è più in piedi), i valori dei dati (`petto`, …), la riga «Server avviato» che Wings cerca, il seme `peak-rilascio:`, i titoli dei test.
     - Il sito yG usa ancora `/portale/*`: si può passare a `/portal/*` quando questo server è in produzione.
-  - **(6)** Gemelle Swift di `planChanges`/`updatedTemplateItems`: FATTO (`Plan.changes`, `Plan.updatedItems`), collegate alla domanda «Aggiornare il giorno…?» a fine allenamento, che ora compare anche per le sole serie in più. Solo typecheck e fixture, non provato sul telefono.
+  - **(6)** Gemelle Swift di `planChanges`/`updatedTemplateItems`: FATTO (`Plan.changes`, `Plan.updatedItems`), collegate alla domanda «Aggiornare il giorno…?» a fine allenamento, che ora compare anche per le sole serie in più. Provato sul telefono.
   - **Test con i dati veri**: FATTO sul web l'8 dicembre, con una copia locale di 1007 documenti (nessuna foto) e un'amica finta, dietro lo smistatore vero: tutte le pagine principali, «Completa il profilo» in Me, la lettera in Amici, Versioni con i conteggi, mi piace, commento, link condiviso, link d'invito vecchio, percentuale e ritorno indietro. Trovato e corretto un errore nel profilo dell'amico. La copia è stata cancellata. Per rifarla: `ssh pve "pct exec 202 -- sqlite3 -readonly -json <peak.db> \"SELECT … FROM docs WHERE user_id = …\""` (solo le righe dell'utente, nessun file sul server), poi si inseriscono in un database locale nuovo. Serve la build di produzione (`vite build --outDir` altrove): `vite dev` carica dati finti e non sincronizza. Dietro lo smistatore `/auth/dev` non vale (c'è `X-Forwarded-For`): la sessione si crea con `store.createSession`.
-  - Da provare sul telefono (serve l'OK): migrazioni del formato 3, primo avvio iPhone con Salute (nuovi permessi di lettura), lettera e «Completa il profilo».
+  - **Prova sul telefono (8 dicembre)**: FATTA con una copia separata dell'app (`com.gabrieleforghieri.peakprova`), un server locale via cavo e una copia dei dati veri. Produzione, app vera e Salute non toccate.
+    - App nativa, va: migrazione dalla versione vecchia (63 macchinari, 49 allenamenti, 800 serie, 280 massimali prima e dopo), allenamento completo, schede, misure, primo avvio e giro guidato, collegamento a un account con dati da entrambe le parti («Unisci»), allenamento iniziato sul web e finito sull'iPhone, rete assente e ripresa, copia automatica, Live Activity e notifica di fine recupero.
+    - Web, va: tutte le pagine e le impostazioni, allenamento completo, primo avvio «da solo» e giro guidato da utente nuovo.
+    - Corretti lungo la prova: i commit da 4a703ab a c64fc17. Da ricordare: lo smistatore manda subito le intestazioni (`flushHeaders`), altrimenti un client lento prende 502 e la versione sembra giù; il web ha un tempo massimo sulle richieste; il giro guidato punta alla riga da spuntare (`data-tour="row"`, `tourTarget("row")`).
+    - **Non provati**: Apple Watch, Salute (il permesso va toccato a mano, le scritture erano spente), il foglio di accesso vero di yG, scelta e scatto di foto, il primo avvio «guidato» sul web, l'iPhone in produzione.
+    - Visti e lasciati: in inglese le lettere delle serie restano R/C, «1 sets»/«1 machines», la virgola nei decimali; la lingua cambia alla riapertura dell'app (scelta, `Lang.swift`); chi chiude il web a metà del primo avvio dopo aver dato il peso passa alla scelta dell'obiettivo, non riprende da lì (`hasData`).
   - Testo della lettera di benvenuto (web e iPhone): e' una bozza, da riscrivere.
 - Non salvati nel checkout principale (della sessione precedente, non toccati): `README.md` modificato e i README nuovi delle cartelle `Peak/`, `PeakWatch/`, `scripts/` ecc.
 - Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
