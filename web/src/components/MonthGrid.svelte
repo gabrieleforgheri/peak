@@ -30,7 +30,7 @@
 </script>
 
 <div class="mg" class:compact>
-	{#if compact && ontitle}<button class="title" onclick={ontitle}>{title}</button>{:else}<div class="title">{title}</div>{/if}
+	{#if compact && ontitle}<button class="title" onclick={ontitle}>{title}</button>{:else if compact}<div class="title">{title}</div>{/if}
 	<div class="wd" aria-hidden="true">{#each weekdays as d}<span>{d}</span>{/each}</div>
 	{#each rows as row}
 		<div class="row7">

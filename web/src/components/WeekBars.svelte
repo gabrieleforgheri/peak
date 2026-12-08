@@ -14,10 +14,10 @@
 </script>
 
 <div class="wk" role="img" aria-label={summary ? `${label}. ${summary}` : label} use:inview>
-	<div class="bars">
+	<div class="wbars">
 		{#each weeks as w, i}
 			<div class="col" class:now={i === weeks.length - 1} style="--i:{i}">
-				<div class="bar" class:zero={w.value === 0} style="height:{Math.max(4, (w.value / max) * 100)}%" title="{t('Settimana dal {0}', full.format(w.ws))}: {format(w.value)}"></div>
+				<div class="wbar" class:zero={w.value === 0} style="height:{Math.max(4, (w.value / max) * 100)}%" title="{t('Settimana dal {0}', full.format(w.ws))}: {format(w.value)}"></div>
 			</div>
 		{/each}
 	</div>
@@ -30,16 +30,17 @@
 </div>
 
 <style>
-	.bars, .axis { display: flex; gap: 6px; }
-	.bars { align-items: flex-end; height: 110px; }
+	/* `wbars`/`wbar`: `.bars` e `.bar` sono già stili globali di app.css e riempirebbero ogni colonna */
+	.wbars, .axis { display: flex; gap: 6px; }
+	.wbars { align-items: flex-end; height: 110px; }
 	.col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
 	.axis .col { height: auto; font-size: 10px; color: var(--text-3); margin-top: 6px; font-variant-numeric: tabular-nums; line-height: 1.3; }
 	.axis .mo { min-height: 13px; white-space: nowrap; text-transform: capitalize; }
 	.axis .now span:first-child { color: var(--accent); font-weight: 800; }
-	.bar { width: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(to top, rgba(var(--accent-rgb), .25), rgba(var(--accent-rgb), .7)); }
+	.wbar { width: 100%; border-radius: 6px 6px 3px 3px; background: linear-gradient(to top, rgba(var(--accent-rgb), .25), rgba(var(--accent-rgb), .7)); }
 	/* le barre crescono dalla base una dopo l'altra la prima volta che il grafico si vede; col dato nuovo si allungano fino al valore */
-	.bar { transform-origin: bottom; transition: transform 400ms var(--ease-out) calc(var(--i) * 20ms), height var(--dur-3) var(--ease-out); }
-	.wk:global([data-in='0']) .bar { transform: scaleY(0); }
-	.bar.zero { background: var(--card-strong); }
-	.now .bar { background: linear-gradient(to top, rgba(var(--accent-rgb), .5), rgb(var(--accent-rgb))); box-shadow: 0 0 14px rgba(var(--accent-rgb), .45); }
+	.wbar { transform-origin: bottom; transition: transform 400ms var(--ease-out) calc(var(--i) * 20ms), height var(--dur-3) var(--ease-out); }
+	.wk:global([data-in='0']) .wbar { transform: scaleY(0); }
+	.wbar.zero { background: var(--card-strong); }
+	.now .wbar { background: linear-gradient(to top, rgba(var(--accent-rgb), .5), rgb(var(--accent-rgb))); box-shadow: 0 0 14px rgba(var(--accent-rgb), .45); }
 </style>

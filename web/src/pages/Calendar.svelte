@@ -141,7 +141,7 @@
 {/if}
 
 <style>
-	.ov { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m); }
+	.ov { margin-bottom: var(--s-m); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m); }
 	.ov > div { display: flex; align-items: center; gap: var(--s-m); color: var(--accent); }
 	.ov b { display: block; font-size: var(--fs-title); color: var(--text); letter-spacing: -0.02em; }
 	.ov span { display: block; }
@@ -149,7 +149,7 @@
 	.cap { text-transform: capitalize; font-size: var(--fs-subhead); }
 	.icon-btn[disabled] { opacity: 0.35; pointer-events: none; }
 	.year { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-s); }
-	.mini { padding: var(--s-s); }
+	.year .mini { padding: var(--s-s); margin: 0; }
 	@media (min-width: 640px) { .year { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 	@media (min-width: 1200px) { .year { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 	.yr { font-size: var(--fs-title); min-width: 3.2em; }

@@ -201,7 +201,7 @@
 					<button class:on={tdays === null} aria-pressed={tdays === null} onclick={() => (tdays = null)}>{t('Sempre')}</button>
 				</div>
 				{#if top.length}
-					<div class="list" style="margin-top:8px">
+					<div class="list" style="margin-top:var(--s-m)">
 						{#each top as x (x.exercise)}
 							{@const ex = m.exById.get(x.exercise)!}
 							<button class="item" onclick={() => go(`macchinari/${x.exercise}`)}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div><span class="small muted num">{tn(x.workouts, '1 volta', '{0} volte')}</span><Icon name="right" size={20} /></button>

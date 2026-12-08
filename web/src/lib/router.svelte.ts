@@ -1,5 +1,7 @@
 // Percorsi a hash (#/macchinari/UUID): il server serve solo "/", e il ritorno dal login non perde la schermata.
 
+import { tick } from 'svelte'
+
 export const route = $state({ parts: [] as string[], dir: 'tab' as 'tab' | 'fwd' | 'back' })
 
 // quanto «in fondo» è una pagina: le schede e il loro dettaglio (macchinari/UUID, allenamento/UUID/riepilogo…); le impostazioni stanno un livello sopra la scheda Me
@@ -19,7 +21,16 @@ function parse() {
 	route.parts = parts
 }
 
-addEventListener('hashchange', parse)
+// una pagina nuova si apre dall'alto; tornando indietro si ritrova il punto in cui si era
+const scrollOf = new Map<string, number>()
+history.scrollRestoration = 'manual'
+addEventListener('hashchange', async () => {
+	scrollOf.set(route.parts.join('/'), scrollY)
+	parse()
+	const top = route.dir === 'back' ? (scrollOf.get(route.parts.join('/')) ?? 0) : 0
+	await tick()
+	scrollTo(0, top)
+})
 parse()
 route.dir = 'tab' // la prima pagina dell'avvio non arriva «da» nessuna parte
 

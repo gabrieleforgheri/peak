@@ -141,7 +141,7 @@
 
 	<div class="btns span" role="group" aria-label={t('Sezioni del profilo')}>
 		{#each BUTTONS as b (b.id)}
-			<button class="card nav" onclick={() => go(b.id)}><Icon name={b.icon} size={24} /><span class="grow">{b.label()}</span><Icon name="right" size={18} /></button>
+			<button class="card nav" onclick={() => go(b.id)}><Icon name={b.icon} size={24} /><span class="grow ellipsis">{b.label()}</span></button>
 		{/each}
 	</div>
 
@@ -185,10 +185,9 @@
 	.friends { margin: 14px 0 4px; gap: 10px; }
 	@media (min-width: 900px) { .friends { margin: 0; } .friends > .btn { flex: none; width: auto; min-width: 240px; } }
 	/* i quattro pulsanti: due per riga; sul portatile in fila */
-	.btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-m); }
+	.btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-m); margin-top: var(--s-m); }
 	.btns .nav { display: flex; align-items: center; gap: var(--s-m); min-height: 56px; margin: 0; color: var(--text); text-align: left; font: inherit; font-weight: 700; }
 	.btns .nav :global(svg:first-child) { color: var(--accent); flex: none; }
-	.btns .nav :global(svg:last-child) { color: var(--text-3); flex: none; }
 	@media (min-width: 900px) { .btns { grid-template-columns: repeat(4, 1fr); } }
 	.hist { text-align: left; color: inherit; display: block; width: 100%; }
 	/* medaglie: righe-pulsante dentro una card */
