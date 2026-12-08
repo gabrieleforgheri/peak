@@ -106,6 +106,7 @@ final class SyncService {
     // MARK: - Avvio
 
     func configure(container: ModelContainer, settings: AppSettings) {
+        guard self.container == nil else { return }
         self.container = container
         self.settings = settings
         credentials = PeakKeychain.load()

@@ -41,7 +41,12 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: onboarding)
         .animation(.easeInOut(duration: 0.25), value: tour.phase == .ideas)
-        .onAppear(perform: decide)
+        .onAppear {
+            // qui e non in `PeakApp`: `decide` deve già sapere se l'iPhone è collegato
+            SyncService.shared.configure(container: context.container, settings: settings)
+            decide()
+        }
+        .onChange(of: synced) { decide() }
         .onChange(of: wantTutorial, initial: true) { _, want in
             if want, !tour.running { tour.start() }
         }
@@ -85,12 +90,16 @@ struct RootView: View {
         summaryWorkout = try? context.fetch(descriptor).first
     }
 
-    /// Un'app vuota parte dal primo avvio; una con dei dati (o con lo store di emergenza) no.
+    /// Un'app vuota parte dal primo avvio; una con dei dati (o con lo store di emergenza) no. Reinstallata, l'app è vuota ma già
+    /// collegata (il portachiavi resta): prima di decidere si aspetta il primo giro, che riporta i dati.
     private func decide() {
         guard !decided else { return }
+        if !settings.didSeeWelcome, !AppStore.isFallback {
+            if Onboarding.hasData(context) { settings.didSeeWelcome = true }
+            else if SyncService.shared.isConnected, !synced { return }
+            else { onboarding = true }
+        }
         decided = true
-        guard !settings.didSeeWelcome, !AppStore.isFallback else { return }
-        if Onboarding.hasData(context) { settings.didSeeWelcome = true } else { onboarding = true }
     }
 
     /// L'icona dei macchinari: il pittogramma di un macchinario a pacco pesi, lo stesso disegno che si vede nelle liste.
