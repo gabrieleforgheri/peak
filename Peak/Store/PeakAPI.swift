@@ -61,7 +61,7 @@ struct PeakAPI {
 
     /// Il formato dei documenti che questa versione scrive. Con `formato` >= 2 il server sa che un campo della fase 0
     /// assente (tipo di serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset) vuol dire
-    /// «valore di base» e lo cancella; senza, lo conserva. Vedi `SyncService.refreshAfterUpdate`.
+    /// «valore di base» e lo cancella; senza, lo conserva. Vedi `SyncService.refreshBeforePush`.
     static let formato = 2
 
     let token: String

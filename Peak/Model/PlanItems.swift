@@ -123,7 +123,7 @@ enum TemplateItems {
     }
 
     /// Questo documento del server (`items` o `plan`) porta dei campi nuovi? Serve alla prima sincronizzazione dopo
-    /// l'aggiornamento (vedi `SyncService.refreshAfterUpdate`).
+    /// l'aggiornamento (vedi `SyncService.refreshBeforePush`).
     static func hasNewFields(_ value: Any?) -> Bool {
         (value as? [[String: Any]] ?? []).contains { $0["rows"] != nil || $0["rest"] != nil || $0["note"] != nil || $0["superset"] != nil }
     }

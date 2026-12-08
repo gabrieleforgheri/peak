@@ -197,6 +197,26 @@ planCheck("hasNewFields", TemplateItems.hasNewFields(richDoc) && !TemplateItems.
 // Tipo di misura e 1RM: solo peso x ripetizioni e zavorra ne hanno uno.
 planCheck("1RM solo per peso x ripetizioni e zavorra", Measure.allCases.filter(\.hasOneRm) == [.weightReps, .weighted])
 planCheck("tipo di misura assente o sconosciuto = di base", Measure(raw: nil) == .weightReps && Measure(raw: "boh") == .weightReps && Measure.weightReps.stored == nil && Measure.duration.stored == "duration")
+// Recupero dei campi nuovi alla prima sincronizzazione dopo l'aggiornamento: quale documento si applica, quale tiene le modifiche locali.
+func choose(_ name: String, _ expected: SyncRules.Choice, dirty: Bool = false, m: Int64 = 100, docM: Int64 = 100, hashChanged: Bool? = false,
+            deleted: Bool = false, skipped: Bool = false, hasEntry: Bool = true, newFields: Bool = true) {
+    let local = hasEntry ? SyncRules.Local(dirty: dirty, m: m, deleted: deleted, skipped: skipped, hashChanged: hashChanged) : nil
+    let got = SyncRules.choice(local: local, docM: docM, docHasNewFields: newFields)
+    planCheck("sincronizzazione: \(name)", got == expected, "\(got)")
+}
+choose("non modificato, stessa m: si applica intero", .refresh)
+choose("non modificato, il server è più nuovo: si applica", .refresh, docM: 200)
+choose("modificato dopo l'istantanea (non sporco), stessa m: MAI sovrascritto", .keepLocal, hashChanged: true)
+choose("modificato dopo l'istantanea, il server è più nuovo: MAI sovrascritto", .keepLocal, docM: 500, hashChanged: true)
+choose("sporco con m più nuova: restano le modifiche, si prendono i campi nuovi", .keepLocal, dirty: true, m: 300, docM: 200)
+choose("sporco con m uguale: vince il server", .refresh, dirty: true, m: 200, docM: 200)
+choose("sporco con m più vecchia: vince il server", .refresh, dirty: true, m: 100, docM: 200)
+choose("sporco e modificato ancora, m più nuova", .keepLocal, dirty: true, m: 300, docM: 200, hashChanged: true)
+choose("senza campi nuovi: niente da recuperare", .ignore, newFields: false)
+choose("qui non c'è lo stato: lo vede il pull di sempre", .ignore, hasEntry: false)
+choose("cancellato in locale", .ignore, dirty: true, m: 300, deleted: true)
+choose("non applicabile (manca il genitore)", .ignore, skipped: true)
+choose("il documento locale non c'è più", .ignore, hashChanged: nil)
 print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
 
 exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)
