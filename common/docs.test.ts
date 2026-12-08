@@ -71,6 +71,34 @@ test('sesso e anno di nascita (livello di forza): facoltativi, vuoto e 0 = non d
   for (const bad of [-1, 1899, 2026, 1990.5, '1990', null]) assert.deepEqual(parseDoc('setting', 'birthYear', { value: bad }), { error: 'value' })
 })
 
+test('allenatore (coach): vuoto o completo, con intervalli stretti; le chiavi sconosciute si perdono', () => {
+  assert.equal(SETTING_DEFAULTS.coach, null); assert.deepEqual(SETTING_DEFAULTS.excludedExercises, [])
+  const ok = { program: 'a0000000-0000-4000-8000-000000000001', level: 'intermediate', goal: 'muscle', equipment: ['cable', 'barbell'], days: 4, minutes: 60, focus: ['chest', 'biceps'], deload: false, startedAt: '2026-01-05T09:00:00Z' }
+  assert.deepEqual(parseDoc('setting', 'coach', { value: null }), { data: { value: null } })
+  // maiuscolo come gli altri uuid, attrezzi nell'ordine canonico, data a secondi interi, chiavi in più scartate
+  assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, extra: 1, startedAt: '2026-01-05T09:00:00.500Z' } }), {
+    data: { value: { ...ok, program: 'A0000000-0000-4000-8000-000000000001', equipment: ['barbell', 'cable'], startedAt: '2026-01-05T09:00:00Z' } },
+  })
+  const bad: Record<string, unknown>[] = [
+    { program: '' }, { program: 'x' }, { level: 'expert' }, { goal: 'endurance' }, { equipment: ['spoon'] }, { equipment: 'cable' }, { equipment: [...Array(12).fill('cable')] },
+    { days: 0 }, { days: 8 }, { days: 2.5 }, { days: '3' }, { minutes: 19 }, { minutes: 121 }, { minutes: 45.5 },
+    { focus: ['chest', 'biceps', 'triceps', 'abs', 'calves'] }, { focus: ['foot'] }, { focus: 'chest' }, { deload: 'no' }, { deload: undefined }, { startedAt: '2026-01-05' }, { startedAt: 5 },
+  ]
+  for (const b of bad) assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, ...b } }), { error: 'value' }, JSON.stringify(b))
+  for (const missing of Object.keys(ok)) { const { [missing]: _x, ...rest } = ok as Record<string, unknown>; assert.deepEqual(parseDoc('setting', 'coach', { value: rest }), { error: 'value' }, missing) }
+  for (const v of ['x', 1, [], undefined]) assert.deepEqual(parseDoc('setting', 'coach', { value: v }), { error: 'value' })
+  for (const days of [1, 7]) for (const minutes of [20, 120]) assert.ok('data' in parseDoc('setting', 'coach', { value: { ...ok, days, minutes } }))
+})
+
+test('esercizi esclusi dall\'allenatore: id del catalogo, senza doppioni, al massimo 300', () => {
+  assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: [] }), { data: { value: [] } })
+  assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: ['bench-press-barbell', 'push-up', 'push-up'] }), { data: { value: ['bench-press-barbell', 'push-up'] } })
+  assert.ok('data' in parseDoc('setting', 'excludedExercises', { value: Array.from({ length: 300 }, (_, i) => `ex-${i}`) }))
+  for (const bad of [Array.from({ length: 301 }, (_, i) => `ex-${i}`), ['Bench Press'], [''], ['a'.repeat(81)], [1], 'push-up', null, undefined]) {
+    assert.deepEqual(parseDoc('setting', 'excludedExercises', { value: bad }), { error: 'value' })
+  }
+})
+
 test('recupero dopo il riscaldamento: intero da 0 a 100, predefinito 50', () => {
   assert.equal(SETTING_DEFAULTS.warmupRestPercent, 50)
   for (const ok of [0, 25, 100]) assert.deepEqual(parseDoc('setting', 'warmupRestPercent', { value: ok }), { data: { value: ok } })
