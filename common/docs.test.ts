@@ -183,6 +183,15 @@ test('fase 1: esercizio, restOff solo se vero; falso e altro tornano assenti', (
   for (const v of [false, 0, 'true', null, undefined]) assert.ok(!('restOff' in data(v)), String(v))
 })
 
+test('fase 1: allenamento, pause: paused 0..172800 intero, pausedAt data; assenti se di base', () => {
+  const base = { date: '2026-10-01T08:00:00Z' }
+  const data = (o: object) => (parseDoc('workout', U(9), { ...base, ...o }) as { data?: Record<string, unknown>; error?: string })
+  assert.deepEqual([data({ paused: 600, pausedAt: '2026-10-01T08:30:00Z' }).data!.paused, data({ paused: 600, pausedAt: '2026-10-01T08:30:00Z' }).data!.pausedAt], [600, '2026-10-01T08:30:00Z'])
+  for (const o of [{}, { paused: 0 }, { paused: null, pausedAt: null }]) { const d = data(o).data!; assert.ok(!('paused' in d) && !('pausedAt' in d), JSON.stringify(o)) }
+  assert.equal(data({ paused: 172_800 }).data!.paused, 172_800)
+  for (const [o, f] of [[{ paused: -1 }, 'paused'], [{ paused: 172_801 }, 'paused'], [{ paused: 1.5 }, 'paused'], [{ paused: '5' }, 'paused'], [{ pausedAt: 'ieri' }, 'pausedAt']] as const) assert.deepEqual(data(o), { error: f }, JSON.stringify(o))
+})
+
 test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro valore di base', () => {
   assert.deepEqual([SETTING_DEFAULTS.rpeEnabled, SETTING_DEFAULTS.previousFrom, SETTING_DEFAULTS.supersetScroll], [false, 'any', true])
   const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })

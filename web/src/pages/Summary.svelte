@@ -2,7 +2,7 @@
 	import { onMount, untrack } from 'svelte'
 	import { itemsFromWorkout } from '../lib/actions.ts'
 	import { weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
-	import { V, duration, setLine } from '../lib/fmt.ts'
+	import { V, duration, setLine, wkSeconds } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -144,7 +144,7 @@
 			<h1 bind:this={titleEl}>{prs.length ? t('Nuovi massimali!') : t('Allenamento concluso')}</h1>
 		</div>
 		<div class="tiles" bind:this={tilesEl}>
-			<div class="card tile"><div class="tiny muted">{t('Durata')}</div><div class="big num">{wk.endedMs ? duration((wk.endedMs - wk.dateMs) / 1000) : '—'}</div></div>
+			<div class="card tile"><div class="tiny muted">{t('Durata')}</div><div class="big num">{wk.endedMs ? duration(wkSeconds(wk)) : '—'}</div></div>
 			<div class="card tile"><div class="tiny muted">{t('Volume')}</div><div class="big num" use:countUp={{ value: wk.volume, format: V, from: 0, delay: P.playing ? 400 : 150, ms: P.playing ? 800 : 600 }}></div></div>
 			<div class="card tile"><div class="tiny muted">{t('Serie')}</div><div class="big num" use:countUp={{ value: wk.workingSets, from: 0, delay: P.playing ? 460 : 210, ms: P.playing ? 800 : 600 }}></div></div>
 			<div class="card tile"><div class="tiny muted">{t('Esercizi')}</div><div class="big num" use:countUp={{ value: exCount, from: 0, delay: P.playing ? 520 : 270, ms: P.playing ? 800 : 600 }}></div></div>

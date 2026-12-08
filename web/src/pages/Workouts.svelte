@@ -5,7 +5,7 @@
 	import { weekStart, weeklyGoal, weeklyStreak, type StatWorkout } from '@common/stats.ts'
 	import { deleteWorkout, setActiveProgram, startWorkout } from '../lib/actions.ts'
 	import { activeProgram, daysOf, todayDay } from '../lib/derive.ts'
-	import { GROUP_NAMES, V, duration, relDay, weekdayName } from '../lib/fmt.ts'
+	import { GROUP_NAMES, V, duration, relDay, weekdayName, wkSeconds } from '../lib/fmt.ts'
 	import { t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
 	import { stopRest } from '../lib/timer.svelte.ts'
@@ -159,7 +159,7 @@
 						oncontextmenu={(e) => { e.preventDefault(); menu = w }}>
 						<div class="row between">
 							<b class="ellipsis">{title(w)}</b>
-							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration((w.endedMs - w.dateMs) / 1000) : ''}</span></span>
+							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration(wkSeconds(w)) : ''}</span></span>
 						</div>
 						{#if w.note}<div class="small muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px">{w.note}</div>{/if}
 						<div class="row between small muted" style="margin-top:8px">

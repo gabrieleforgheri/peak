@@ -122,3 +122,49 @@ export function weeklyGoal(workouts: { date: number }[], now = Date.now()): numb
   const avg = [...perWeek.values()].reduce((a, b) => a + b, 0) / weeks
   return Math.min(5, Math.max(2, Math.round(avg)))
 }
+
+// ---- durata e pausa (HEVY 1.14) -------------------------------------------------------------------
+// L'unica funzione di durata: la usano la sessione, il riepilogo, lo storico, le statistiche, il server e il backup. Fixture condivisa
+// con Swift: fixtures/duration.json (Peak/Utils/Stats.swift).
+
+/** Istanti in ms; `paused` secondi di pausa già chiusi; `pausedAt` solo mentre l'allenamento è in pausa adesso. */
+export interface TimeSpan { date: number; endedAt?: number | null; paused?: number; pausedAt?: number | null }
+
+/**
+ * Durata in secondi: (fine, o adesso) - inizio - pause chiuse - pausa ancora aperta (fino alla fine, o adesso); mai sotto zero.
+ * Una pausa rimasta aperta su un allenamento concluso (lo ha chiuso un client che non la conosce) conta fino alla sua fine.
+ */
+export function workoutSeconds(w: TimeSpan, now: number): number {
+  const end = w.endedAt ?? now
+  const open = w.pausedAt != null ? Math.max(0, end - w.pausedAt) : 0
+  return Math.max(0, Math.round((end - w.date - open) / 1000 - (w.paused ?? 0)))
+}
+
+/** Le pause di un allenamento: totale chiuso (secondi) e, se è in pausa adesso, da quando (ms). */
+export interface PauseState { paused: number; pausedAt: number | null }
+export const MAX_PAUSED = 172_800
+
+/** Mette in pausa (se già lo è non cambia nulla). `now` si porta ai secondi interi, come i documenti. */
+export const startPause = (s: PauseState, now: number): PauseState => (s.pausedAt != null ? s : { paused: s.paused, pausedAt: Math.floor(now / 1000) * 1000 })
+
+/** Riprende, o chiude la pausa aperta quando si termina: il tempo passato entra nel totale delle pause. */
+export function endPause(s: PauseState, now: number): PauseState {
+  if (s.pausedAt == null) return s
+  const secs = Math.max(0, Math.floor((Math.floor(now / 1000) * 1000 - s.pausedAt) / 1000))
+  return { paused: Math.min(MAX_PAUSED, s.paused + secs), pausedAt: null }
+}
+
+/**
+ * Cambia a mano l'inizio e/o la durata. Prima l'inizio, poi la durata: in un allenamento concluso la durata sposta la fine,
+ * in uno in corso sposta l'inizio (la fine è adesso). Le pause restano com'erano.
+ */
+export function editTimes(w: TimeSpan, edit: { date?: number; seconds?: number }, now: number): { date: number; endedAt: number | null } {
+  let date = edit.date ?? w.date
+  const ended = w.endedAt != null
+  const extra = (w.paused ?? 0) * 1000 + (!ended && w.pausedAt != null ? Math.max(0, now - w.pausedAt) : 0)
+  if (edit.seconds !== undefined) {
+    if (ended) return { date, endedAt: date + edit.seconds * 1000 + (w.paused ?? 0) * 1000 }
+    date = now - edit.seconds * 1000 - extra
+  }
+  return { date, endedAt: ended ? w.endedAt! : null }
+}

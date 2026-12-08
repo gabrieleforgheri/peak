@@ -3,8 +3,10 @@
 import * as f from '@common/format.ts'
 import type { TemplateItem } from '@common/docs.ts'
 import { toDisplay, toKg, round2 } from '@common/domain.ts'
+import { workoutSeconds } from '@common/stats.ts'
 import { getModel } from './store.svelte.ts'
 import { locale, t } from './i18n.ts'
+import type { Wk } from './types.ts'
 
 /** Quanto è lunga la barra rispetto al primo: 0...1, mai una divisione per zero. */
 export const barFraction = (v: number, top: number): number => (top > 0 ? Math.min(1, Math.max(0, v / top)) : 0)
@@ -36,6 +38,9 @@ export function targetLine(item: TemplateItem, done: number, lastKg: number | nu
 }
 export const clock = f.clock
 export const duration = f.duration
+/** La durata di un allenamento in secondi: l'unica funzione (common/stats.ts), pause comprese; `now` conta solo per uno non concluso. */
+export const wkSeconds = (w: Pick<Wk, 'dateMs' | 'endedMs' | 'paused' | 'pausedAt'>, now = Date.now()): number =>
+	workoutSeconds({ date: w.dateMs, endedAt: w.endedMs, paused: w.paused ?? 0, pausedAt: w.pausedAt ? Date.parse(w.pausedAt) : null }, now)
 
 const dayStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
 const intl = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, o)

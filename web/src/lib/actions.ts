@@ -3,6 +3,7 @@
 
 import { isoSec, newUuid, MUSCLE_GROUPS, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
 import { settingsForUnitChange, type Unit } from '@common/domain.ts'
+import { editTimes, endPause, startPause } from '@common/stats.ts'
 import { addItem, differsFromTemplate, moveItem, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
 import type { AnyRecord } from '@common/records.ts'
 import { activeProgram } from './derive.ts'
@@ -44,7 +45,32 @@ export function patchWorkout(id: string, patch: Partial<WorkoutDoc>) {
 	if (d) put('workout', id, { ...d, ...patch })
 }
 
-export const endWorkout = (id: string) => patchWorkout(id, { endedAt: now() })
+/** Chiude l'allenamento; se era in pausa, la pausa si chiude adesso e il suo tempo entra nel totale. */
+export function endWorkout(id: string) {
+	const d = docOf('workout', id)
+	if (!d) return
+	const { pausedAt: _p, paused: _t, ...rest } = d
+	const p = endPause({ paused: d.paused ?? 0, pausedAt: d.pausedAt ? Date.parse(d.pausedAt) : null }, Date.now())
+	put('workout', id, { ...rest, endedAt: now(), ...(p.paused ? { paused: p.paused } : {}) })
+}
+
+/** Pausa e ripresa (1.14): il documento tiene il totale chiuso (`paused`) e, solo in pausa, l'inizio (`pausedAt`). */
+export function setPaused(id: string, on: boolean) {
+	const d = docOf('workout', id)
+	if (!d || d.endedAt) return
+	const s = { paused: d.paused ?? 0, pausedAt: d.pausedAt ? Date.parse(d.pausedAt) : null }
+	const next = on ? startPause(s, Date.now()) : endPause(s, Date.now())
+	const { paused: _a, pausedAt: _b, ...rest } = d
+	put('workout', id, { ...rest, ...(next.paused ? { paused: next.paused } : {}), ...(next.pausedAt != null ? { pausedAt: isoSec(next.pausedAt) } : {}) })
+}
+
+/** Cambia a mano inizio e/o durata (common/stats.ts `editTimes`). */
+export function editWorkoutTimes(id: string, edit: { date?: number; seconds?: number }) {
+	const d = docOf('workout', id)
+	if (!d) return
+	const out = editTimes({ date: Date.parse(d.date), endedAt: d.endedAt ? Date.parse(d.endedAt) : null, paused: d.paused ?? 0, pausedAt: d.pausedAt ? Date.parse(d.pausedAt) : null }, edit, Date.now())
+	put('workout', id, { ...d, date: isoSec(out.date), endedAt: out.endedAt === null ? null : isoSec(out.endedAt) })
+}
 
 /** Elimina l'allenamento e le sue serie; i record automatici spariscono da soli (si ricalcolano). */
 export function deleteWorkout(id: string) {

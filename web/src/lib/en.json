@@ -937,5 +937,14 @@
   "Vale solo per questo allenamento.": "Only for this workout.",
   "spento": "off",
   "vale per questo macchinario.": "applies to this machine.",
-  "{0} serie non spuntate non verranno registrate. Terminare l'allenamento?": "{0} unticked sets won't be recorded. Finish the workout?"
+  "{0} serie non spuntate non verranno registrate. Terminare l'allenamento?": "{0} unticked sets won't be recorded. Finish the workout?",
+  "Durata, pausa e ora di inizio": "Duration, pause and start time",
+  "Inizio": "Start",
+  "L'inizio non può essere nel futuro.": "The start can't be in the future.",
+  "Minuti": "Minutes",
+  "Ore": "Hours",
+  "Pausa": "Pause",
+  "Riprendi": "Resume",
+  "min": "min",
+  "ore": "hours"
 }

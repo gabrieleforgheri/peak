@@ -3,7 +3,7 @@
 	import { medalTotals, type MedalId } from '@common/medals.ts'
 	import { weekStart, weeklyGoal, weeklyStreak, type StatWorkout } from '@common/stats.ts'
 	import { localDate, weeklyActivity } from '@common/statistics.ts'
-	import { V, duration, relDay } from '../lib/fmt.ts'
+	import { V, duration, relDay, wkSeconds } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalFrac, medalOrder, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -155,7 +155,7 @@
 					<button class="card hist" onclick={() => go(`allenamento/${w.uuid}`)}>
 						<div class="row between">
 							<b class="ellipsis">{title(w)}</b>
-							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration((w.endedMs - w.dateMs) / 1000) : ''}</span></span>
+							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration(wkSeconds(w)) : ''}</span></span>
 						</div>
 						<div class="small muted" style="margin-top:6px">{tn(w.workingSets, '1 serie', '{0} serie')} · {V(w.volume)}</div>
 					</button>

@@ -5,7 +5,7 @@
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
 	import { deleteSet, deleteWorkout, endWorkout, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
 	import { addExercises, clearSuperset, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
-	import { dateTime, setLine } from '../lib/fmt.ts'
+	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
 	import { t } from '../lib/i18n.ts'
 	import { back, go } from '../lib/router.svelte.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -14,6 +14,7 @@
 	import { confetti, stagger } from '../lib/fx.ts'
 	import { play } from '../lib/sound.ts'
 	import type { Ex } from '../lib/types.ts'
+	import DurationSheet from '../components/DurationSheet.svelte'
 	import ExercisePicker from '../components/ExercisePicker.svelte'
 	import ExerciseTable from '../components/ExerciseTable.svelte'
 	import FocusPicker from '../components/FocusPicker.svelte'
@@ -58,7 +59,8 @@
 	// la lista di oggi: il piano (scheda o esercizi aggiunti) e, in coda, gli esercizi con serie che nel piano non ci sono
 	const items = $derived(wk ? todayItems(wk) : [])
 	const orphanSets = $derived(wk?.sets.filter((s) => !s.exercise) ?? [])
-	const seconds = $derived(wk ? ((wk.endedMs ?? now) - wk.dateMs) / 1000 : 0)
+	const seconds = $derived(wk ? wkSeconds(wk, now) : 0)
+	let timing = $state(false)
 
 	// tutte le righe nell'ordine in cui si fanno (i superset vanno a giri): serve a sapere dove scorrere e quando partire col recupero
 	const orderItems = $derived<OrderItem[]>(!wk ? [] : items.map((i) => ({
@@ -141,7 +143,7 @@
 		<div class="bar"><button class="icon-btn" onclick={() => back('allenamenti')} aria-label={t('Indietro')}><Icon name="left" /></button></div>
 		<div class="empty">{t('Allenamento non trovato.')}</div>
 	{:else}
-		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamenti')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} />
+		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamenti')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} onduration={() => (timing = true)} />
 
 		<div class="row between small muted" style="margin-bottom:var(--s-s)">
 			<span class="tiny" style="font-weight:800;letter-spacing:.08em;color:{wk.isActive ? 'var(--accent)' : 'var(--text-2)'}">{wk.isActive ? t('IN CORSO') : t('CONCLUSO')}</span>
@@ -177,6 +179,7 @@
 
 {#if wk?.isActive}<RestBar />{/if}
 
+{#if timing && wk}<DurationSheet {wk} {now} onclose={() => (timing = false)} />{/if}
 {#if pickingEx && wk}<ExercisePicker {focus} onclose={() => (pickingEx = false)} onpickmany={added} />{/if}
 {#if replacing && wk}<ExercisePicker {focus} onclose={() => (replacing = null)} onpick={(ex) => { if (items.some((i) => i.exercise === ex.uuid)) { toast(t('È già in lista.')); return } replaceExercise(wk.uuid, replacing!.uuid, ex.uuid) }} />{/if}
 {#if menuFor && wk}

@@ -127,6 +127,8 @@ export interface ProgramDoc { name: string; sortIndex: number; createdAt: string
 /** `template`: la scheda da cui è partito (uuid o ''); `plan`: copia delle sue righe, poi modificata in sessione. */
 export interface WorkoutDoc {
   date: string; endedAt: string | null; note: string; name: string; focus: string; template: string; plan: TemplateItem[]
+  /** Secondi di pausa già chiusi (0..172800) e, solo finché è in pausa, da quando. Assenti = nessuna pausa. La durata: `workoutSeconds` in stats.ts. */
+  paused?: number; pausedAt?: string
 }
 export type SetType = 'failure' | 'drop'
 export const SET_TYPES: readonly SetType[] = ['failure', 'drop']
@@ -395,7 +397,16 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       if (focus === null) return fail('focus')
       if (template === null) return fail('template')
       if (plan === null) return fail('plan')
-      return { data: { date: isoSec(date), endedAt: endedAt === null ? null : isoSec(endedAt), note, name, focus, template, plan } }
+      const paused = o.paused == null ? undefined : int(o.paused, 0, 172_800)
+      const pausedAt = o.pausedAt == null ? undefined : parseIso(o.pausedAt)
+      if (paused === null) return fail('paused')
+      if (pausedAt === null) return fail('pausedAt')
+      return {
+        data: {
+          date: isoSec(date), endedAt: endedAt === null ? null : isoSec(endedAt), note, name, focus, template, plan,
+          ...(paused ? { paused } : {}), ...(pausedAt !== undefined ? { pausedAt: isoSec(pausedAt) } : {}),
+        },
+      }
     }
     case 'set': {
       const workout = normUuid(o.workout)

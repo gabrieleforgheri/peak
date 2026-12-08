@@ -9,6 +9,7 @@ import {
 import { deriveRecords, type RecManual, type RecSet } from '../common/records.ts'
 import { EPSILON, LIMBS, MEASURES, type Limbs, type Measure } from '../common/domain.ts'
 import { matchByName } from '../common/catalog.ts'
+import { MAX_PAUSED } from '../common/stats.ts'
 import { isGlyph, suggestedGlyph } from '../common/glyph.ts'
 import { CATALOG } from './catalog.ts'
 
@@ -45,6 +46,8 @@ export interface ProgramDTO { uuid: string; name: string; sortIndex: number; cre
 export interface WorkoutDTO {
   uuid: string; date: string; endedAt?: string; note: string; focus: string; name: string; sets: SetDTO[]
   template?: string; plan?: ItemDTO[]
+  /** Pause (HEVY 1.14): secondi già chiusi e, se è in pausa, da quando; assenti = nessuna pausa. */
+  paused?: number; pausedAt?: string
 }
 export interface BodyWeightDTO { uuid: string; date: string; weight: number; fromHealth: boolean }
 /** Una voce delle misure (stessi nomi del formato di sync); lunghezze in cm, `photo` in base64 come quella degli esercizi. Assente nei backup vecchi. */
@@ -154,6 +157,8 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (w.endedAt) dto.endedAt = w.endedAt
       if (w.template) dto.template = w.template
       if (w.plan.length) dto.plan = toItemDTOs(w.plan, liveEx)
+      if (w.paused) dto.paused = w.paused
+      if (w.pausedAt) dto.pausedAt = w.pausedAt
       return dto
     })
 
@@ -287,10 +292,13 @@ export function parseBackup(raw: unknown): ParseResult {
     }
     const plan = readItems(w.plan)
     if (plan === null) return bad
+    const pausedAt = w.pausedAt == null ? null : parseIso(w.pausedAt)
     workouts.push({
       uuid, date: isoSec(date), endedAt: endedAt === null ? undefined : isoSec(endedAt), note: typeof w.note === 'string' ? w.note : '',
       focus: typeof w.focus === 'string' ? w.focus : '', name: typeof w.name === 'string' ? w.name : '', sets,
       template: normUuid(w.template) ?? undefined, plan: plan.length ? plan : undefined,
+      paused: typeof w.paused === 'number' && Number.isInteger(w.paused) && w.paused > 0 ? Math.min(MAX_PAUSED, w.paused) : undefined,
+      pausedAt: pausedAt === null ? undefined : isoSec(pausedAt),
     })
   }
   const bodyWeights: BodyWeightDTO[] = []
@@ -493,6 +501,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
     const workoutDoc = {
       date: w.date, endedAt: w.endedAt ?? null, note: cut(w.note, 2000), name: cut(w.name, 80), focus: cleanFocus(w.focus) ?? '',
       template: w.template ?? '', plan: mapItems(w.plan),
+      ...(w.paused ? { paused: clampInt(w.paused, 0, MAX_PAUSED) } : {}), ...(w.pausedAt ? { pausedAt: w.pausedAt } : {}),
     }
     if (!add('workout', w.uuid, workoutDoc, 'allenamenti')) continue
     for (const s of w.sets) {

@@ -1,0 +1,29 @@
+// Le regole dell'allenamento in corso della fase 1 (HEVY 1.10-1.18): i vettori di fixtures/*.json sono gli stessi della gemella Swift.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { editTimes, endPause, startPause, workoutSeconds, type TimeSpan } from './stats.ts'
+
+const load = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
+const ms = (iso: string | undefined | null): number | undefined => (iso ? Date.parse(iso) : undefined)
+const span = (w: { date: string; endedAt?: string; paused?: number; pausedAt?: string }): TimeSpan => ({ date: ms(w.date)!, endedAt: ms(w.endedAt) ?? null, paused: w.paused ?? 0, pausedAt: ms(w.pausedAt) ?? null })
+const iso = (n: number | null | undefined) => (n == null ? null : new Date(n).toISOString().replace('.000Z', 'Z'))
+
+// ---- 1.14 durata e pausa ----
+const D = load('duration')
+test('durata: una sola funzione per ogni posto', () => {
+  for (const c of D.seconds) assert.equal(workoutSeconds(span(c.w), Date.parse(c.now)), c.expected, c.name)
+})
+test('pausa: avvio, ripresa e fine in pausa', () => {
+  for (const c of D.pause) {
+    const s = { paused: c.state.paused, pausedAt: ms(c.state.pausedAt) ?? null }
+    const out = (c.op === 'start' ? startPause : endPause)(s, Date.parse(c.now))
+    assert.deepEqual({ paused: out.paused, ...(out.pausedAt != null ? { pausedAt: iso(out.pausedAt) } : {}) }, c.expected, c.name)
+  }
+})
+test('modifica di inizio e durata', () => {
+  for (const c of D.edit) {
+    const out = editTimes(span(c.w), { date: ms(c.edit.date), seconds: c.edit.seconds }, Date.parse(c.now))
+    assert.deepEqual({ date: iso(out.date), endedAt: iso(out.endedAt) }, { date: c.expected.date, endedAt: c.expected.endedAt }, c.name)
+  }
+})
