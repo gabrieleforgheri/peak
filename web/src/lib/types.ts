@@ -1,6 +1,6 @@
 import type { AnyRecord } from '@common/records.ts'
 import type { Limbs } from '@common/domain.ts'
-import type { ExerciseDoc, GlyphName, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
+import type { ExerciseDoc, GlyphName, MeasurementDoc, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
 import type { ACCENTS } from '@common/docs.ts'
 import type { Muscle, View } from '@common/muscle-info.ts'
 
@@ -42,12 +42,15 @@ export interface Wk extends WorkoutDoc {
 export interface Tpl extends TemplateDoc { uuid: string }
 export interface Prg extends ProgramDoc { uuid: string }
 export interface Bw { uuid: string; dateMs: number; weight: number; fromHealth: boolean }
+/** Una voce delle misure (lunghezze in cm nei dati), dalla piu' vecchia. */
+export interface Meas extends MeasurementDoc { uuid: string; dateMs: number }
 export interface Settings {
 	unit: 'kg' | 'lb'; accent: (typeof ACCENTS)[number]
 	restTimerEnabled: boolean; restSeconds: number; warmupRestPercent: number; progressionEnabled: boolean; repRangeMin: number; repRangeMax: number
 	plateCalculatorEnabled: boolean; availablePlates: number[]; tutorialDone: boolean; tourSeen: number; machineTipsSeen: boolean; weeklyGoal: number; language: '' | 'it' | 'en'; activeProgram: string; weekStart: 'mon' | 'sun' | 'sat'
 	/** Solo per il livello di forza: private, mai agli amici. '' e 0 = non detti. */
 	sex: '' | 'm' | 'f'; birthYear: number
+	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 }
 export interface Model {
 	exercises: Ex[]
@@ -58,6 +61,7 @@ export interface Model {
 	tplById: Map<string, Tpl>
 	programs: Prg[]
 	bodyweights: Bw[]
+	measurements: Meas[]
 	settings: Settings
 	hasData: boolean
 }

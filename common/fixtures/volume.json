@@ -1,0 +1,81 @@
+{
+ "note": "Date locali senza fuso (YYYY-MM-DDTHH:mm). measures: esercizio -> tipo di misura, assente = peso x ripetizioni. Volume della sessione = somma delle serie non di riscaldamento.",
+ "bodyWeightOn": [
+  { "name": "nessuna pesata", "weighIns": [], "at": "2026-11-10T18:00", "expected": null },
+  { "name": "l'ultima fino a quell'istante", "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }, { "date": "2026-11-09T07:00", "weight": 79 }, { "date": "2026-11-12T07:00", "weight": 78 }], "at": "2026-11-10T18:00", "expected": 79 },
+  { "name": "una pesata dello stesso istante conta come precedente", "weighIns": [{ "date": "2026-11-10T18:00", "weight": 77 }, { "date": "2026-11-01T07:00", "weight": 80 }], "at": "2026-11-10T18:00", "expected": 77 },
+  { "name": "nessuna prima: la piu' vicina dopo", "weighIns": [{ "date": "2026-11-20T07:00", "weight": 76 }, { "date": "2026-11-12T07:00", "weight": 78 }], "at": "2026-11-10T18:00", "expected": 78 },
+  { "name": "le pesate in disordine non cambiano il risultato", "weighIns": [{ "date": "2026-11-09T07:00", "weight": 79 }, { "date": "2026-11-01T07:00", "weight": 80 }], "at": "2026-11-10T18:00", "expected": 79 }
+ ],
+ "sessions": [
+  {
+   "name": "senza tipo di misura: peso x ripetizioni, come prima, qualunque sia il peso corporeo",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }],
+   "date": "2026-11-10T18:00",
+   "measures": {},
+   "sets": [
+    { "exercise": "panca", "weight": 60, "reps": 10 },
+    { "exercise": "panca", "weight": 100, "reps": 3 },
+    { "exercise": "panca", "weight": 20, "reps": 12, "isWarmup": true },
+    { "exercise": null, "weight": 10, "reps": 10 }
+   ],
+   "expected": 1000
+  },
+  {
+   "name": "reps: corpo x ripetizioni",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "flessioni": "reps" },
+   "sets": [{ "exercise": "flessioni", "weight": 0, "reps": 20 }, { "exercise": "flessioni", "weight": 0, "reps": 15 }],
+   "expected": 2800
+  },
+  {
+   "name": "weighted: (corpo + zavorra) x ripetizioni",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "trazioni": "weighted" },
+   "sets": [{ "exercise": "trazioni", "weight": 10, "reps": 5 }, { "exercise": "trazioni", "weight": 0, "reps": 8 }],
+   "expected": 1090
+  },
+  {
+   "name": "assisted: (corpo - assistenza) x ripetizioni, mai sotto zero",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "trazioni": "assisted" },
+   "sets": [{ "exercise": "trazioni", "weight": 30, "reps": 10 }, { "exercise": "trazioni", "weight": 95, "reps": 10 }],
+   "expected": 500
+  },
+  {
+   "name": "senza pesate: come prima per ogni tipo",
+   "weighIns": [],
+   "date": "2026-11-10T18:00",
+   "measures": { "a": "reps", "b": "weighted", "c": "assisted" },
+   "sets": [{ "exercise": "a", "weight": 0, "reps": 20 }, { "exercise": "b", "weight": 10, "reps": 5 }, { "exercise": "c", "weight": 30, "reps": 10 }],
+   "expected": 350
+  },
+  {
+   "name": "gli altri tipi (durata, distanza) non usano il peso corporeo",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "d": "duration", "e": "distanceDuration", "f": "weightDistance" },
+   "sets": [{ "exercise": "d", "weight": 0, "reps": 0 }, { "exercise": "e", "weight": 0, "reps": 0 }, { "exercise": "f", "weight": 20, "reps": 1 }],
+   "expected": 20
+  },
+  {
+   "name": "il riscaldamento non conta nemmeno con il peso corporeo; due esercizi misti",
+   "weighIns": [{ "date": "2026-11-01T07:00", "weight": 80 }, { "date": "2026-11-12T07:00", "weight": 70 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "trazioni": "weighted" },
+   "sets": [{ "exercise": "trazioni", "weight": 0, "reps": 10, "isWarmup": true }, { "exercise": "trazioni", "weight": 5, "reps": 4 }, { "exercise": "panca", "weight": 50, "reps": 10 }],
+   "expected": 840
+  },
+  {
+   "name": "solo pesate dopo l'allenamento: la piu' vicina dopo",
+   "weighIns": [{ "date": "2026-11-12T07:00", "weight": 70 }, { "date": "2026-11-20T07:00", "weight": 60 }],
+   "date": "2026-11-10T18:00",
+   "measures": { "flessioni": "reps" },
+   "sets": [{ "exercise": "flessioni", "weight": 0, "reps": 10 }],
+   "expected": 700
+  }
+ ]
+}

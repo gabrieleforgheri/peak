@@ -9,8 +9,9 @@ import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
 import { createApp } from './index.ts'
 import { exportBackup, parseBackup, planImport, serializeBackup } from './backup.ts'
-import { sharedView } from './social.ts'
-import { parseDoc, split, upgradeDoc, SETTING_DEFAULTS } from '../common/docs.ts'
+import { activityOf, sharedView } from './social.ts'
+import { summarize } from './summary.ts'
+import { parseDoc, split, upgradeDoc, SETTING_DEFAULTS, type LiveDoc } from '../common/docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 7, 7, 7, 7])
@@ -208,4 +209,25 @@ test('importa: la voce senza valori, foto né nota non entra', () => {
   const plan = planImport((r as { file: never }).file, [], 'unisci')
   assert.equal(plan.scartati, 1)
   assert.equal(plan.put.length, 0)
+})
+
+test('volume (5.4): senza tipo di misura i numeri sono quelli di sempre, con reps/weighted/assisted entra il peso corporeo del giorno', () => {
+  const day = Date.parse('2026-11-10T09:00:00Z')
+  const now = day + DAY
+  const iso = (ms: number) => new Date(ms).toISOString().replace('.000Z', 'Z')
+  const ex = (n: number, extra: object = {}) => ({ kind: 'exercise' as const, uuid: U(n), data: { name: `E${n}`, muscleGroup: 'schiena', notes: '', incrementStep: 5, sortIndex: n, isArchived: false, createdAt: '2026-01-01T00:00:00Z', glyph: '', photo: '', photoOffset: 0, isUnilateral: false, restSeconds: 0, catalog: '', muscles: [], view: '', hidden: false, custom: false, barWeight: 0, weightDisplay: 'absolute', plateLoaded: false, perSide: false, ...extra } as never })
+  const set = (n: number, exercise: number, weight: number, reps: number) => ({ kind: 'set' as const, uuid: U(n), data: { workout: U(50), exercise: U(exercise), weight, reps, rpe: null, isWarmup: false, order: n, createdAt: iso(day), noRecord: false, singleArm: false } })
+  const docs = (measure?: string, bw = true): LiveDoc[] => [
+    ex(1, measure ? { measure } : {}),
+    { kind: 'workout' as const, uuid: U(50), data: { date: iso(day), endedAt: iso(day + 3600_000), note: '', name: 'A', focus: '', template: '', plan: [] } },
+    set(60, 1, 10, 5), set(61, 1, 10, 5),
+    ...(bw ? [{ kind: 'bodyweight' as const, uuid: U(70), data: { date: iso(day - 2 * DAY), weight: 80, fromHealth: false } }] : []),
+  ]
+  const vol = (measure?: string, bw = true) => [summarize(docs(measure, bw), now).ultimo!.volumeKg, activityOf(docs(measure, bw), now).volume30]
+  assert.deepEqual(vol(undefined), [100, 100], 'senza misura: peso x rip, anche con le pesate')
+  assert.deepEqual(vol('weighted'), [900, 900])
+  assert.deepEqual(vol('assisted'), [700, 700])
+  assert.deepEqual(vol('reps'), [800, 800], 'reps: corpo x rip (zavorra ignorata)')
+  assert.deepEqual(vol('weighted', false), [100, 100], 'nessuna pesata: come prima')
+  assert.deepEqual(vol('duration'), [100, 100], 'i tipi a durata non usano il corpo')
 })

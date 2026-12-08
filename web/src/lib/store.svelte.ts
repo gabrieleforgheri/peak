@@ -10,9 +10,9 @@ import { entryName, loadCatalog } from './catalog.ts'
 import type { Muscle, View } from '@common/muscle-info.ts'
 import { bestOf, lineArm, limbsOf } from '@common/domain.ts'
 import { deriveRecords, recordsByExercise } from '@common/records.ts'
-import { setVolume } from '@common/stats.ts'
+import { sessionVolume } from '@common/volume.ts'
 import * as idb from './idb.ts'
-import type { Bw, Ex, Model, Prg, SetItem, Settings, Tpl, Wk } from './types.ts'
+import type { Bw, Ex, Meas, Model, Prg, SetItem, Settings, Tpl, Wk } from './types.ts'
 
 export type AuthState = 'ok' | 'expired' | 'none'
 
@@ -28,6 +28,8 @@ export const S = $state({
 	lastSync: 0,
 	dirty: 0,
 	error: '' as string,
+	/** Una foto dei progressi non e' salita sull'account perche' il limite per utente e' raggiunto. */
+	photosFull: false,
 })
 
 export const rows = new Map<string, idb.Row>()
@@ -193,12 +195,13 @@ function compute(): Model {
 		}
 	}).sort((a, b) => a.sortIndex - b.sortIndex || a.name.localeCompare(b.name))
 
+	const weighIns = d.bodyweights.map((b) => ({ date: Date.parse(b.data.date), weight: b.data.weight }))
 	const workouts: Wk[] = d.workouts.map((w) => {
 		const sets = (setsByWk.get(w.uuid) ?? []).sort((a, b) => a.order - b.order)
 		const working = sets.filter((s) => !s.isWarmup)
 		return {
 			...upgradeDoc('workout', w.data), uuid: w.uuid, dateMs: Date.parse(w.data.date), endedMs: w.data.endedAt ? Date.parse(w.data.endedAt) : null,
-			isActive: !w.data.endedAt, sets, volume: working.reduce((v, s) => v + setVolume(s), 0),
+			isActive: !w.data.endedAt, sets, volume: sessionVolume({ date: Date.parse(w.data.date), sets: working }, (id) => measures.get(id), weighIns),
 			workingSets: working.length, prCount: sets.filter((s) => s.isPR).length,
 		}
 	}).sort((a, b) => b.dateMs - a.dateMs)
@@ -211,13 +214,15 @@ function compute(): Model {
 	const bodyweights: Bw[] = d.bodyweights.map((b) => ({ uuid: b.uuid, dateMs: Date.parse(b.data.date), weight: b.data.weight, fromHealth: b.data.fromHealth }))
 		.sort((a, b) => a.dateMs - b.dateMs)
 
+	const measurements: Meas[] = d.measurements.map((x) => ({ ...x.data, uuid: x.uuid, dateMs: Date.parse(x.data.date) })).sort((a, b) => a.dateMs - b.dateMs)
+
 	const settings: Record<string, unknown> = { ...SETTING_DEFAULTS, availablePlates: [...SETTING_DEFAULTS.availablePlates] }
 	for (const s of d.settings) settings[s.uuid] = s.data.value
 
 	return {
 		exercises, exById: new Map(exercises.map((e) => [e.uuid, e])), workouts, wkById: new Map(workouts.map((w) => [w.uuid, w])),
 		templates, tplById: new Map(templates.map((x) => [x.uuid, x])), programs,
-		bodyweights, settings: settings as unknown as Settings, hasData: d.exercises.length + d.workouts.length + d.records.length + d.bodyweights.length > 0,
+		bodyweights, measurements, settings: settings as unknown as Settings, hasData: d.exercises.length + d.workouts.length + d.records.length + d.bodyweights.length > 0,
 	}
 }
 

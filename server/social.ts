@@ -4,7 +4,8 @@
 
 import { limbsOf, lineArm, oneRepMaxFor } from '../common/domain.ts'
 import { split, type LiveDoc } from '../common/docs.ts'
-import { setVolume, weeklyStreak } from '../common/stats.ts'
+import { weeklyStreak } from '../common/stats.ts'
+import { bodyWeightOn, volumeOf } from '../common/volume.ts'
 
 /** Il migliore di un esercizio: l'1RM stimato più alto fra le serie vere e i massimali scritti a mano. */
 export interface Best { oneRm: number; weight: number; reps: number; date: number }
@@ -82,14 +83,22 @@ export interface Activity { volume30: number; sessions30: number; streak: number
 
 export function activityOf(docs: LiveDoc[], now = Date.now()): Activity {
   const d = split(docs)
-  const volumeOf = new Map<string, number>()
+  const perWorkout = new Map<string, number>()
   // le serie di esercizi nascosti o archiviati non escono: il volume non deve tradirli
   const visible = new Set(d.exercises.filter(shown).map((e) => e.uuid))
-  for (const s of d.sets) if (!s.data.isWarmup && visible.has(s.data.exercise ?? "")) volumeOf.set(s.data.workout, (volumeOf.get(s.data.workout) ?? 0) + setVolume(s.data))
+  // il peso corporeo entra nel volume come nell'app (common/volume.ts) ma resta qui: agli amici arriva solo il totale
+  const weighIns = d.bodyweights.map((b) => ({ date: Date.parse(b.data.date), weight: b.data.weight }))
+  const measures = new Map(d.exercises.map((e) => [e.uuid, e.data.measure]))
+  const bodyOf = new Map(d.workouts.map((w) => [w.uuid, bodyWeightOn(weighIns, Date.parse(w.data.date))]))
+  for (const s of d.sets) {
+    if (s.data.isWarmup || !visible.has(s.data.exercise ?? '')) continue
+    const kg = volumeOf(s.data, measures.get(s.data.exercise!), bodyOf.get(s.data.workout) ?? null)
+    perWorkout.set(s.data.workout, (perWorkout.get(s.data.workout) ?? 0) + kg)
+  }
   const done = d.workouts.filter((w) => w.data.endedAt).map((w) => ({ uuid: w.uuid, date: Date.parse(w.data.date) }))
   const recent = done.filter((w) => w.date >= now - 30 * 86_400_000)
   return {
-    volume30: recent.reduce((v, w) => v + (volumeOf.get(w.uuid) ?? 0), 0),
+    volume30: recent.reduce((v, w) => v + (perWorkout.get(w.uuid) ?? 0), 0),
     sessions30: recent.length,
     streak: weeklyStreak(done, now),
     last: done.reduce<number | null>((a, w) => (a === null || w.date > a ? w.date : a), null),

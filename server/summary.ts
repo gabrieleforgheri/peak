@@ -3,7 +3,8 @@
 
 import { split, type LiveDoc } from '../common/docs.ts'
 import { deriveRecords } from '../common/records.ts'
-import { sessionCount, weeklyStreak, workoutVolume } from '../common/stats.ts'
+import { sessionCount, weeklyStreak } from '../common/stats.ts'
+import { sessionVolume } from '../common/volume.ts'
 
 const DAY = 86_400_000
 
@@ -36,6 +37,10 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
     sets: sets.filter((s) => s.workout === w.uuid),
   })).sort((a, b) => b.date - a.date)
   const stat = finished.map((w) => ({ date: w.date, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) }))
+
+  // il volume usa il peso corporeo del giorno solo per gli esercizi con tipo di misura reps/weighted/assisted (common/volume.ts)
+  const weighIns = d.bodyweights.map((b) => ({ date: Date.parse(b.data.date), weight: b.data.weight }))
+  const workoutVolume = (w: (typeof stat)[number]) => sessionVolume(w, (e) => measures.get(e), weighIns)
 
   const all = [...manual.map((r) => ({ ...r, auto: false })), ...auto.map((r) => ({ ...r, auto: true }))].filter((r) => !r.singleArm)
   const last = finished[0]
