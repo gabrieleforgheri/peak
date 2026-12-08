@@ -1,0 +1,228 @@
+// Il fuso va fissato prima di qualsiasi Date: giorni e settimane sono locali (vedi statistics.ts) e i vettori sono scritti per Roma.
+process.env.TZ = 'Europe/Rome'
+
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { test } from 'node:test'
+import {
+  equipmentAllows, generateProgram, isCompoundMovement, MAX_WEEKLY_SETS, movementOf, splitFor, TARGET_SETS,
+  type CoachAnswers, type DayKind, type GeneratedProgram,
+} from './coach.ts'
+import type { CatalogEntry } from './catalog.ts'
+import { EQUIPMENT, type Equipment } from './docs.ts'
+import type { Muscle } from './muscle-info.ts'
+import {
+  estimateMinutes, isTimed, PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramDay, type ProgramItem, type ProgramLevel,
+} from './programs.ts'
+import { setsByMuscle } from './stats.ts'
+
+const CATALOG = JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url), 'utf8')) as CatalogEntry[]
+const byId = new Map(CATALOG.map((e) => [e.id, e]))
+const entry = (id: string): CatalogEntry => byId.get(id)!
+const FIXTURE = new URL('./fixtures/coach.json', import.meta.url)
+
+const GYM: Equipment[] = [...EQUIPMENT]
+const answers = (a: Partial<CoachAnswers> = {}): CoachAnswers => ({ level: 'intermediate', goal: 'muscle', equipment: GYM, days: 4, minutes: 60, focus: [], ...a })
+
+// ---- la forma di un programma, in compatto (per la fixture e per leggere i fallimenti) ---------------------------------
+
+interface CompactItem { catalog: string; warmup: number; sets: number; reps?: [number, number]; seconds?: number; rest: number }
+const compact = (it: ProgramItem): CompactItem => {
+  const work = it.rows.filter((r) => r.type !== 'warmup')
+  return {
+    catalog: it.catalog, warmup: it.rows.length - work.length, sets: work.length, rest: it.rest!,
+    ...(work[0]!.seconds !== undefined ? { seconds: work[0]!.seconds } : { reps: [work[0]!.repsMin, work[0]!.repsMax] as [number, number] }),
+  }
+}
+const expand = (c: CompactItem): ProgramItem => ({
+  catalog: c.catalog, rest: c.rest,
+  rows: [
+    ...Array.from({ length: c.warmup }, () => ({ type: 'warmup' as const, repsMin: 8, repsMax: 8 })),
+    ...Array.from({ length: c.sets }, () => (c.seconds !== undefined ? { type: 'normal' as const, repsMin: 0, repsMax: 0, seconds: c.seconds } : { type: 'normal' as const, repsMin: c.reps![0], repsMax: c.reps![1] })),
+  ],
+})
+const compactProgram = (p: GeneratedProgram) => ({
+  split: p.split, kinds: p.kinds, daysPerWeek: p.daysPerWeek, name: { it: p.it.name, en: p.en.name }, minutes: p.minutes, weeklySets: p.weeklySets,
+  days: p.days.map((d) => ({ it: d.it, en: d.en, icon: d.icon, items: d.items.map(compact) })),
+})
+
+// ---- fixture ----------------------------------------------------------------------------------------------------------------
+
+interface Fx {
+  generate: { name: string; answers: CoachAnswers; owned: string[]; expected: ReturnType<typeof compactProgram> }[]
+}
+
+
+const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateTo?: number }[] = [
+  { name: 'principiante, forma fisica, 3 giorni, solo manubri, 45 minuti', answers: answers({ level: 'beginner', goal: 'fitness', equipment: ['dumbbell'], days: 3, minutes: 45 }) },
+  { name: 'intermedio, massa, 4 giorni, palestra completa, 60 minuti, bicipiti da curare', answers: answers({ focus: ['biceps'] }) },
+  { name: 'avanzato, forza, 3 giorni, 90 minuti, quadricipiti da curare', answers: answers({ level: 'advanced', goal: 'strength', days: 3, minutes: 90, focus: ['quadriceps'] }) },
+  { name: 'principiante, massa, 2 giorni, palestra, 40 minuti', answers: answers({ level: 'beginner', days: 2, minutes: 40 }) },
+  { name: 'intermedio, massa, 6 giorni, 75 minuti, con esercizi già tuoi', answers: answers({ days: 6, minutes: 75 }), owned: ['cable-curl-ez', 'squat-smith'] },
+  { name: 'principiante, forma fisica, 5 giorni, solo corpo libero, 30 minuti', answers: answers({ level: 'beginner', goal: 'fitness', equipment: [], days: 5, minutes: 30 }) },
+  { name: 'avanzato, massa, 7 giorni, 60 minuti, due esercizi esclusi', answers: answers({ level: 'advanced', days: 7, excluded: ['bench-press-barbell', 'squat-barbell'] }) },
+  { name: 'intermedio, forza, 1 giorno, 20 minuti', answers: answers({ goal: 'strength', days: 1, minutes: 20 }) },
+  { name: 'intermedio, massa, 3 giorni, elastici, 45 minuti, glutei e polpacci da curare', answers: answers({ equipment: ['band'], days: 3, minutes: 45, focus: ['gluteal', 'calves'] }) },
+  { name: 'intermedio, massa, 5 giorni, macchine e cavi, 60 minuti, addominali da curare', answers: answers({ equipment: ['machine', 'cable'], days: 5, focus: ['abs'] }) },
+]
+const build = (c: (typeof GENERATE)[number]): GeneratedProgram => generateProgram(c.answers, CATALOG, c.owned)
+
+const writeFixture = (): void => {
+  const fx: Fx = {
+    generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
+  }
+  writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
+}
+
+if (process.env.COACH_FIXTURE_WRITE) writeFixture()
+const fx: Fx = JSON.parse(readFileSync(FIXTURE, 'utf8'))
+
+// ---- invariante di ogni scheda --------------------------------------------------------------------------------------------
+
+function check(p: GeneratedProgram, a: CoachAnswers, tag: string): void {
+  const excluded = new Set(a.excluded ?? [])
+  assert.ok(p.days.length >= 1, `${tag}: nessun giorno`)
+  assert.equal(p.days.length, p.daysPerWeek, tag)
+  assert.equal(p.days.length, p.kinds.length, tag)
+  assert.ok(p.days.length <= a.days, tag)
+  const sets: { muscles: readonly string[]; isWarmup: boolean }[] = []
+  p.days.forEach((d: ProgramDay, i) => {
+    const dt = `${tag} / ${d.it}`
+    assert.ok(d.items.length >= 1 && d.items.length <= 9 + 1, dt)
+    const ids = d.items.map((it) => it.catalog)
+    assert.equal(new Set(ids).size, ids.length, `${dt}: esercizio doppio`)
+    const fams = d.items.map((it) => movementOf(it.catalog))
+    assert.equal(new Set(fams).size, fams.length, `${dt}: due esercizi quasi identici (${fams.join(', ')})`)
+    for (const it of d.items) {
+      const e = entry(it.catalog)
+      assert.ok(e, `${dt}: ${it.catalog} non è nel catalogo`)
+      assert.ok(equipmentAllows(a.equipment, e), `${dt}: ${it.catalog} (${e.equipment}) non è fra gli attrezzi`)
+      assert.ok(!excluded.has(it.catalog), `${dt}: ${it.catalog} è escluso`)
+      assert.ok(it.rest !== undefined && it.rest >= 0, dt)
+      assert.ok(it.rows.some((r) => r.type !== 'warmup') && it.rows.length <= 12, dt)
+      for (const r of it.rows) {
+        if (isTimed(e.measure)) assert.ok(r.seconds! > 0 && r.repsMax === 0, `${dt}: ${it.catalog} a tempo`)
+        else assert.ok(r.repsMin >= 1 && r.repsMax >= r.repsMin && r.seconds === undefined && !('weight' in r), `${dt}: ${it.catalog} righe`)
+      }
+      for (const r of it.rows) sets.push({ muscles: e.muscles, isWarmup: r.type === 'warmup' })
+    }
+    assert.ok(isCompoundMovement(d.items[0]!.catalog), `${dt}: il primo esercizio è ${d.items[0]!.catalog}, non un composto`)
+    const min = estimateMinutes(d)
+    assert.equal(min, p.minutes[i], dt)
+    assert.ok(min <= a.minutes + 5, `${dt}: ${min} minuti su ${a.minutes}`)
+  })
+  const weekly = setsByMuscle(sets)
+  assert.deepEqual(weekly, p.weeklySets, tag)
+  for (const [m, n] of Object.entries(weekly)) assert.ok(n <= MAX_WEEKLY_SETS, `${tag}: ${m} ${n} serie a settimana`)
+}
+
+// ---- 10.1 ------------------------------------------------------------------------------------------------------------------------
+
+test('coach: la griglia di tutte le risposte dà schede valide (giorni pieni, attrezzi giusti, niente doppioni, tempo, serie al massimo)', () => {
+  const sets: Equipment[][] = [GYM, ['dumbbell'], [], ['band'], ['machine', 'cable'], ['barbell', 'dumbbell']]
+  const focuses: Muscle[][] = [[], ['chest'], ['gluteal', 'calves'], ['abs', 'biceps', 'deltoids', 'upperBack']]
+  let n = 0
+  for (const level of PROGRAM_LEVELS) for (const goal of PROGRAM_GOALS) for (let days = 1; days <= 7; days++) {
+    sets.forEach((equipment, ei) => [20, 45, 75, 120].forEach((minutes, mi) => {
+      const a: CoachAnswers = { level, goal, equipment, days, minutes, focus: focuses[(ei + mi + days) % focuses.length]! }
+      const p = generateProgram(a, CATALOG)
+      check(p, a, `${level}/${goal}/${days}g/${equipment.join('+') || 'corpo libero'}/${minutes}m/${a.focus.join('+')}`)
+      assert.equal(p.days.length, days, 'nessun giorno perso')
+      n++
+    }))
+  }
+  assert.equal(n, 3 * 3 * 7 * 6 * 4)
+})
+
+test('coach: stesse risposte, stessa scheda; nessun ingresso modificato', () => {
+  const a = answers({ focus: ['chest'], excluded: ['bench-press-barbell'] })
+  const copy = structuredClone(a)
+  assert.deepEqual(generateProgram(a, CATALOG, ['dumbbell-curl']), generateProgram(structuredClone(a), CATALOG, ['dumbbell-curl']))
+  assert.deepEqual(a, copy)
+})
+
+test('coach: lo schema dei giorni dipende da giorni e livello', () => {
+  const k = (days: number, level: ProgramLevel): DayKind[] => splitFor(days, level)
+  assert.deepEqual(k(1, 'advanced'), ['full-a'])
+  assert.deepEqual(k(2, 'beginner'), ['full-a', 'full-b'])
+  assert.deepEqual(k(3, 'beginner'), ['full-a', 'full-b', 'full-c'])
+  assert.deepEqual(k(3, 'intermediate'), ['push', 'pull', 'legs'])
+  assert.deepEqual(k(4, 'beginner'), ['upper', 'lower', 'upper', 'lower'])
+  assert.deepEqual(k(5, 'advanced'), ['push', 'pull', 'legs', 'upper', 'lower'])
+  assert.deepEqual(k(6, 'intermediate'), ['push', 'pull', 'legs', 'push', 'pull', 'legs'])
+  assert.equal(k(7, 'advanced').length, 7)
+  assert.equal(generateProgram(answers({ days: 4 }), CATALOG).split, 'upper-lower')
+  assert.equal(generateProgram(answers({ days: 3 }), CATALOG).split, 'push-pull-legs')
+  assert.equal(generateProgram(answers({ days: 2 }), CATALOG).split, 'full-body')
+})
+
+test('coach: i muscoli da curare hanno più serie, e le serie restano nella fascia consigliata dove il tempo lo permette', () => {
+  const base = generateProgram(answers({ days: 4, minutes: 90 }), CATALOG)
+  for (const m of ['biceps', 'deltoids', 'gluteal'] as const) {
+    const cured = generateProgram(answers({ days: 4, minutes: 90, focus: [m] }), CATALOG)
+    assert.ok((cured.weeklySets[m] ?? 0) > (base.weeklySets[m] ?? 0), `${m}: ${cured.weeklySets[m]} contro ${base.weeklySets[m]}`)
+    assert.ok((cured.weeklySets[m] ?? 0) <= MAX_WEEKLY_SETS)
+  }
+  // un utente normale con tempo a sufficienza: i muscoli grandi stanno fra 10 e 20 serie
+  for (const days of [3, 4, 5, 6]) {
+    const p = generateProgram(answers({ days, minutes: 75 }), CATALOG)
+    for (const m of ['chest', 'upperBack', 'quadriceps', 'deltoids'] as const) assert.ok(p.weeklySets[m]! >= 9 && p.weeklySets[m]! <= MAX_WEEKLY_SETS, `${days} giorni: ${m} ${p.weeklySets[m]}`)
+  }
+  assert.ok(TARGET_SETS.beginner >= 10 && TARGET_SETS.advanced + 4 <= MAX_WEEKLY_SETS)
+})
+
+test('coach: solo gli attrezzi che hai, mai gli esclusi, a parità ciò che hai già', () => {
+  const dumbbell = generateProgram(answers({ equipment: ['dumbbell'], days: 3 }), CATALOG)
+  for (const d of dumbbell.days) for (const it of d.items) assert.ok(['dumbbell', 'bodyweight'].includes(entry(it.catalog).equipment!), it.catalog)
+  const ex = generateProgram(answers({ excluded: ['bench-press-barbell', 'squat-barbell'] }), CATALOG)
+  assert.ok(!ex.days.some((d) => d.items.some((it) => it.catalog === 'bench-press-barbell' || it.catalog === 'squat-barbell')))
+  const plain = generateProgram(answers(), CATALOG), mine = generateProgram(answers(), CATALOG, ['cable-curl-ez'])
+  const firstCurl = (p: GeneratedProgram) => p.days[0]!.items.find((it) => movementOf(it.catalog) === 'curl')!.catalog
+  assert.equal(firstCurl(plain), 'cable-curl')
+  assert.equal(firstCurl(mine), 'cable-curl-ez') // a parità di famiglia e attrezzo, quello che hai già viene prima
+  // ma ciò che hai già non vince su un attrezzo che il tuo programma non preferisce: il bilanciere resta il principale
+  assert.equal(generateProgram(answers(), CATALOG, ['bench-press-dumbbell']).days[0]!.items[0]!.catalog, 'bench-press-barbell')
+})
+
+test('coach: i principianti partono dalle macchine, la forza dal bilanciere', () => {
+  assert.equal(entry(generateProgram(answers({ level: 'beginner', goal: 'fitness', days: 2 }), CATALOG).days[0]!.items[0]!.catalog).equipment, 'machine')
+  assert.equal(entry(generateProgram(answers({ level: 'beginner', goal: 'muscle', days: 4 }), CATALOG).days[0]!.items[0]!.catalog).equipment, 'machine')
+  assert.equal(generateProgram(answers({ level: 'advanced', goal: 'strength', days: 3 }), CATALOG).days[0]!.items[0]!.catalog, 'bench-press-barbell')
+})
+
+test('coach: ogni giorno sta nei minuti, anche con solo venti minuti', () => {
+  for (const level of PROGRAM_LEVELS) for (const goal of PROGRAM_GOALS) {
+    const p = generateProgram({ level, goal, equipment: GYM, days: 5, minutes: 20, focus: ['chest'] }, CATALOG)
+    for (const m of p.minutes) assert.ok(m <= 20, `${level}/${goal}: ${m}`)
+  }
+})
+
+test('coach: «forma fisica» chiude con un po\' di cardio a tempo, solo se i minuti bastano', () => {
+  const long = generateProgram(answers({ goal: 'fitness', days: 3, minutes: 60 }), CATALOG)
+  assert.ok(long.days.every((d) => entry(d.items.at(-1)!.catalog).equipment === 'cardio' && d.items.at(-1)!.rows[0]!.seconds === 600))
+  const short = generateProgram(answers({ goal: 'fitness', days: 3, minutes: 30 }), CATALOG)
+  assert.ok(short.days.every((d) => d.items.every((it) => entry(it.catalog).equipment !== 'cardio')))
+  assert.ok(generateProgram(answers({ goal: 'muscle', days: 3 }), CATALOG).days.every((d) => d.items.every((it) => entry(it.catalog).equipment !== 'cardio')))
+})
+
+test('coach: gli esercizi nello stesso giorno sono di famiglie diverse; le voci simili stanno nella stessa famiglia', () => {
+  assert.equal(movementOf('bench-press-barbell'), movementOf('bench-press-dumbbell'))
+  assert.notEqual(movementOf('bench-press-barbell'), movementOf('incline-bench-press-barbell'))
+  assert.equal(movementOf('lat-pulldown'), movementOf('pull-up'))
+  assert.equal(movementOf('shoulder-press-machine'), movementOf('overhead-press-barbell'))
+  assert.equal(movementOf('sled-push'), 'sled-push') // senza regola: l'id
+  assert.ok(isCompoundMovement('squat-barbell') && !isCompoundMovement('lateral-raise'))
+  for (const e of CATALOG) assert.ok(movementOf(e.id).length > 0, e.id)
+})
+
+test('coach: le schede della fixture (da leggere come specifica per Swift)', () => {
+  assert.equal(fx.generate.length, GENERATE.length)
+  fx.generate.forEach((c, i) => {
+    const p = build(GENERATE[i]!)
+    assert.deepEqual(compactProgram(p), c.expected, c.name)
+    check(p, c.answers, c.name)
+    // la forma compatta è la stessa dei programmi pronti
+    assert.deepEqual(p.days.map((d) => d.items), c.expected.days.map((d) => d.items.map(expand)), c.name)
+  })
+})
+
