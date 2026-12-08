@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  KEEP_IF_ABSENT, KINDS, KINDS_FORMATO_2, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc,
+  KEEP_IF_ABSENT, KINDS, KINDS_FORMATO_2, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc, type SetDoc, type WorkoutDoc,
   type MuscleGroup,
 } from '../common/docs.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -31,6 +31,8 @@ CREATE INDEX IF NOT EXISTS docs_rev ON docs(user_id, rev);
 CREATE TABLE IF NOT EXISTS photos (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, sha TEXT NOT NULL, data BLOB NOT NULL,
   created_at INTEGER NOT NULL, UNIQUE(user_id, sha));
+-- le serie di un allenamento (feed e dettaglio degli amici): indice sull'espressione JSON, solo sulle serie vive
+CREATE INDEX IF NOT EXISTS docs_set_wk ON docs(user_id, json_extract(data, '$.workout')) WHERE kind = 'set' AND deleted = 0;
 CREATE TABLE IF NOT EXISTS push_subs (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, due_at INTEGER);
 CREATE TABLE IF NOT EXISTS friends (
@@ -105,6 +107,16 @@ export function openStore(dataDir: string) {
       SELECT 1 FROM docs d WHERE d.user_id = photos.user_id AND d.deleted = 0
       AND (json_extract(d.data, '$.photo') = photos.sha
         OR (d.kind = 'workout' AND EXISTS (SELECT 1 FROM json_each(d.data, '$.photos') j WHERE j.value = photos.sha))))`),
+    // gli allenamenti che un amico può vedere: finiti e con visibilità 'friends' (si legge per chiave primaria: gli allenamenti di un utente sono poche centinaia).
+    // Ordine: data, poi uuid, dal più recente. ?2 = data del cursore ('' = dall'inizio), ?3 = uuid-limite (vedi workoutsOf)
+    friendWorkouts: db.prepare(`SELECT uuid, data FROM docs WHERE user_id = ?1 AND kind = 'workout' AND deleted = 0
+      AND json_extract(data, '$.visibility') = 'friends' AND json_extract(data, '$.endedAt') IS NOT NULL
+      AND (?2 = '' OR json_extract(data, '$.date') < ?2 OR (json_extract(data, '$.date') = ?2 AND uuid < ?3))
+      ORDER BY json_extract(data, '$.date') DESC, uuid DESC LIMIT ?4`),
+    friendWorkout: db.prepare(`SELECT data FROM docs WHERE user_id = ? AND kind = 'workout' AND uuid = ? AND deleted = 0
+      AND json_extract(data, '$.visibility') = 'friends' AND json_extract(data, '$.endedAt') IS NOT NULL`),
+    setsOfWorkout: db.prepare(`SELECT uuid, data FROM docs WHERE user_id = ? AND kind = 'set' AND deleted = 0 AND json_extract(data, '$.workout') = ?`),
+    docsOfKind: db.prepare('SELECT uuid, data FROM docs WHERE user_id = ? AND kind = ? AND deleted = 0'),
     allUsers: db.prepare('SELECT * FROM users'),
     delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     delUserDevices: db.prepare('DELETE FROM devices WHERE user_id = ?'),
@@ -372,6 +384,31 @@ export function openStore(dataDir: string) {
         db.exec('PRAGMA user_version = 2')
       })
       return rows.length + blank.length
+    },
+
+    /**
+     * Gli allenamenti di `owner` che i suoi amici possono vedere (finiti, visibilità 'friends'), dal più recente. Non controlla
+     * l'amicizia: chi chiama l'ha già fatto. `after`: il cursore del feed (data, proprietario, uuid): restano quelli che lo seguono
+     * nell'ordine (data, proprietario, uuid) decrescente.
+     */
+    workoutsOf(owner: number, limit: number, after?: { date: string; owner: number; uuid: string }): { uuid: string; data: WorkoutDoc }[] {
+      const bound = !after ? '' : after.owner === owner ? after.uuid : after.owner > owner ? '\uffff' : ''
+      return (q.friendWorkouts.all(owner, after?.date ?? '', bound, limit) as { uuid: string; data: string }[]).map((r) => ({ uuid: r.uuid, data: JSON.parse(r.data) as WorkoutDoc }))
+    },
+    /** Un solo allenamento, se è visibile agli amici (finito, 'friends', vivo). Altrimenti null. */
+    friendWorkout(owner: number, uuid: string): WorkoutDoc | null {
+      const r = q.friendWorkout.get(owner, uuid) as { data: string } | undefined
+      return r ? (JSON.parse(r.data) as WorkoutDoc) : null
+    },
+    setsOfWorkout: (owner: number, uuid: string) =>
+      (q.setsOfWorkout.all(owner, uuid) as { uuid: string; data: string }[]).map((r) => ({ kind: 'set' as const, uuid: r.uuid, data: JSON.parse(r.data) as SetDoc })),
+    /** I documenti vivi di un tipo di un utente (senza `upgradeDoc`: servono solo i campi che ci sono sempre). */
+    docsOfKind: <K extends Kind>(owner: number, kind: K) =>
+      (q.docsOfKind.all(owner, kind) as { uuid: string; data: string }[]).map((r) => ({ kind, uuid: r.uuid, data: upgradeDoc(kind, JSON.parse(r.data)) as DocDataMap[K] }) as LiveDoc<K>),
+    /** Il valore di un'impostazione dell'utente, o `undefined` se non l'ha mai toccata. */
+    setting(owner: number, key: string): unknown {
+      const r = q.getDoc.get(owner, 'setting', key) as { data: string | null; deleted: number } | undefined
+      return r && !r.deleted && r.data ? (JSON.parse(r.data) as { value: unknown }).value : undefined
     },
 
     live(userId: number): LiveDoc[] {

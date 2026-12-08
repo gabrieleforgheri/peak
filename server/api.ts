@@ -10,6 +10,7 @@ import { endpointOk, type Push } from './push.ts'
 import { HttpError, readBody, readJson, sendJson, SECURITY_HEADERS } from './http.ts'
 import type { Person, Store, WireDoc } from './store.ts'
 import { activityOf, bestByCatalog, sharedView } from './social.ts'
+import { createSocialApi } from './api-social.ts'
 
 const MAX_SYNC_BODY = 4_000_000
 const MAX_SYNC_DOCS = 1000
@@ -18,6 +19,7 @@ const MAX_PHOTO = 1_000_000
 const MAX_PHOTOS_PER_USER = 500
 
 export function createApi(store: Store, auth: Auth, push: Push, commit: () => string) {
+  const social = createSocialApi(store)
   /** Gestisce /api/*. Restituisce false se il percorso non è suo. */
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
     if (!path.startsWith('/api/')) return false
@@ -200,6 +202,8 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
       sendJson(res, 200, { ok: true })
       return true
     }
+
+    if (await social(req, res, path, query, user)) return true
 
     throw new HttpError(404, 'non trovato')
   }
