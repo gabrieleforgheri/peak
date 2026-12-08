@@ -266,7 +266,7 @@ function phase0(): BackupFile {
   return {
     version: 1, exportedAt: '2026-10-07T16:54:28Z',
     exercises: [
-      { uuid: U(1), name: 'Corsa', muscleGroup: 'gambe', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'distanceDuration', records: [] },
+      { uuid: U(1), name: 'Corsa', muscleGroup: 'gambe', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'distanceDuration', isCustom: true, equipment: 'other', records: [] },
       { uuid: U(2), name: 'Plank', muscleGroup: 'core', notes: '', incrementStep: 1, sortIndex: 1, isArchived: false, createdAt: '2026-09-01T08:00:00Z', measure: 'duration', records: [] },
       { uuid: U(3), name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 2, isArchived: false, createdAt: '2026-09-01T08:00:00Z', restOff: true, records: [] },
     ],
@@ -287,6 +287,7 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     const live = s.live(uid)
     const ex = (n: number) => live.find((d) => d.uuid === U(n))!.data as Record<string, any>
     assert.deepEqual([ex(1).measure, ex(2).measure, 'measure' in ex(3)], ['distanceDuration', 'duration', false])
+    assert.deepEqual([ex(1).equipment, 'equipment' in ex(2)], ['other', false])
     assert.deepEqual(['type', 'seconds', 'distance'].map((k) => ex(20)[k]), [undefined, 300, 1000.5])
     assert.deepEqual([ex(3).restOff, 'restOff' in ex(1)], [true, false])
     assert.equal(ex(22).type, 'drop')
@@ -300,6 +301,7 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     assert.ok(!text.includes('null'), 'niente null: i valori di base si omettono')
     assert.deepEqual(out.workouts[0].sets.map((x) => [x.type, x.seconds, x.distance]), [[undefined, 300, 1000.5], [undefined, 60, undefined], ['drop', undefined, undefined]])
     assert.deepEqual(out.exercises.map((e) => e.measure), ['distanceDuration', 'duration', undefined])
+    assert.deepEqual(out.exercises.map((e) => e.equipment), ['other', undefined, undefined])
     // i record automatici dei tipi a durata e distanza portano i loro numeri
     assert.deepEqual(out.exercises[0].records.map((r) => [r.isEstimated, r.seconds, r.distance]), [[true, 300, 1000.5]])
     assert.deepEqual(out.exercises[1].records.map((r) => [r.isEstimated, r.seconds]), [[true, 60]])
@@ -329,14 +331,14 @@ test('backup: un file senza i campi nuovi si importa con i valori di base, e non
     file.workouts[0].plan = file.templates[0].items
     s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
     const text = JSON.stringify(s.live(uid))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!text.includes(k), k)
+    for (const k of ['measure', 'equipment', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!text.includes(k), k)
     for (const d of s.live(uid)) {
       const o = d.data as unknown as Record<string, unknown>
-      for (const k of ['measure', 'seconds', 'distance', 'type']) assert.ok(!(k in o), `${d.kind}.${k}`)
+      for (const k of ['measure', 'equipment', 'seconds', 'distance', 'type']) assert.ok(!(k in o), `${d.kind}.${k}`)
       if (d.kind === 'template') assert.deepEqual(o.items, [{ exercise: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }])
     }
     const out = serializeBackup(exportBackup(s.live(uid), photoOf(s, uid), 0))
-    for (const k of ['measure', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!out.includes(k), k)
+    for (const k of ['measure', 'equipment', 'seconds', 'distance', '"type"', '"rows"', '"rest"', 'superset', 'today', 'restOff']) assert.ok(!out.includes(k), k)
   } finally { done() }
 })
 
@@ -346,7 +348,7 @@ test('backup: valori nuovi fuori scala si riportano nei limiti, un id ripetuto n
   items[0].rows = [row(1, { repsMax: 99999 }), row(1, { type: 'boh', seconds: 999999, distance: -4 })] as never
   items[0].rest = 99999; items[0].superset = 99; items[0].note = 'x'.repeat(900)
   file.workouts[0].sets[2].type = 'nuovo'; file.workouts[0].sets[0].seconds = -5
-  file.exercises[2].measure = 'altro'
+  file.exercises[2].measure = 'altro'; file.exercises[2].equipment = 'altro'
   const plan = planImport(parse(file), [], 'sostituisci')
   assert.equal(plan.scartati, 0)
   const w = plan.put.find((p) => p.kind === 'workout')!.data as { plan: Record<string, any>[] }
@@ -357,7 +359,7 @@ test('backup: valori nuovi fuori scala si riportano nei limiti, un id ripetuto n
   const sets = plan.put.filter((p) => p.kind === 'set').map((p) => p.data as Record<string, any>)
   assert.ok(!('type' in sets.find((x) => x.reps === 5)!))
   assert.equal(sets.find((x) => x.seconds === 0)?.seconds, 0)
-  assert.ok(!('measure' in (plan.put.find((p) => p.uuid === U(3))!.data as object)))
+  assert.ok(!('measure' in (plan.put.find((p) => p.uuid === U(3))!.data as object)) && !('equipment' in (plan.put.find((p) => p.uuid === U(3))!.data as object)))
 })
 
 test('backup: importare in «unisci» non toglie i campi nuovi all\'esercizio che c\'è già', () => {

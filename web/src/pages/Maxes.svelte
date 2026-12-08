@@ -99,7 +99,7 @@
 	{/if}
 </main>
 
-{#if creating}<ExerciseEditor onclose={() => (creating = false)} onsaved={(id) => go(`macchinari/${id}`)} />{/if}
+{#if creating}<ExerciseEditor stats onclose={() => (creating = false)} onsaved={(id) => go(`macchinari/${id}`)} />{/if}
 {#if menu}
 	<Sheet title={menu.name} onclose={() => (menu = null)}>
 		<div class="stack">

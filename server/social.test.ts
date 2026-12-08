@@ -259,3 +259,18 @@ test('sesso e anno di nascita (livello di forza) non arrivano mai agli amici: pr
     assert.ok(!/sex|birthYear|1987/.test(body), `${path} non deve contenere sesso o anno di nascita`)
   }
 })
+
+test('l\'allenatore (coach) e gli esercizi esclusi non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {
+  const wes = login('wes'), xia = login('xia')
+  befriend(wes, xia)
+  await train(xia, 42, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 5, 2)
+  await train(wes, 43, { name: 'Panca', catalog: 'bench-press-barbell' }, 90, 5, 2)
+  const t = Date.now()
+  const coach = { program: 'A0000000-0000-4000-8000-0000000000C0', level: 'advanced', goal: 'strength', equipment: ['barbell'], days: 3, minutes: 90, focus: ['quadriceps'], deload: true, startedAt: '2026-01-05T09:00:00Z' }
+  const settings = [['coach', coach], ['excludedExercises', ['segreto-escluso']]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
+  assert.deepEqual(((await (await call('/api/sync', xia.h, { body: { docs: settings, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
+  for (const path of [`/api/amici/${xia.user.id}`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell']) {
+    const body = await (await call(path, wes.h)).text()
+    assert.ok(!/coach|excludedExercises|segreto-escluso|A0000000-0000-4000-8000-0000000000C0|deload/.test(body), `${path} non deve contenere l'allenatore`)
+  }
+})

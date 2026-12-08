@@ -63,3 +63,14 @@ export function zoomFor(active: readonly Muscle[], view: View): Box {
 
 /** Il gruppo di un muscolo, per il colore: ogni muscolo ha il colore del suo gruppo. */
 export const groupOf = (m: Muscle) => MUSCLE_INFO[m].group
+
+// ---- i muscoli di un esercizio personalizzato: il primo è il principale, gli altri sono secondari ----
+// Chi non tocca i muscoli non cambia nulla: l'ordine di un esercizio già salvato resta com'è finché non lo modifichi.
+
+/** Tocco in modalità «principale»: `m` passa in testa (il vecchio principale resta fra i secondari); se lo è già, si toglie. */
+export const withPrimary = (muscles: readonly Muscle[], m: Muscle): Muscle[] =>
+  muscles[0] === m ? muscles.slice(1) : [m, ...muscles.filter((x) => x !== m)]
+
+/** Tocco in modalità «secondari»: `m` entra in coda o esce; il principale non si toglie da qui. */
+export const withSecondary = (muscles: readonly Muscle[], m: Muscle): Muscle[] =>
+  muscles[0] === m ? [...muscles] : muscles.includes(m) ? muscles.filter((x) => x !== m) : [...muscles, m]

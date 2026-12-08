@@ -2,9 +2,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import type { CatalogEntry } from './catalog.ts'
-import { isTemplateIcon } from './docs.ts'
+import { cleanItems, isTemplateIcon, newUuid } from './docs.ts'
 import {
-  allowedIn, estimateMinutes, isTimed, parsePrograms, PROGRAM_CATEGORIES, PROGRAM_EQUIPMENT, PROGRAM_GOALS, PROGRAM_LEVELS, ROW_TYPES,
+  allowedIn, estimateMinutes, isTimed, parsePrograms, programDayItems, PROGRAM_CATEGORIES, PROGRAM_EQUIPMENT, PROGRAM_GOALS, PROGRAM_LEVELS, ROW_TYPES,
 } from './programs.ts'
 import { setsByMuscle } from './stats.ts'
 
@@ -120,4 +120,26 @@ test('estimateMinutes: serie, recuperi, superset (un recupero per giro)', () => 
   assert.equal(estimateMinutes(day([{ catalog: 'a', rows: rows(3), rest: 60, superset: 1 }, { catalog: 'b', rows: rows(3), rest: 60, superset: 1 }])), 7)
   // a tempo: 2 serie da 120 s con 30 s di recupero = 5 minuti
   assert.equal(estimateMinutes(day([{ catalog: 'a', rows: [{ type: 'normal', repsMin: 0, repsMax: 0, seconds: 120 }, { type: 'normal', repsMin: 0, repsMax: 0, seconds: 120 }], rest: 30 }])), 5)
+})
+
+test('programDayItems: un giorno diventa righe di scheda con serie previste, dalla fixture; cleanItems le accetta', () => {
+  const fx = JSON.parse(readFileSync(new URL('./fixtures/programs-save.json', import.meta.url), 'utf8'))
+  for (const lang of ['it', 'en'] as const) {
+    let n = 0
+    const items = programDayItems(fx.giorno, (c) => fx.esercizi[c], lang, () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`)
+    assert.deepEqual(items, fx.atteso[lang], lang)
+    assert.deepEqual(cleanItems(items), items, `${lang}: parseDoc le lascia come sono`)
+  }
+})
+
+test('programDayItems: ogni giorno di ogni programma ha serie previste con id tutti diversi e senza pesi', () => {
+  for (const p of PROGRAMS) for (const d of p.days) {
+    const items = programDayItems(d, (c) => c, 'it', newUuid)
+    assert.equal(items.length, d.items.length)
+    const ids = items.flatMap((i) => i.rows!.map((r) => r.id))
+    assert.equal(new Set(ids).size, ids.length, `${p.id} / ${d.it}`)
+    assert.ok(items.every((i) => i.weight === null && i.rows!.every((r) => r.weight === null)), `${p.id} / ${d.it}`)
+    // la nota nella lingua giusta, e solo dove c'è
+    assert.deepEqual(items.map((i) => i.note), d.items.map((i) => i.note?.it))
+  }
 })

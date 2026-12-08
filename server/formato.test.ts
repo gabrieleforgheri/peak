@@ -41,6 +41,10 @@ test('un client nuovo scrive i campi nuovi, e senza il campo li cancella', () =>
   assert.equal(stored('exercise', U(11)).data!.measure, 'duration')
   send([doc('exercise', U(11), ex, T0 + 1)], 2)
   assert.ok(!('measure' in stored('exercise', U(11)).data!))
+  send([doc('exercise', U(13), { ...ex, equipment: 'band' }, T0)], 2)
+  assert.equal(stored('exercise', U(13)).data!.equipment, 'band')
+  send([doc('exercise', U(13), ex, T0 + 1)], 2)
+  assert.ok(!('equipment' in stored('exercise', U(13)).data!))
   send([doc('template', U(12), { name: 'A', items: [plus(1)], createdAt: ex.createdAt }, T0)], 2)
   send([doc('template', U(12), { name: 'A', items: [item(1)], createdAt: ex.createdAt }, T0 + 1)], 2)
   assert.deepEqual(stored('template', U(12)).data!.items, [item(1)], 'campo assente = valore di base: righe, recupero, nota, superset spariscono')
@@ -53,6 +57,9 @@ test('un client vecchio che rimanda una serie o un esercizio non cancella i camp
   send([doc('exercise', U(21), { ...ex, measure: 'assisted' }, T0)], 2)
   send([doc('exercise', U(21), { ...ex, name: 'Trazioni 2' }, T0 + 1)])
   assert.deepEqual([stored('exercise', U(21)).data!.name, stored('exercise', U(21)).data!.measure], ['Trazioni 2', 'assisted'])
+  send([doc('exercise', U(22), { ...ex, equipment: 'cable' }, T0)], 2)
+  send([doc('exercise', U(22), { ...ex, name: 'Trazioni 3' }, T0 + 1)])
+  assert.deepEqual([stored('exercise', U(22)).data!.name, stored('exercise', U(22)).data!.equipment], ['Trazioni 3', 'cable'])
 })
 
 test('formato non fidato: conta solo un intero >= 2', () => {
