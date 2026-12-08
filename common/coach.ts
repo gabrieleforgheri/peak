@@ -18,7 +18,7 @@
 //    dentro la fascia consigliata `RECOMMENDED_WEEKLY_SETS`, e comunque mai sopra il massimo; i muscoli da curare ne hanno di più;
 //  - il giorno sta nei minuti dati (`estimateMinutes`): prima si tolgono serie, poi il riscaldamento, poi gli esercizi in fondo.
 
-import { parseIso, type CoachSetting, type Equipment, type PlanRow, type TemplateItem } from './docs.ts'
+import { EQUIPMENT, parseIso, type CoachCardio, type CoachSetting, type Equipment, type PlanRow, type TemplateItem } from './docs.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { nextLoad, round2 } from './domain.ts'
 import { MUSCLES, type Muscle } from './muscle-info.ts'
@@ -51,14 +51,46 @@ export interface CoachAnswers {
   /** Il cardio in ogni giorno: nessuno, all'inizio o alla fine. Senza risposta vale la regola di prima (in fondo, solo per `fitness` da 45 minuti). */
   cardio?: CoachCardio
 }
-export const COACH_CARDIO = ['none', 'start', 'end'] as const
-export type CoachCardio = (typeof COACH_CARDIO)[number]
 
 export const MIN_DAYS = 1, MAX_DAYS = 7, MIN_MINUTES = 20, MAX_MINUTES = 120, MAX_FOCUS = 4
 /** Quante settimane dura un blocco: ogni sesta è di scarico (se acceso) e dopo l'ultima si cambiano gli accessori. */
 export const BLOCK_WEEKS = 6
 /** Le serie settimanali per muscolo che non si superano mai: il massimo della fascia consigliata. */
 export const MAX_WEEKLY_SETS = RECOMMENDED_WEEKLY_SETS[1]
+
+// ---- le scelte delle domande (come il Trainer di Hevy): uguali su iPhone e web, provate dalla fixture ----------------------------
+
+export type CoachPlace = 'large' | 'commercial' | 'garage' | 'home'
+/** Dove ti alleni: ogni posto è un profilo di attrezzi (poi si può ritoccare); il corpo libero c'è sempre. */
+export const COACH_PLACES: readonly { id: CoachPlace; equipment: readonly Equipment[] }[] = [
+  { id: 'large', equipment: EQUIPMENT.filter((e) => e !== 'bodyweight') },
+  { id: 'commercial', equipment: ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'cardio'] },
+  { id: 'garage', equipment: ['barbell', 'dumbbell', 'kettlebell', 'plates', 'band'] },
+  { id: 'home', equipment: ['dumbbell', 'kettlebell', 'band'] },
+]
+/** Il profilo che combacia con questi attrezzi (a parte l'ordine), o null se sono stati ritoccati. */
+export const placeOf = (equipment: readonly Equipment[]): CoachPlace | null =>
+  COACH_PLACES.find((p) => p.equipment.length === equipment.length && p.equipment.every((e) => equipment.includes(e)))?.id ?? null
+
+export type CoachFocusGroup = 'balanced' | 'core' | 'chest' | 'arms' | 'legs' | 'shoulders' | 'back'
+/** Il gruppo da curare di più (uno solo): i muscoli che diventano `focus`, al massimo `MAX_FOCUS`. Equilibrato = nessuno. */
+export const COACH_FOCUS_GROUPS: readonly { id: CoachFocusGroup; muscles: readonly Muscle[] }[] = [
+  { id: 'balanced', muscles: [] },
+  { id: 'core', muscles: ['abs', 'obliques'] },
+  { id: 'chest', muscles: ['chest'] },
+  { id: 'arms', muscles: ['biceps', 'triceps', 'forearm'] },
+  { id: 'legs', muscles: ['quadriceps', 'hamstring', 'gluteal', 'calves'] },
+  { id: 'shoulders', muscles: ['deltoids', 'trapezius'] },
+  { id: 'back', muscles: ['upperBack', 'lowerBack', 'trapezius'] },
+]
+/** Il gruppo che combacia con questi muscoli, o null se vengono da un'altra scelta (una scheda salvata prima). */
+export const focusGroupOf = (focus: readonly Muscle[]): CoachFocusGroup | null =>
+  COACH_FOCUS_GROUPS.find((g) => g.muscles.length === focus.length && g.muscles.every((m) => focus.includes(m)))?.id ?? null
+
+/** I giorni a settimana fra cui scegliere (il 7 resta valido nelle schede già salvate), la durata in minuti, e quelle consigliate. */
+export const COACH_DAY_OPTIONS = [1, 2, 3, 4, 5, 6] as const
+export const COACH_MINUTE_OPTIONS = [40, 60, 80] as const
+export const RECOMMENDED_DAYS = 3, RECOMMENDED_MINUTES = 60
 
 /** Le serie settimanali a cui punta la scheda per ogni muscolo, per livello (dentro la fascia consigliata, 10-20). I muscoli da curare: +4, al massimo 20. */
 export const TARGET_SETS: Record<ProgramLevel, number> = { beginner: 10, intermediate: 12, advanced: 14 }

@@ -63,9 +63,10 @@ enum Coach {
         var focus: [String]
         var deload = false
         var startedAt: Date
+        var cardio: Cardio?
 
         func answers(excluded: [String], block: Int = 0) -> Answers {
-            Answers(level: level, goal: goal, equipment: equipment, days: days, minutes: minutes, focus: focus, excluded: excluded, block: block)
+            Answers(level: level, goal: goal, equipment: equipment, days: days, minutes: minutes, focus: focus, excluded: excluded, block: block, cardio: cardio)
         }
     }
 
@@ -78,6 +79,37 @@ enum Coach {
     static var maxWeeklySets: Double { Statistics.recommendedWeeklySets.high }
     static let focusBonus = 4.0
     private static func targetSets(_ level: Level) -> Double { level == .beginner ? 10 : level == .intermediate ? 12 : 14 }
+
+    // MARK: - Le scelte delle domande (come il Trainer di Hevy; gemelle di `COACH_PLACES`... in common/coach.ts, provate dalla fixture)
+
+    enum Place: String, CaseIterable { case large, commercial, garage, home }
+    /// Dove ti alleni: ogni posto è un profilo di attrezzi (poi si può ritoccare); il corpo libero c'è sempre.
+    static let places: [(id: Place, equipment: [String])] = [
+        (.large, Equipment.all.filter { $0 != "bodyweight" }),
+        (.commercial, ["barbell", "dumbbell", "machine", "cable", "smith", "cardio"]),
+        (.garage, ["barbell", "dumbbell", "kettlebell", "plates", "band"]),
+        (.home, ["dumbbell", "kettlebell", "band"])
+    ]
+    /// Il profilo che combacia con questi attrezzi (a parte l'ordine), o nil se sono stati ritoccati.
+    static func place(of equipment: [String]) -> Place? {
+        places.first { Set($0.equipment) == Set(equipment) && $0.equipment.count == equipment.count }?.id
+    }
+
+    enum FocusGroup: String, CaseIterable { case balanced, core, chest, arms, legs, shoulders, back }
+    /// Il gruppo da curare di più (uno solo): i muscoli che diventano `focus`. Equilibrato = nessuno.
+    static let focusGroups: [(id: FocusGroup, muscles: [String])] = [
+        (.balanced, []), (.core, ["abs", "obliques"]), (.chest, ["chest"]), (.arms, ["biceps", "triceps", "forearm"]),
+        (.legs, ["quadriceps", "hamstring", "gluteal", "calves"]), (.shoulders, ["deltoids", "trapezius"]), (.back, ["upperBack", "lowerBack", "trapezius"])
+    ]
+    /// Il gruppo che combacia con questi muscoli, o nil se vengono da un'altra scelta (una scheda salvata prima).
+    static func focusGroup(of focus: [String]) -> FocusGroup? {
+        focusGroups.first { Set($0.muscles) == Set(focus) && $0.muscles.count == focus.count }?.id
+    }
+
+    /// I giorni a settimana fra cui scegliere (il 7 resta valido nelle schede già salvate), la durata in minuti, e quelle consigliate.
+    static let dayOptions = [1, 2, 3, 4, 5, 6]
+    static let minuteOptions = [40, 60, 80]
+    static let recommendedDays = 3, recommendedMinutes = 60
 
     // MARK: - Famiglie di movimento (dall'id; vale la prima regola che combacia, senza regola la famiglia è l'id)
 

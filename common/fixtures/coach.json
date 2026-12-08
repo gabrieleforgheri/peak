@@ -6345,5 +6345,225 @@
         "averageWeight": 0
       }
     }
-  ]
+  ],
+  "questions": {
+    "places": [
+      {
+        "id": "large",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "band",
+          "cardio",
+          "other"
+        ]
+      },
+      {
+        "id": "commercial",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "machine",
+          "cable",
+          "smith",
+          "cardio"
+        ]
+      },
+      {
+        "id": "garage",
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "plates",
+          "band"
+        ]
+      },
+      {
+        "id": "home",
+        "equipment": [
+          "dumbbell",
+          "kettlebell",
+          "band"
+        ]
+      }
+    ],
+    "focusGroups": [
+      {
+        "id": "balanced",
+        "muscles": []
+      },
+      {
+        "id": "core",
+        "muscles": [
+          "abs",
+          "obliques"
+        ]
+      },
+      {
+        "id": "chest",
+        "muscles": [
+          "chest"
+        ]
+      },
+      {
+        "id": "arms",
+        "muscles": [
+          "biceps",
+          "triceps",
+          "forearm"
+        ]
+      },
+      {
+        "id": "legs",
+        "muscles": [
+          "quadriceps",
+          "hamstring",
+          "gluteal",
+          "calves"
+        ]
+      },
+      {
+        "id": "shoulders",
+        "muscles": [
+          "deltoids",
+          "trapezius"
+        ]
+      },
+      {
+        "id": "back",
+        "muscles": [
+          "upperBack",
+          "lowerBack",
+          "trapezius"
+        ]
+      }
+    ],
+    "days": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "minutes": [
+      40,
+      60,
+      80
+    ],
+    "recommendedDays": 3,
+    "recommendedMinutes": 60,
+    "placeOf": [
+      {
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "band",
+          "cardio",
+          "other"
+        ],
+        "expected": "large"
+      },
+      {
+        "equipment": [
+          "cardio",
+          "smith",
+          "cable",
+          "machine",
+          "dumbbell",
+          "barbell"
+        ],
+        "expected": "commercial"
+      },
+      {
+        "equipment": [
+          "band",
+          "plates",
+          "kettlebell",
+          "dumbbell",
+          "barbell"
+        ],
+        "expected": "garage"
+      },
+      {
+        "equipment": [
+          "dumbbell",
+          "kettlebell",
+          "band"
+        ],
+        "expected": "home"
+      },
+      {
+        "equipment": [
+          "dumbbell"
+        ],
+        "expected": null
+      },
+      {
+        "equipment": [],
+        "expected": null
+      }
+    ],
+    "focusGroupOf": [
+      {
+        "focus": [],
+        "expected": "balanced"
+      },
+      {
+        "focus": [
+          "chest"
+        ],
+        "expected": "chest"
+      },
+      {
+        "focus": [
+          "triceps",
+          "forearm",
+          "biceps"
+        ],
+        "expected": "arms"
+      },
+      {
+        "focus": [
+          "quadriceps",
+          "hamstring",
+          "gluteal",
+          "calves"
+        ],
+        "expected": "legs"
+      },
+      {
+        "focus": [
+          "biceps"
+        ],
+        "expected": null
+      },
+      {
+        "focus": [
+          "trapezius",
+          "deltoids"
+        ],
+        "expected": "shoulders"
+      },
+      {
+        "focus": [
+          "abs",
+          "obliques",
+          "chest"
+        ],
+        "expected": null
+      }
+    ]
+  }
 }

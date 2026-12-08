@@ -11,6 +11,7 @@ import {
   loadStatus, type LoadStatus,
   coachReport,
   BLOCK_WEEKS, coachBlock, coachWeek, deloadPlan, deloadWeek, deloadWeight, rotate,
+  COACH_DAY_OPTIONS, COACH_FOCUS_GROUPS, COACH_MINUTE_OPTIONS, COACH_PLACES, focusGroupOf, placeOf, RECOMMENDED_DAYS, RECOMMENDED_MINUTES,
 } from './coach.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { EQUIPMENT, type Equipment } from './docs.ts'
@@ -62,6 +63,11 @@ interface Fx {
   deloadWeight: { weight: number; step: number; expected: number }[]
   deloadPlan: { name: string; plan: TemplateItem[]; steps: Record<string, number | null>; expected: TemplateItem[] }[]
   report: { name: string; weeklyGoal: number; focus: Muscle[]; now: string; expected: unknown }[]
+  questions: {
+    places: { id: string; equipment: string[] }[]; focusGroups: { id: string; muscles: string[] }[]
+    days: number[]; minutes: number[]; recommendedDays: number; recommendedMinutes: number
+    placeOf: { equipment: string[]; expected: string | null }[]; focusGroupOf: { focus: string[]; expected: string | null }[]
+  }
 }
 
 const A = 'A0000000-0000-4000-8000-000000000001', B = 'A0000000-0000-4000-8000-000000000002'
@@ -120,6 +126,12 @@ const WEEKS: { name: string; coach: { startedAt: string; deload: boolean } | nul
   { name: 'prima della data di partenza', coach: COACH, now: '2025-12-20T12:00:00Z' },
 ]
 
+const PLACE_OF: string[][] = [
+  ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'smith', 'plates', 'band', 'cardio', 'other'], // tutto
+  ['cardio', 'smith', 'cable', 'machine', 'dumbbell', 'barbell'], // palestra commerciale, in un altro ordine
+  ['band', 'plates', 'kettlebell', 'dumbbell', 'barbell'], ['dumbbell', 'kettlebell', 'band'], ['dumbbell'], [],
+]
+const FOCUS_GROUP_OF: string[][] = [[], ['chest'], ['triceps', 'forearm', 'biceps'], ['quadriceps', 'hamstring', 'gluteal', 'calves'], ['biceps'], ['trapezius', 'deltoids'], ['abs', 'obliques', 'chest']]
 const DELOAD_WEIGHT: [number, number][] = [[100, 2.5], [80, 2.5], [60, 5], [32.5, 2.5], [2.5, 5], [1.25, 2.5], [40, 0], [0, 2.5], [22, 1.25]]
 const C = 'A0000000-0000-4000-8000-000000000003'
 /** null nei passi = esercizio assistito: non si tocca. */
@@ -145,6 +157,11 @@ const writeFixture = (): void => {
     deloadWeight: DELOAD_WEIGHT.map(([weight, step]) => ({ weight, step, expected: deloadWeight(weight, step) })),
     deloadPlan: DELOAD_PLAN.map((c) => ({ ...c, expected: deloadPlan(c.plan, (id) => stepIn(c.steps, id)) })),
     report: REPORT.map((c) => ({ ...c, expected: coachReport(ds, { weeklyGoal: c.weeklyGoal, focus: c.focus, now: Date.parse(c.now) }) })),
+    questions: {
+      places: COACH_PLACES.map((p) => ({ id: p.id, equipment: [...p.equipment] })), focusGroups: COACH_FOCUS_GROUPS.map((g) => ({ id: g.id, muscles: [...g.muscles] })),
+      days: [...COACH_DAY_OPTIONS], minutes: [...COACH_MINUTE_OPTIONS], recommendedDays: RECOMMENDED_DAYS, recommendedMinutes: RECOMMENDED_MINUTES,
+      placeOf: PLACE_OF.map((equipment) => ({ equipment, expected: placeOf(equipment as Equipment[]) })), focusGroupOf: FOCUS_GROUP_OF.map((focus) => ({ focus, expected: focusGroupOf(focus as Muscle[]) })),
+    },
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
 }
@@ -416,4 +433,18 @@ test('coachReport: obiettivo, esercizi in crescita, serie per muscolo contro la 
   assert.deepEqual(empty.muscles, [])
   assert.equal(empty.averageWeight, 0)
   assert.deepEqual(empty.goal, { target: 4, done: 0, reached: false })
+})
+
+// ---- le scelte delle domande -----------------------------------------------------------------------------------------------------
+
+test('domande: posti, gruppi da curare, giorni e durate come nella fixture (la leggono anche l\'iPhone e il web)', () => {
+  const q = fx.questions
+  assert.deepEqual(q.places, COACH_PLACES.map((p) => ({ id: p.id, equipment: [...p.equipment] })))
+  assert.deepEqual(q.focusGroups, COACH_FOCUS_GROUPS.map((g) => ({ id: g.id, muscles: [...g.muscles] })))
+  assert.deepEqual([q.days, q.minutes, q.recommendedDays, q.recommendedMinutes], [[...COACH_DAY_OPTIONS], [...COACH_MINUTE_OPTIONS], RECOMMENDED_DAYS, RECOMMENDED_MINUTES])
+  for (const c of q.placeOf) assert.equal(placeOf(c.equipment as Equipment[]), c.expected, c.equipment.join())
+  for (const c of q.focusGroupOf) assert.equal(focusGroupOf(c.focus as Muscle[]), c.expected, c.focus.join())
+  assert.deepEqual(q.placeOf.map((c) => c.expected), ['large', 'commercial', 'garage', 'home', null, null])
+  for (const g of COACH_FOCUS_GROUPS) assert.ok(g.muscles.length <= 4, g.id)
+  for (const p of COACH_PLACES) assert.ok(!p.equipment.includes('bodyweight'), p.id)
 })

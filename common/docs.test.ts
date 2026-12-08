@@ -88,6 +88,9 @@ test('allenatore (coach): vuoto o completo, con intervalli stretti; le chiavi sc
   for (const b of bad) assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, ...b } }), { error: 'value' }, JSON.stringify(b))
   for (const missing of Object.keys(ok)) { const { [missing]: _x, ...rest } = ok as Record<string, unknown>; assert.deepEqual(parseDoc('setting', 'coach', { value: rest }), { error: 'value' }, missing) }
   for (const v of ['x', 1, [], undefined]) assert.deepEqual(parseDoc('setting', 'coach', { value: v }), { error: 'value' })
+  // il cardio è facoltativo (assente = la regola di prima), ma se c'è dev'essere uno dei tre
+  for (const cardio of ['none', 'start', 'end']) assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, cardio } }), { data: { value: { ...ok, program: 'A0000000-0000-4000-8000-000000000001', equipment: ['barbell', 'cable'], cardio } } })
+  for (const cardio of ['both', 1, null]) assert.deepEqual(parseDoc('setting', 'coach', { value: { ...ok, cardio } }), { error: 'value' }, String(cardio))
   for (const days of [1, 7]) for (const minutes of [20, 120]) assert.ok('data' in parseDoc('setting', 'coach', { value: { ...ok, days, minutes } }))
 })
 

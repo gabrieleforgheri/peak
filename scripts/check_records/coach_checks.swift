@@ -103,6 +103,13 @@ func runCoachChecks(days: String, programs: String, reports: String, coach: Stri
         ]
         check("allenatore: \(c["name"]!)", compact, c["expected"])
     }
+    let q = co["questions"] as! [String: Any]
+    check("domande: posti", Coach.places.map { ["id": $0.id.rawValue, "equipment": $0.equipment] as [String: Any] }, q["places"])
+    check("domande: gruppi da curare", Coach.focusGroups.map { ["id": $0.id.rawValue, "muscles": $0.muscles] as [String: Any] }, q["focusGroups"])
+    check("domande: giorni, durate e consigliati", ["days": Coach.dayOptions, "minutes": Coach.minuteOptions, "recommendedDays": Coach.recommendedDays, "recommendedMinutes": Coach.recommendedMinutes] as [String: Any],
+          ["days": q["days"]!, "minutes": q["minutes"]!, "recommendedDays": q["recommendedDays"]!, "recommendedMinutes": q["recommendedMinutes"]!])
+    for c in q["placeOf"] as! [[String: Any]] { check("posto da attrezzi: \((c["equipment"] as! [String]).joined(separator: ","))", Coach.place(of: c["equipment"] as! [String])?.rawValue as Any? ?? NSNull(), c["expected"]) }
+    for c in q["focusGroupOf"] as! [[String: Any]] { check("gruppo da muscoli: \((c["focus"] as! [String]).joined(separator: ","))", Coach.focusGroup(of: c["focus"] as! [String])?.rawValue as Any? ?? NSNull(), c["expected"]) }
     for c in cases("alternatives", co) {
         let e = c["exercise"] as! [String: Any], x = c["context"] as! [String: Any]
         check("alternative: \(c["name"]!)", Coach.alternatives(id: e["id"] as! String, muscles: e["muscles"] as! [String], equipment: e["equipment"] as? String, catalog: entries,

@@ -173,9 +173,12 @@ export interface SettingDoc { value: unknown }
  * scheda creata (uuid); `equipment` = gli attrezzi che hai (il corpo libero c'è sempre); `deload` = settimana di scarico ogni 6, spenta di base;
  * `startedAt` = da quando si contano le settimane. Una scheda generata è una scheda come le altre: questa impostazione serve solo a rigenerarla.
  */
+export const COACH_CARDIO = ['none', 'start', 'end'] as const
+export type CoachCardio = (typeof COACH_CARDIO)[number]
+/** `cardio` = il cardio in ogni giorno (nessuno, all'inizio, alla fine); assente = la regola di prima (in fondo, solo per `fitness` da 45 minuti). */
 export interface CoachSetting {
   program: string; level: ProgramLevel; goal: ProgramGoal; equipment: Equipment[]
-  days: number; minutes: number; focus: Muscle[]; deload: boolean; startedAt: string
+  days: number; minutes: number; focus: Muscle[]; deload: boolean; startedAt: string; cardio?: CoachCardio
 }
 
 export interface DocDataMap {
@@ -361,9 +364,10 @@ function cleanCoach(v: unknown): CoachSetting | undefined {
   if (!(PROGRAM_LEVELS as readonly unknown[]).includes(o.level) || !(PROGRAM_GOALS as readonly unknown[]).includes(o.goal)) return undefined
   if (!Array.isArray(equipment) || equipment.length > EQUIPMENT.length || !equipment.every((e) => (EQUIPMENT as readonly unknown[]).includes(e))) return undefined
   if (focus === null || focus.length > 4) return undefined
+  if (o.cardio !== undefined && !(COACH_CARDIO as readonly unknown[]).includes(o.cardio)) return undefined
   return {
     program, level: o.level as ProgramLevel, goal: o.goal as ProgramGoal, equipment: EQUIPMENT.filter((e) => equipment.includes(e)),
-    days, minutes, focus, deload: o.deload, startedAt: isoSec(startedAt),
+    days, minutes, focus, deload: o.deload, startedAt: isoSec(startedAt), ...(o.cardio !== undefined ? { cardio: o.cardio as CoachCardio } : {}),
   }
 }
 

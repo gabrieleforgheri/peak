@@ -124,8 +124,10 @@ enum SyncDocs {
 
     nonisolated private static func coachJSON(_ c: Coach.Setting?) -> Any {
         guard let c else { return NSNull() }
-        return ["program": c.program, "level": c.level.rawValue, "goal": c.goal.rawValue, "equipment": c.equipment, "days": c.days, "minutes": c.minutes,
-                "focus": c.focus, "deload": c.deload, "startedAt": PeakDates.string(c.startedAt)] as [String: Any]
+        var o = ["program": c.program, "level": c.level.rawValue, "goal": c.goal.rawValue, "equipment": c.equipment, "days": c.days, "minutes": c.minutes,
+                 "focus": c.focus, "deload": c.deload, "startedAt": PeakDates.string(c.startedAt)] as [String: Any]
+        if let cardio = c.cardio { o["cardio"] = cardio.rawValue }
+        return o
     }
 
     /// Come `cleanCoach` in common/docs.ts: tutti i campi giusti, altrimenti si scarta.
@@ -135,7 +137,9 @@ enum SyncDocs {
               let days = (d["days"] as? NSNumber)?.intValue, Coach.dayRange.contains(days), let minutes = (d["minutes"] as? NSNumber)?.intValue, Coach.minuteRange.contains(minutes),
               let focus = d["focus"] as? [String], focus.count <= Coach.maxFocus, focus.allSatisfy({ MuscleId(rawValue: $0) != nil }), let deload = d["deload"] as? Bool,
               let startedAt = (d["startedAt"] as? String).flatMap(PeakDates.date) else { return nil }
-        return Coach.Setting(program: program.uuidString, level: level, goal: goal, equipment: equipment, days: days, minutes: minutes, focus: focus, deload: deload, startedAt: startedAt)
+        var cardio: Coach.Cardio?
+        if let raw = d["cardio"] { guard let c = (raw as? String).flatMap(Coach.Cardio.init(rawValue:)) else { return nil }; cardio = c }
+        return Coach.Setting(program: program.uuidString, level: level, goal: goal, equipment: equipment, days: days, minutes: minutes, focus: focus, deload: deload, startedAt: startedAt, cardio: cardio)
     }
 
     /// L'hash del documento `setting:<name>` col valore di base: se l'impostazione locale lo ha uguale, è ancora intatta.

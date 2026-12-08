@@ -234,7 +234,7 @@ enum Programs {
         for m in answers.focus where !focus.contains(m) && focus.count < Coach.maxFocus { focus.append(m) }
         settings.coach = Coach.Setting(program: settings.activeProgram, level: answers.level, goal: answers.goal,
                                        equipment: pickable.filter { answers.equipment.contains($0) }, days: answers.days, minutes: answers.minutes,
-                                       focus: focus, deload: deload, startedAt: startedAt ?? Date())
+                                       focus: focus, deload: deload, startedAt: startedAt ?? Date(), cardio: answers.cardio)
     }
 
     // MARK: - Programmi pronti (6.4, come `savePreset` in web/src/lib/actions.ts)
