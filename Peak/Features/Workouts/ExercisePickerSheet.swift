@@ -15,10 +15,22 @@ struct ExercisePickerSheet: View {
     /// I gruppi di oggi. Vuoto = tutti.
     let focus: Set<MuscleGroup>
     let onSelect: (Exercise) -> Void
+    /// Scelta multipla (HEVY 1.13): si segnano più voci e si aggiungono con un tocco. `nil` = si sceglie una voce sola.
+    let onSelectMany: (([Exercise]) -> Void)?
+    @State private var picked: [Exercise] = []
 
     init(focus: Set<MuscleGroup> = [], onSelect: @escaping (Exercise) -> Void) {
+        self.init(focus: focus, onSelect: onSelect, onSelectMany: nil)
+    }
+
+    init(focus: Set<MuscleGroup> = [], onSelectMany: @escaping ([Exercise]) -> Void) {
+        self.init(focus: focus, onSelect: { _ in }, onSelectMany: onSelectMany)
+    }
+
+    private init(focus: Set<MuscleGroup>, onSelect: @escaping (Exercise) -> Void, onSelectMany: (([Exercise]) -> Void)?) {
         self.focus = focus
         self.onSelect = onSelect
+        self.onSelectMany = onSelectMany
         var descriptor = FetchDescriptor<WorkoutSet>(
             sortBy: [SortDescriptor(\WorkoutSet.createdAt, order: .reverse)]
         )
@@ -78,9 +90,19 @@ struct ExercisePickerSheet: View {
         let top = allExercises.map(\.sortIndex).max() ?? -1
         let exercise = Exercise.fromCatalog(entry, sortIndex: top + 1, unit: settings.unit, in: context)
         try? context.save()
+        if onSelectMany != nil { picked.append(exercise); return }
         onSelect(exercise)
         dismiss()
     }
+
+    /// Una voce: in scelta multipla si segna o si toglie il segno, altrimenti si sceglie e si chiude.
+    private func choose(_ exercise: Exercise) {
+        guard onSelectMany != nil else { onSelect(exercise); dismiss(); return }
+        if let i = picked.firstIndex(where: { $0.persistentModelID == exercise.persistentModelID }) { picked.remove(at: i) } else { picked.append(exercise) }
+        Haptics.tap()
+    }
+
+    private func isPicked(_ exercise: Exercise) -> Bool { picked.contains { $0.persistentModelID == exercise.persistentModelID } }
 
     private func catalogRow(_ entry: CatalogEntry) -> some View {
         Button {
@@ -121,10 +143,13 @@ struct ExercisePickerSheet: View {
             ExerciseThumbnail(exercise: exercise, size: 32, zoomable: true)
 
             Button {
-                onSelect(exercise)
-                dismiss()
+                choose(exercise)
             } label: {
                 HStack(spacing: 12) {
+                    if onSelectMany != nil {
+                        Image(systemName: isPicked(exercise) ? "checkmark.circle.fill" : "circle")
+                            .foregroundStyle(isPicked(exercise) ? settings.accentColor : Theme.textTertiary)
+                    }
                     Text(exercise.displayName)
                         .font(Theme.rounded(15, .semibold))
                         .foregroundStyle(Theme.textPrimary)
@@ -140,6 +165,7 @@ struct ExercisePickerSheet: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(isPicked(exercise) ? .isSelected : [])
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
@@ -202,6 +228,13 @@ struct ExercisePickerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Chiudi") { dismiss() }
+                }
+                if let onSelectMany, !picked.isEmpty {
+                    ToolbarItem(placement: .bottomBar) {
+                        Button("Aggiungi \(picked.count)") { onSelectMany(picked); dismiss() }
+                            .font(Theme.Text.headline)
+                            .accessibilityLabel("Aggiungi gli esercizi scelti")
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
