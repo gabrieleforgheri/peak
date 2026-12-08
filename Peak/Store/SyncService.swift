@@ -121,6 +121,18 @@ final class SyncService {
                 SyncService.shared.requestSync()
             }
         }
+        watchSettings()
+    }
+
+    /// Le impostazioni non passano dal database: se ne cambia una di quelle condivise, da qualunque schermata, si sincronizza.
+    private func watchSettings() {
+        guard let settings else { return }
+        withObservationTracking { _ = SyncDocs.settingDocs(settings) } onChange: {
+            Task { @MainActor in
+                SyncService.shared.requestSync()
+                SyncService.shared.watchSettings()
+            }
+        }
     }
 
     // MARK: - Quando sincronizzare
