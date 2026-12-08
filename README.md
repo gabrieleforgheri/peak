@@ -1,43 +1,31 @@
-# Massimali
+# Peak
 
-App iPhone per tenere traccia dei massimali su ogni macchinario della palestra: storico,
-grafici dei progressi, riscaldamento consigliato e log degli allenamenti. SwiftUI + SwiftData, dati
-tutti in locale, nessun account e nessuna dipendenza esterna.
+App per allenarsi in palestra: schede, serie con la spunta, record, statistiche, misure e amici. Ci sono un'app
+iPhone (SwiftUI + SwiftData, con Apple Watch e Live Activity) e una PWA (Svelte 5); si sincronizzano con un unico server
+Node. L'app iPhone funziona anche senza account, con i dati solo sul telefono. Prima si chiamava *Massimali*: il modulo
+Swift e il bundle id portano ancora quel nome, e non si cambiano.
 
 ## Requisiti
 
 | Cosa | Perché | Come |
 |---|---|---|
 | **Xcode** (App Store, ~10 GB) | senza non si compila nulla | poi `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` e `sudo xcodebuild -license accept` |
-| **XcodeGen** | genera `Massimali.xcodeproj` da `project.yml` | `brew install xcodegen` |
+| **XcodeGen** | genera `Peak.xcodeproj` da `project.yml` | `brew install xcodegen` |
 | **Apple ID** in Xcode | firma l'app | Xcode → Settings → Accounts → `+` |
 | **Modalità sviluppatore** sull'iPhone | consente di installare app firmate da te | Impostazioni → Privacy e sicurezza → Modalità sviluppatore (riavvio) |
 
 ## Primo avvio
 
 ```bash
-cd ~/Developer/massimali
-xcodegen generate          # crea Massimali.xcodeproj
-open Massimali.xcodeproj
+npm install && npm --prefix web install
+npm test                   # regole e server
+xcodegen generate          # rigenera Peak.xcodeproj da project.yml
+open Peak.xcodeproj
 ```
 
-In Xcode: target **Massimali** → *Signing & Capabilities* → *Team* = il tuo Apple ID
-(Personal Team). Se il bundle id risultasse già usato da qualcun altro, cambialo in
-`Signing & Capabilities` o in `project.yml` (`PRODUCT_BUNDLE_IDENTIFIER`) e rigenera.
-
-Simulatore:
-
-```bash
-xcodebuild -project Massimali.xcodeproj -scheme Massimali \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build
-```
-
-Test:
-
-```bash
-xcodebuild test -project Massimali.xcodeproj -scheme Massimali \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
-```
+In Xcode: target **Peak** → *Signing & Capabilities* → *Team* = il tuo Apple ID (Personal Team). Server e web in locale:
+[`server/README.md`](server/README.md) e [`web/README.md`](web/README.md). I controlli da passare sono in fondo alla
+[panoramica](#system-verification).
 
 ## Sideload sull'iPhone
 
@@ -56,10 +44,11 @@ contemporaneamente e niente capability iCloud.
 
 ## Backup — leggilo
 
-Non c'è sincronizzazione iCloud (serve l'account sviluppatore a pagamento). Perciò:
+Con l'account yrb4g.com i dati si sincronizzano col server. Senza account stanno solo sul telefono (niente iCloud: serve
+l'account sviluppatore a pagamento). In tutti e due i casi:
 
 - a ogni avvio e a fine allenamento l'app riscrive `Documents/backup-latest.json`;
-- quella cartella è visibile in **File → Sul mio iPhone → Massimali**, da dove puoi
+- quella cartella è visibile in **File → Sul mio iPhone → Peak**, da dove puoi
   copiare il backup su iCloud Drive;
 - da **Impostazioni → Esporta backup** condividi lo stesso file dove vuoi;
 - **Importa backup** offre due modalità: *unisci* (aggiunge solo ciò che manca,
@@ -78,32 +67,58 @@ Il server (`server/`) tiene online due versioni insieme, **blu** e **verde**, su
 
 Il **primo rilascio** di questa funzione e' diverso: lo smistatore prende il posto di `npm start`, quindi il primo riavvio parte gia' con tutte e due le versioni allo stesso commit, e `PEAK_ADMIN` va impostato (senza, la pagina non c'e'). Se il comando di avvio di Pelican chiama `node server/index.ts` invece di `npm start`, va cambiato in `npm start` (o `node server/switchboard.ts`). L'app iPhone non cambia: usa le stesse API, e lo smistatore la instrada dal suo Bearer.
 
-## Struttura
+## System Overview
 
-```
-project.yml                  configurazione XcodeGen (bundle id, target iOS 17, Info.plist)
-Massimali/
-  MassimaliApp.swift         @main, ModelContainer, iniezione delle preferenze
-  Model/                     Exercise, MaxRecord, Workout, WorkoutSet, BodyWeightEntry,
-                             MuscleGroup, OneRepMax (Epley), Warmup, SeedCatalog
-  Store/                     AppStore (ModelContainer), BackupService + DTO,
-                             RecordService, HealthService
-  Design/                    Theme, GlassCard, Components (stepper, tessere, badge),
-                             MachineGlyph (pittogrammi), ExerciseThumbnail
-  Utils/                     AppSettings, Formatters, Haptics, Stats, ImageStore,
-                             Provisioning (scadenza della firma)
-  Features/
-    Root/                    TabView e backup automatico
-    Maxes/                   lista, dettaglio con grafico, sheet del massimale, editor
-    Workouts/                sessione, aggiunta serie, selettore, riepilogo
-    Progress/                volume settimanale, ripartizione, top movers
-    Settings/                una vista per sottopagina: generale, allenamento, account yG,
-                             Salute, backup, dati (archiviati, cancella tutto)
-MassimaliWatch/              app Watch: contatore, Digital Crown, invio delle serie
-WatchShared/                 messaggi iPhone↔Watch e RepCounter (compilati in entrambe)
-MassimaliTests/              1RM, riscaldamento, rilevamento record, statistiche,
-                             pittogrammi e foto, round-trip del backup
-```
+Peak (ex Massimali) è un'app iPhone SwiftUI + SwiftData con app Watch, widget/Live Activity
+e una PWA Svelte che si sincronizzano con un unico backend Node (`server/`). La logica di
+dominio esiste due volte: in Swift (`Peak/Model`) e in TypeScript (`common/`, usata da
+`server/` e `web/`). I target Xcode sono definiti in `project.yml` (XcodeGen).
+
+## Subdirectories & System Boundaries
+
+- Peak: [./Peak/README.md](./Peak/README.md) - target iPhone: `PeakApp`, modelli, store, sync, Salute, viste per scheda.
+- PeakWatch: [./PeakWatch/README.md](./PeakWatch/README.md) - app watchOS che riceve l'esercizio aperto e rimanda le serie.
+- PeakWidgets: [./PeakWidgets/README.md](./PeakWidgets/README.md) - estensione WidgetKit con la Live Activity dell'allenamento.
+- Shared: [./Shared/README.md](./Shared/README.md) - solo `WorkoutActivityAttributes`, condiviso tra Peak e PeakWidgets.
+- WatchShared: [./WatchShared/README.md](./WatchShared/README.md) - protocollo dei messaggi iPhone-Watch, compilato in entrambi.
+- common: [./common/README.md](./common/README.md) - logica di dominio TypeScript pura, gemella di `Peak/Model` (non di `Shared/`).
+- server: [./server/README.md](./server/README.md) - backend `node:http` + `node:sqlite`: sync, foto, backup, amici, push, login yG.
+- web: [./web/README.md](./web/README.md) - PWA Svelte 5 + Vite offline-first, importa `common/` con l'alias `@common`.
+- scripts: [./scripts/README.md](./scripts/README.md) - build/installazione, generatori, dati di sviluppo, controllo dei record.
+- studio-clips: [./studio-clips/README.md](./studio-clips/README.md) - composizioni HyperFrames per la pagina yrb4g.com/studio/peak.
+- PeakTests: test unitari del target Peak (esclusi dai contratti).
+
+## Global Invariants
+
+- Pesi sempre in kg nei dati, in ogni piattaforma; la conversione in lb avviene solo nella vista.
+- Le regole dei record sono identiche in Swift e TypeScript: `common/fixtures/records.json` le verifica entrambe
+  (`common/records.test.ts` e `scripts/check_records.sh`). Le altre regole sono allineate per convenzione:
+  una modifica in `Peak/Model` va riportata in `common/` e viceversa.
+- Il formato dei documenti di sync è definito in `common/docs.ts`; `parseDoc` è l'unico confine di fiducia
+  e la sync è last-writer-wins sul campo `m`. Record automatici e flag PR non si sincronizzano: si ricalcolano.
+- Ordine di rilascio: prima il server (con `common/` e `web/dist`), poi i client.
+- Il Watch si accoppia solo se l'app iPhone lo incorpora: lo fa soltanto `scripts/install_device.sh`.
+- Ogni nuovo entitlement o chiave di privacy va anche in `docs/apps.json` (`appPermissions`).
+- La versione in `web/package.json` coincide con `MARKETING_VERSION` di `project.yml`.
+- I file generati (`common/anatomy.ts`, `studio-clips/schermata-*.html`, ...) non si modificano a mano.
+- Nessuna emoji nell'interfaccia: SVG sul web, SF Symbols su iPhone.
+
+## Global Side Effects
+
+- Server: `DATA_DIR` con `peak.db` (SQLite WAL), chiavi, backup notturno `peak-backup.db` alle 04:00;
+  rete verso authentik (OIDC) e servizi Web Push.
+- iPhone: `Documents/backup-latest.json`, portachiavi (token), HealthKit, WatchConnectivity, ActivityKit, rete verso peak.yrb4g.com.
+- Web: IndexedDB, localStorage, Cache Storage del service worker, notifiche push.
+- Script: `build_ipa.sh`, `install_device.sh` e `studio-page.sh` cancellano e riscrivono `build/`, installano sul dispositivo
+  e copiano la pagina studio nel repo yG.
+
+## System Verification
+
+- Run: `npm test` (common/ e server/) e `npm run typecheck` (zero errori).
+- Run: `npm --prefix web run check` e, da `web/`, `node scripts/check-i18n.mjs`.
+- Run: `node scripts/check_rules.mjs`, `node scripts/check-i18n-ios.mjs` e `scripts/swift_typecheck.sh`.
+- Run: `scripts/check_records.sh` (regole dei record in Swift, senza Xcode).
+- Run: `xcodebuild test -scheme Peak -destination 'id=<iPhone UDID>' -allowProvisioningUpdates`, solo su iPhone fisico e solo dopo averlo chiesto, mai sul simulatore.
 
 ## Catalogo, riscaldamento e immagini
 
@@ -231,7 +246,7 @@ altstoreio/AltStore #229 e #684). Quindi:
   Modalità sviluppatore attiva su entrambi. Compila in una copia temporanea con gli stessi
   bundle id di AltStore (i dati restano), incorpora il Watch, installa prima l'iPhone e
   poi l'orologio. Con l'Apple ID gratuito dura 7 giorni: si rilancia lo script.
-  Aggiornare Massimali da AltStore toglie il Watch: si torna a funzionare rilanciando lo script.
+  Aggiornare Peak da AltStore toglie il Watch: si torna a funzionare rilanciando lo script.
 
 Per tenere i sensori accesi a polso abbassato il Watch apre una sessione di
 allenamento HealthKit che **non viene mai salvata**: in Salute l'allenamento lo scrive
@@ -246,7 +261,7 @@ come sessioni di *traditional strength training*.
 
 La capability HealthKit **funziona anche con un Apple ID gratuito**: verificato, il
 profilo di provisioning personale include `com.apple.developer.healthkit`. Il file
-`Massimali/Massimali.entitlements` la dichiara.
+`Peak/Peak.entitlements` la dichiara.
 
 L'invio a Salute riporta sempre l'esito: se il permesso di scrivere gli allenamenti
 manca, lo dice invece di fallire in silenzio. Una sessione già conclusa — per esempio
@@ -260,7 +275,7 @@ Due avvisi automatici, perché con la firma gratuita i modi di perdere tutto son
 
 - **Scadenza della firma**: `Utils/Provisioning.swift` legge la data da
   `embedded.mobileprovision` dentro il bundle e, a due giorni dalla fine, mostra un
-  banner nella schermata Massimali. Sul simulatore quel file non esiste e non
+  banner nella schermata Macchinari. Sul simulatore quel file non esiste e non
   compare nulla.
 - **Backup fermo da troppo**: l'export passa da un foglio di condivisione che
   riporta l'esito, quindi l'app sa davvero quando hai salvato l'ultimo file. Dopo
@@ -312,4 +327,4 @@ vengono mostrati e inseriti.
 In `Store/ModelContainer+App.swift` c'è una sola riga da cambiare:
 `cloudKitDatabase: .none` → `.automatic`, più la capability iCloud/CloudKit nel target.
 Il modello è già compatibile (tutte le proprietà hanno un default, tutte le relazioni
-sono opzionali). Da lì diventano possibili anche widget e Live Activity.
+sono opzionali).
