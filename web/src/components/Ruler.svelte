@@ -62,8 +62,9 @@
 	.pad { flex: 0 0 50%; }
 	.track { position: relative; flex: none; height: 100%; }
 	.minor, .major { position: absolute; left: 0; right: 0; bottom: 0; }
-	.minor { height: var(--s-xl); background: repeating-linear-gradient(90deg, var(--stroke-strong) 0 2px, transparent 2px var(--tick)); }
-	.major { height: calc(var(--s-xl) + var(--s-m)); background: repeating-linear-gradient(90deg, var(--text-2) 0 2px, transparent 2px calc(var(--tick) * 10)); }
+	/* una tacca ripetuta come sfondo: su un elemento così largo Safari disegna a blocchi una repeating-linear-gradient */
+	.minor { height: var(--s-xl); background: linear-gradient(90deg, var(--stroke-strong) 2px, transparent 2px) 0 0 / var(--tick) 100% repeat-x; }
+	.major { height: calc(var(--s-xl) + var(--s-m)); background: linear-gradient(90deg, var(--text-2) 2px, transparent 2px) 0 0 / calc(var(--tick) * 10) 100% repeat-x; }
 	.num { position: absolute; bottom: calc(var(--s-xl) + var(--s-xl) + var(--s-s)); translate: -50% 0; color: var(--text-2); font-size: var(--fs-footnote); font-weight: 700; font-variant-numeric: tabular-nums; }
 	.needle { position: absolute; left: 50%; bottom: 0; width: 3px; height: calc(var(--s-xl) * 2 + var(--s-xs)); translate: -50% 0; border-radius: 2px; background: var(--accent); pointer-events: none; }
 </style>
