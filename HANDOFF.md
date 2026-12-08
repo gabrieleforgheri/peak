@@ -1,6 +1,20 @@
 # Hevy su `feature/hevy` (8 dicembre 2026)
 
-## Da dove riprendere
+## Stato del 9 dicembre (notte)
+
+Fatto dopo il giro dell'app Hevy (appunti in `docs/hevy-notes.md`, decisioni in fondo a quel file):
+- **Coach, regole** (Swift e TypeScript con fixture `common/fixtures/coach.json`): risposta `cardio` (`none`/`start`/`end`; assente = regola di prima), salvata in `CoachSetting.cardio` (sync, facoltativa, `cleanCoach` e `SyncDocs`); `COACH_PLACES`/`Coach.places` (4 posti = profili di attrezzi), `COACH_FOCUS_GROUPS` (un gruppo da curare), giorni 1-6, durate 40/60/80, `placeOf`, `focusGroupOf`.
+- **Questionario a 9 passi come Hevy** su iPhone (`CoachQuestionsView`) e web (`CoachQuestions.svelte`): obiettivo, esperienza, peso (si salva come pesata solo se lo tocchi), giorni, cardio, durata, gruppo, posto, attrezzi, riepilogo a quattro carte con gli esercizi a richiesta. Non fatto di proposito: promemoria (Peak non ha le notifiche locali) e «Genera un altro programma» (il blocco dipende dalle settimane).
+- **Menu Workout / Trainer** nel tab Allenamento (iPhone `WorkoutModeMenu`/`TrainerIntro`, web `Workouts.svelte`).
+- **Animazioni**: solo ricerca, `docs/exercise-animations-research.md` (nessuna fonte libera, animata e completa; scelta aperta).
+
+Provato: il web nel browser (percorso completo del questionario e del menu, nessun errore in console, schermate guardate); iPhone solo typecheck, `check_records` e controlli. «Peak Prova» e' stata rimontata con le regole di prima del questionario: serve `scripts`-copia `phone/build.sh` per averla aggiornata. Da provare sul telefono: il questionario, il menu Trainer, la Live Activity (8.1: il telefono non ha posto per l'app di prova e il Driver insieme, limite di 3 app con l'account gratuito).
+
+Non provato sul web: la pesata precaricata dall'ultima misura quando i dati arrivano dal server (nel mio ambiente di prova i pesi seminati sul server non comparivano nel modello; con una pesata creata dall'app il modello li ha). Controllare con i dati veri.
+
+Da fare con l'OK dell'utente (domattina): installare sul telefono, provare i tasti della Live Activity, widget (8.2, App Group con AltStore), battito (8.3), Watch (8.4), `web/dist` da ricostruire al rilascio, scelta sulle animazioni.
+
+## Da dove riprendere (stato dell'8 dicembre)
 
 Web e server sono finiti; mancano schermate dell'iPhone, Watch e widget. Niente è stato pubblicato né mandato su GitHub. Richiesta aperta dell'utente: «implementi le ultime features che dovevi fare dall'inizio e fai i test mirati».
 
