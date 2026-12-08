@@ -73,6 +73,7 @@ struct WorkoutsListView: View {
                         Button("Esplora") { exploring = true }.buttonStyle(SecondaryButtonStyle())
                     }
                     .plainListRow()
+                    CoachCard().plainListRow()
                 }
 
                 Section {

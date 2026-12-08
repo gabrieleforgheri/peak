@@ -207,6 +207,36 @@ enum Programs {
         try? context.save()
     }
 
+    // MARK: - Allenatore (10.1, come `saveCoachProgram` in web/src/lib/actions.ts)
+
+    /// Il catalogo come lo vuole `Coach`.
+    static var coachCatalog: [Coach.Entry] {
+        Catalog.entries.map { Coach.Entry(id: $0.id, equipment: $0.equipment, measure: $0.measure, muscles: $0.muscles) }
+    }
+
+    /// Gli id del catalogo degli esercizi che hai (non archiviati): a parità, la scheda li preferisce.
+    @MainActor
+    static func ownedCatalog(context: ModelContext) -> Set<String> {
+        Set(((try? context.fetch(FetchDescriptor<Exercise>())) ?? []).filter { !$0.isArchived && !$0.catalogID.isEmpty }.map(\.catalogID))
+    }
+
+    /// Salva la scheda generata come programma nuovo e in uso, e l'impostazione `coach` con quella scheda. `startedAt` resta se c'era
+    /// (cambio degli esercizi secondari: le settimane continuano). Il nome può avere un suffisso («· blocco 2»).
+    @MainActor
+    static func saveCoach(_ g: Coach.Generated, answers: Coach.Answers, deload: Bool, startedAt: Date?, suffix: String = "",
+                          context: ModelContext, settings: AppSettings) {
+        let named = { (t: ReadyProgram.Text) in ReadyProgram.Text(name: t.name + suffix, description: t.description) }
+        let p = ReadyProgram(id: "coach", it: named(g.it), en: named(g.en), level: g.level.rawValue, goal: g.goal.rawValue, equipment: "gym",
+                             category: [], daysPerWeek: g.days.count, days: g.days)
+        save(p, context: context, settings: settings)
+        let pickable = Equipment.all.filter { $0 != "bodyweight" }
+        var focus: [String] = []
+        for m in answers.focus where !focus.contains(m) && focus.count < Coach.maxFocus { focus.append(m) }
+        settings.coach = Coach.Setting(program: settings.activeProgram, level: answers.level, goal: answers.goal,
+                                       equipment: pickable.filter { answers.equipment.contains($0) }, days: answers.days, minutes: answers.minutes,
+                                       focus: focus, deload: deload, startedAt: startedAt ?? Date())
+    }
+
     // MARK: - Programmi pronti (6.4, come `savePreset` in web/src/lib/actions.ts)
 
     /// Salva un programma pronto fra i tuoi: tutto (una scheda nuova, in uso, con un giorno per ogni giorno del programma) oppure solo il
