@@ -60,6 +60,8 @@ struct RootView: View {
             synced = true
             await Catalog.refresh()
         }
+        // quanti amici ci sono serve anche fuori dalla scheda Amici (Me, medaglie): all'avvio e appena ci si collega
+        .task(id: SyncService.shared.isConnected) { await SocialStore.shared.refresh() }
         .sheet(item: $summaryWorkout) { workout in
             WorkoutSummaryView(workout: workout) { summaryWorkout = nil }
         }
