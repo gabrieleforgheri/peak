@@ -22,6 +22,8 @@ struct WorkoutSummaryView: View {
     @Query private var exercises: [Exercise]
     @Query(sort: \Workout.date, order: .reverse) private var allWorkouts: [Workout]
     @State private var showingSaveTemplate = false
+    @State private var sharing: ShareCard?
+    @State private var side = AnatomyView.front
 
     // La festa: ogni pezzo parte spento e `play` lo accende lungo la sequenza (una volta sola).
     @State private var played = false
@@ -59,6 +61,13 @@ struct WorkoutSummaryView: View {
         /// Le medaglie che questo allenamento ha fatto salire: dopo e prima.
         let movedMedals: [(after: Medal, before: Medal)]
         let records: [WorkoutSet]
+        /// Quanti allenamenti conclusi fino a questo, compreso: «Il tuo N° allenamento».
+        let nth: Int
+        /// Gli ultimi 7 giorni fino a quello dell'allenamento: lettera e se ci si è allenati; poi i totali.
+        let last7: [(label: String, on: Bool)]
+        let last7Workouts: Int
+        let last7Volume: Double
+        let last7Sets: Int
     }
 
     /// Fissata alla prima comparsa; fino ad allora si calcola al volo, così il primo disegno è già completo.
@@ -73,6 +82,10 @@ struct WorkoutSummaryView: View {
         let done = allWorkouts.filter { !$0.isActive && $0.date <= workout.date }
         let start = calendar.dateInterval(of: .weekOfYear, for: workout.date)?.start ?? workout.date
         let week = done.filter { $0.date >= start }
+        let end = Calendar.current.startOfDay(for: workout.date)
+        let days = (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0 - 6, to: end) }
+        let byDay = days.map { d in done.filter { Calendar.current.isDate($0.date, inSameDayAs: d) } }
+        let last7 = byDay.flatMap { $0 }
         let friends = SocialStore.shared.friendCount
         let before = Medals.at(workouts: allWorkouts, exercises: exercises, friends: friends, until: workout.date, inclusive: false)
         let after = Medals.at(workouts: allWorkouts, exercises: exercises, friends: friends, until: workout.date, inclusive: true)
@@ -84,7 +97,12 @@ struct WorkoutSummaryView: View {
             streakNow: Stats.weeklyStreak(workouts: done, now: workout.date),
             streakBefore: Stats.weeklyStreak(workouts: done.filter { $0.uuid != workout.uuid }, now: workout.date),
             movedMedals: zip(after, before).filter { $0.value > $1.value }.map { ($0, $1) },
-            records: RecordService.personalRecords(in: workout)
+            records: RecordService.personalRecords(in: workout),
+            nth: done.count,
+            last7: zip(days, byDay).map { ($0.formatted(.dateTime.weekday(.narrow)), !$1.isEmpty) },
+            last7Workouts: last7.count,
+            last7Volume: last7.reduce(0) { $0 + $1.totalVolume },
+            last7Sets: last7.reduce(0) { $0 + $1.workingSetCount }
         )
     }
 
@@ -287,39 +305,147 @@ struct WorkoutSummaryView: View {
         }
     }
 
-    private func recordsCard(_ snap: Snapshot) -> some View {
-        GlassCard(tint: Theme.positive) {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Record della giornata", trailing: "\(snap.records.count)")
-                ForEach(Array(snap.records.enumerated()), id: \.element.id) { index, set in
-                    let delay = 0.06 * Double(index)
-                    HStack(spacing: 10) {
-                        Image(systemName: set.exercise?.muscleGroup.symbol ?? "dumbbell")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Theme.positive)
-                            .frame(width: 28, height: 28)
-                            .background(Theme.positive.opacity(0.14), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                            .pop(recordsIn, from: 0.6, delay: delay + 0.1)
+    // MARK: - Le schede da scorrere (7.2): ognuna si condivide come immagine
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(set.exercise?.displayName ?? "Esercizio rimosso")
-                                .font(Theme.rounded(14, .semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                            Text(Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit(for: set.exercise), singleArm: set.isOneLimbLine, group: set.exercise?.muscleGroup))
-                                .font(Theme.rounded(11, .medium))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
+    private enum Slide { case records, week, muscles, exercises, compare }
 
-                        Spacer()
+    /// Gli esercizi che esistono ancora, con le loro serie.
+    private var byExercise: [(exercise: Exercise, sets: [WorkoutSet])] {
+        workout.exerciseSets.compactMap { e in e.exercise.map { ($0, e.sets) } }
+    }
 
-                        Text(Fmt.weightValue(set.weight, unit: settings.unit(for: set.exercise)))
-                            .font(Theme.rounded(15, .bold))
-                            .foregroundStyle(Theme.positive)
+    private func numbers(_ snap: Snapshot) -> [ShareCard.Stat] {
+        [.init(value: workout.duration.map { Fmt.duration($0) } ?? "-", label: "Durata".tr), .init(value: Fmt.volume(workout.totalVolume, unit: settings.unit), label: "Volume".tr),
+         .init(value: "\(workout.workingSetCount)", label: "Serie".tr), .init(value: "\(workout.exercisesInOrder.count)", label: "Esercizi".tr)]
+    }
+
+    /// Come `share()` in web/src/pages/Summary.svelte.
+    private func shareCard(_ kind: Slide, _ snap: Snapshot) -> ShareCard {
+        let sub = workout.titleText
+        let title = "Il tuo \(snap.nth)° allenamento".tr
+        switch kind {
+        case .records:
+            return ShareCard(title: "Record di oggi".tr, subtitle: sub, stats: [.init(value: "\(snap.records.count)", label: "Record".tr)],
+                             list: snap.records.map { .init(label: $0.exercise?.displayName ?? "Esercizio rimosso".tr, value: recordLine($0)) })
+        case .week:
+            return ShareCard(title: "Ultimi 7 giorni".tr, subtitle: sub, stats: [.init(value: "\(snap.last7Workouts)", label: "Allenamenti".tr),
+                             .init(value: Fmt.volume(snap.last7Volume, unit: settings.unit), label: "Volume".tr), .init(value: "\(snap.last7Sets)", label: "Serie".tr)])
+        case .muscles:
+            return ShareCard(title: title, subtitle: sub, stats: numbers(snap), listTitle: "Muscoli lavorati".tr,
+                             list: workout.musclePercent.prefix(6).map { .init(label: MuscleStyle.name($0.muscle.rawValue), value: "\($0.percent)%") })
+        case .exercises:
+            return ShareCard(title: title, subtitle: sub, listTitle: "Esercizi".tr,
+                             list: byExercise.map { .init(label: $0.exercise.displayName, value: workout.bestSetText($0.sets, settings)) })
+        case .compare:
+            return ShareCard(title: "Hai sollevato \(Fmt.volume(workout.totalVolume, unit: settings.unit))".tr, subtitle: sub,
+                             stats: [.init(value: workout.liftText ?? "", label: "Come questi".tr)])
+        }
+    }
+
+    private func recordLine(_ set: WorkoutSet) -> String {
+        Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit(for: set.exercise), singleArm: set.isOneLimbLine, group: set.exercise?.muscleGroup)
+    }
+
+    /// Una scheda: titolo, tasto di condivisione, contenuto. Larga quasi quanto la pagina, così si vede che ce n'è un'altra.
+    private func slide<C: View>(_ title: String, _ kind: Slide, _ snap: Snapshot, tint: Color? = nil, @ViewBuilder _ content: () -> C) -> some View {
+        GlassCard(tint: tint) {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                HStack {
+                    SectionHeader(title: title)
+                    Button { sharing = shareCard(kind, snap) } label: {
+                        Image(systemName: "square.and.arrow.up").font(Theme.Text.subhead).frame(minWidth: 44, minHeight: 44)
                     }
-                    .enter(recordsIn, offset: 12, delay: delay)
+                    .accessibilityLabel("Condividi questa scheda")
                 }
+                content()
+                Spacer(minLength: 0)
             }
         }
+        .containerRelativeFrame(.horizontal) { width, _ in min(width * 0.88, 420) }
+    }
+
+    private func slides(_ snap: Snapshot) -> some View {
+        let muscles = workout.musclePercent
+        let exercises = byExercise
+        return ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: Theme.Space.m) {
+                if !snap.records.isEmpty {
+                    slide("Record di oggi", .records, snap, tint: Theme.positive) {
+                        ForEach(Array(snap.records.enumerated()), id: \.element.id) { index, set in
+                            HStack(spacing: Theme.Space.s) {
+                                Text(verbatim: set.exercise?.displayName ?? "Esercizio rimosso".tr).font(Theme.Text.subhead.weight(.semibold)).lineLimit(1)
+                                Spacer(minLength: Theme.Space.s)
+                                Text(verbatim: recordLine(set)).font(Theme.Text.footnote.monospacedDigit()).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                                PRBadge(text: "PR")
+                            }
+                            .enter(recordsIn, offset: 12, delay: 0.06 * Double(index))
+                        }
+                    }
+                }
+                slide("Ultimi 7 giorni", .week, snap) {
+                    HStack {
+                        ForEach(Array(snap.last7.enumerated()), id: \.offset) { _, d in
+                            VStack(spacing: Theme.Space.xs) {
+                                DayDot(on: d.on, isToday: false, ringTick: 0)
+                                Text(verbatim: d.label).font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    Text(verbatim: [(snap.last7Workouts == 1 ? "1 allenamento" : "\(snap.last7Workouts) allenamenti").tr, Fmt.volume(snap.last7Volume, unit: settings.unit),
+                                    (snap.last7Sets == 1 ? "1 serie" : "\(snap.last7Sets) serie").tr].joined(separator: " · "))
+                        .font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+                }
+                if !muscles.isEmpty {
+                    slide("Muscoli lavorati", .muscles, snap) {
+                        HStack(alignment: .center, spacing: Theme.Space.l) {
+                            MuscleFigureView(muscles: workoutMuscles, view: side, zoom: false).frame(width: 96)
+                            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                                ForEach(muscles.prefix(5), id: \.muscle) { row in
+                                    HStack {
+                                        Text(verbatim: MuscleStyle.name(row.muscle.rawValue)).lineLimit(1)
+                                        Spacer(minLength: Theme.Space.s)
+                                        Text(verbatim: "\(row.percent)%").fontWeight(.bold).monospacedDigit()
+                                    }
+                                    .font(Theme.Text.footnote)
+                                }
+                                Button(side == .front ? "Vedi di schiena" : "Vedi di fronte") { side = side == .front ? .back : .front }
+                                    .font(Theme.Text.caption.weight(.semibold)).foregroundStyle(settings.accentColor).frame(minHeight: 44)
+                            }
+                        }
+                    }
+                }
+                if !exercises.isEmpty {
+                    slide("Esercizi", .exercises, snap) {
+                        ForEach(Array(exercises.prefix(6).enumerated()), id: \.offset) { _, e in
+                            HStack {
+                                Text(verbatim: e.exercise.displayName).font(Theme.Text.subhead.weight(.semibold)).lineLimit(1)
+                                Spacer(minLength: Theme.Space.s)
+                                Text(verbatim: workout.bestSetText(e.sets, settings)).font(Theme.Text.footnote.monospacedDigit()).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                            }
+                        }
+                        if exercises.count > 6 {
+                            Text(verbatim: "e altri \(exercises.count - 6)".tr).font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary)
+                        }
+                    }
+                }
+                if let lift = workout.liftText {
+                    slide("Quanto hai sollevato", .compare, snap) {
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            Text(verbatim: Fmt.volume(workout.totalVolume, unit: settings.unit)).font(Theme.Text.headline)
+                            Text(verbatim: "come".tr).font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+                            Text(verbatim: lift).font(Theme.Text.title.weight(.heavy)).lineLimit(2).minimumScaleFactor(0.7)
+                        }
+                    }
+                }
+            }
+            .scrollTargetLayout()
+        }
+        .scrollTargetBehavior(.viewAligned)
+        .scrollIndicators(.hidden)
+        .contentMargins(.horizontal, Theme.Space.l, for: .scrollContent)
+        .padding(.horizontal, -Theme.Space.l)
+        .accessibilityLabel("Schede del riepilogo")
     }
 
     private func hero(_ snap: Snapshot) -> some View {
@@ -334,7 +460,7 @@ struct WorkoutSummaryView: View {
                 .font(Theme.rounded(24, .bold))
                 .foregroundStyle(Theme.textPrimary)
                 .enter(heroIn, offset: 8, delay: 0.08)
-            Text(Fmt.dateTime(workout.date))
+            Text(verbatim: "Il tuo \(snap.nth)° allenamento".tr)
                 .font(Theme.rounded(12, .medium))
                 .foregroundStyle(Theme.textTertiary)
                 .enter(heroIn, offset: 8, delay: 0.14)
@@ -385,25 +511,10 @@ struct WorkoutSummaryView: View {
                         .enter(tilesIn, delay: 0.18)
                     }
 
+                    slides(snap)
                     weekCard(snap).confettiSpot("week").zIndex(1)
                     if !snap.movedMedals.isEmpty { medalsCard(snap) }
 
-                    if !workoutMuscles.isEmpty {
-                        GlassCard {
-                            VStack(spacing: 12) {
-                                SectionHeader(title: "Muscoli lavorati")
-                                // davanti e dietro affiancati: c'è posto per entrambi
-                                HStack(alignment: .top, spacing: 8) {
-                                    MuscleFigureView(muscles: workoutMuscles, view: .front, zoom: false)
-                                    MuscleFigureView(muscles: workoutMuscles, view: .back, zoom: false)
-                                }
-                                .frame(maxWidth: 340)
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    }
-
-                    if !snap.records.isEmpty { recordsCard(snap) }
 
                     if !workout.setList.isEmpty {
                         Button {
@@ -433,6 +544,7 @@ struct WorkoutSummaryView: View {
             .interactiveDismissDisabled()
             .onAppear { cached = snap }
             .task { await play(snap) }
+            .sheet(item: $sharing) { ShareImageSheet(card: $0) }
             .sheet(isPresented: $showingSaveTemplate) {
                 let known = Set(exercises.map(\.uuid))
                 TemplateEditorView(initialName: workout.name, initialItems: workout.items(.done, exists: { known.contains($0) }))

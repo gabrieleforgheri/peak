@@ -9,7 +9,7 @@ Scheda "Allenamento": elenco sessioni e schede, sessione in corso, aggiunta di s
 - `AddSetSheet` (`Mode`), `ExercisePickerSheet`, `FocusPickerSheet`, `MuscleDetailSheet`.
 - `WorkoutDestination`: dove porta il tocco su un allenamento, deciso all'apertura: la sessione se è in corso, `WorkoutDetailView` (lettura e menu, HEVY 4.3-4.4) se è concluso.
 - `SaveWorkoutView`: dopo «Termina» l'allenamento si chiude solo con «Salva» (7.1); per uno concluso è «Modifica i dettagli». `WorkoutPhotosRow`: fino a 3 foto. `WorkoutFacts.swift`: muscoli in percentuale, serie migliore, scheda da condividere.
-- `WorkoutSummaryView`: riepilogo e medaglie dopo la sessione.
+- `WorkoutSummaryView`: riepilogo dopo la sessione: «Il tuo N° allenamento», schede da scorrere (record, ultimi 7 giorni, muscoli, esercizi, peso sollevato) ognuna condivisibile con `ShareImageSheet`, settimana e medaglie. Come `web/src/pages/Summary.svelte`.
 - `TemplateEditorView`, `ProgramEditorView`: `WorkoutTemplate` e `WorkoutProgram`.
 - Dipende da [Model](../../Model/README.md) (`Workout`, `Plan`, `Warmup`, `Plates`), [Store](../../Store/README.md) (`RecordService`, `WatchBridge`, `WorkoutActivity`, `HealthService`).
 

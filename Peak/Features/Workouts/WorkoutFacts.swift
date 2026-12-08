@@ -39,6 +39,20 @@ extension Workout {
         return (work.isEmpty ? sets : work).max { load($0) < load($1) }.map { setText($0, settings) } ?? ""
     }
 
+    /// Il paragone del peso sollevato, tradotto: «12 lavatrici». Come `LIFT_NAMES` in web/src/lib/workout-view.ts.
+    var liftText: String? {
+        guard let c = LiftComparison.of(volumeKg: totalVolume) else { return nil }
+        let n = c.count
+        let names: [String: (String, String)] = [
+            "cat": ("1 gatto", "\(n) gatti"), "bicycle": ("1 bicicletta", "\(n) biciclette"), "washer": ("1 lavatrice", "\(n) lavatrici"),
+            "motorbike": ("1 moto", "\(n) moto"), "piano": ("1 pianoforte", "\(n) pianoforti"), "car": ("1 utilitaria", "\(n) utilitarie"),
+            "van": ("1 furgone", "\(n) furgoni"), "elephant": ("1 elefante", "\(n) elefanti"), "bus": ("1 autobus", "\(n) autobus"),
+            "whale": ("1 balenottera azzurra", "\(n) balenottere azzurre")
+        ]
+        guard let pair = names[c.object] else { return nil }
+        return (n == 1 ? pair.0 : pair.1).tr
+    }
+
     /// I numeri e l'elenco degli esercizi: la scheda del menu «Condividi come immagine».
     func shareCard(_ settings: AppSettings) -> ShareCard {
         ShareCard(

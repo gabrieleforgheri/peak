@@ -26,7 +26,7 @@
     "Peak/Features/Workouts/MuscleZoomView.swift": 1,
     "Peak/Features/Workouts/TemplateEditorView.swift": 2,
     "Peak/Features/Workouts/WorkoutHero.swift": 3,
-    "Peak/Features/Workouts/WorkoutSummaryView.swift": 4,
+    "Peak/Features/Workouts/WorkoutSummaryView.swift": 3,
     "Peak/Features/Workouts/WorkoutsListView.swift": 2,
     "PeakWatch/ContentView.swift": 1,
     "PeakWatch/LogPage.swift": 3,
@@ -36,7 +36,6 @@
   },
   "swift-legacy-api": {
     "Peak/Features/Maxes/ExerciseEditorView.swift": 1,
-    "Peak/Features/Workouts/AddSetSheet.swift": 1,
     "Peak/Features/Workouts/ProgramEditorView.swift": 1,
     "Peak/Features/Workouts/WorkoutSessionView.swift": 1
   },
@@ -93,7 +92,6 @@
     "Peak/Features/Workouts/TemplateEditorView.swift": 1,
     "Peak/Features/Workouts/WorkoutHero.swift": 5,
     "Peak/Features/Workouts/WorkoutSessionView.swift": 2,
-    "Peak/Features/Workouts/WorkoutSummaryView.swift": 1,
     "PeakWatch/ContentView.swift": 1,
     "PeakWatch/ExercisesPage.swift": 1,
     "PeakWidgets/WorkoutLiveActivity.swift": 1
