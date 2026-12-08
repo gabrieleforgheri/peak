@@ -1,18 +1,18 @@
-// Lo smistatore con due finti server al posto di index.ts: instradamento per cookie e Bearer, fail open, ruolo di /api/rilascio.
+// Lo smistatore con due finti server al posto di index.ts: instradamento per cookie e Bearer, fail open, role di /api/release.
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { creaSmistatore } from './switchboard.ts'
+import { createSwitchboard } from './switchboard.ts'
 import { openStore } from './store.ts'
 
-// il finto server: risponde con la sua versione e il suo ruolo (che cambia col messaggio IPC come in index.ts)
-const FINTO = `
+// il finto server: risponde con la sua versione e il suo role (che cambia col messaggio IPC come in index.ts)
+const FAKE = `
 const http = require('node:http')
-let ruolo = process.env.PEAK_RUOLO
-process.on('message', (m) => { if (m && m.ruolo) ruolo = m.ruolo })
+let role = process.env.PEAK_ROLE
+process.on('message', (m) => { if (m && m.role) role = m.role })
 process.on('disconnect', () => process.exit(0))
 http.createServer((req, res) => {
   const chunks = []
@@ -20,18 +20,18 @@ http.createServer((req, res) => {
   req.on('end', () => {
     if (req.url === '/api/health') { res.setHeader('content-type', 'application/json'); return res.end('{"ok":true}') }
     if (req.url === '/boom') { res.statusCode = 500; return res.end('boom') }
-    if (req.url === '/assets/solo-blu.js') { res.statusCode = process.env.PEAK_SLOT === 'blu' ? 200 : 404; return res.end('js') }
+    if (req.url === '/assets/only-blue.js') { res.statusCode = process.env.PEAK_SLOT === 'blue' ? 200 : 404; return res.end('js') }
     if (req.url === '/lungo') { res.write('uno\\n'); return setTimeout(() => res.end('due\\n'), 300) }
     res.setHeader('content-type', 'application/json')
     res.setHeader('set-cookie', ['a=1', 'b=2'])
-    res.end(JSON.stringify({ slot: process.env.PEAK_SLOT, ruolo, metodo: req.method, url: req.url, corpo: Buffer.concat(chunks).toString(), xff: req.headers['x-forwarded-for'] ?? null, xfp: req.headers['x-forwarded-proto'] ?? null }))
+    res.end(JSON.stringify({ slot: process.env.PEAK_SLOT, role, metodo: req.method, url: req.url, corpo: Buffer.concat(chunks).toString(), xff: req.headers['x-forwarded-for'] ?? null, xfp: req.headers['x-forwarded-proto'] ?? null }))
   })
 }).listen(Number(process.env.PORT), '127.0.0.1')
 http.createServer((req, res) => res.end(JSON.stringify({ portale: true, slot: process.env.PEAK_SLOT }))).listen(Number(process.env.PORTAL_PORT), '127.0.0.1')
 `
 
 let dir: string, base: string
-let s: ReturnType<typeof creaSmistatore>
+let s: ReturnType<typeof createSwitchboard>
 let store: ReturnType<typeof openStore>
 const cookie: Record<string, string> = {}
 const bearer: Record<string, string> = {}
@@ -51,55 +51,55 @@ before(async () => {
     cookie[nome] = store.createSession(u.id, 1)
     bearer[nome] = store.createDevice(u.id, `tel-${nome}`)
   }
-  s = creaSmistatore({
-    root: dir, dataDir, portaBase: 30000 + Math.floor(Math.random() * 9000), env: { PEAK_ADMIN: 'Anna' },
-    slotDir: (x) => join(dir, x), comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }),
-    preparaSlot: async (_x, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
+  s = createSwitchboard({
+    root: dir, dataDir, basePort: 30000 + Math.floor(Math.random() * 9000), env: { PEAK_ADMIN: 'Anna' },
+    slotDir: (x) => join(dir, x), command: () => ({ cmd: process.execPath, args: ['-e', FAKE] }),
+    prepareSlot: async (_x, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
   })
   await new Promise<void>((ok) => s.server.listen(0, '127.0.0.1', ok))
   base = `http://127.0.0.1:${(s.server.address() as AddressInfo).port}`
-  await s.avvia()
-  await until(() => s.figli.blu.pronto && s.figli.verde.pronto)
+  await s.start()
+  await until(() => s.children.blue.ready && s.children.green.ready)
 })
-after(async () => { s.server.close(); await s.ferma(); store.close(); rmSync(dir, { recursive: true }) })
+after(async () => { s.server.close(); await s.stop(); store.close(); rmSync(dir, { recursive: true }) })
 
 test('senza sessione: sull\'attiva, con l\'intestazione x-peak-slot e tutto ciò che passa intatto', async () => {
   const r = await call('/qualcosa?x=1', { method: 'POST', body: { a: 1 }, h: { 'x-forwarded-proto': 'https', 'x-forwarded-for': '9.9.9.9' } })
-  assert.equal(r.headers.get('x-peak-slot'), 'blu')
+  assert.equal(r.headers.get('x-peak-slot'), 'blue')
   assert.deepEqual(r.headers.getSetCookie(), ['a=1', 'b=2'])
   const j = await r.json() as Record<string, string>
-  assert.deepEqual([j.slot, j.ruolo, j.metodo, j.url, j.corpo, j.xff, j.xfp], ['blu', 'attivo', 'POST', '/qualcosa?x=1', '{"a":1}', '9.9.9.9', 'https'])
+  assert.deepEqual([j.slot, j.role, j.metodo, j.url, j.corpo, j.xff, j.xfp], ['blue', 'active', 'POST', '/qualcosa?x=1', '{"a":1}', '9.9.9.9', 'https'])
 })
 
 test('chi è in elenco va sulla nuova, per cookie e per Bearer; gli altri restano sull\'attiva', async () => {
-  s.rilascio.utenti = ['bob']
+  s.release.users = ['bob']
   const j = async (h: Record<string, string>) => ((await call('/x', { h })).headers.get('x-peak-slot'))
-  assert.equal(await j(asUser('bob')), 'verde')
-  assert.equal(await j({ authorization: `Bearer ${bearer.bob}` }), 'verde')
-  assert.equal(await j(asUser('carl')), 'blu')
-  assert.equal(await j({ authorization: `Bearer ${bearer.carl}` }), 'blu')
-  assert.equal(await j({ cookie: 'peak=inventato' }), 'blu', 'una sessione sconosciuta è come nessuna')
-  assert.equal(await j({ authorization: 'Bearer inventato' }), 'blu')
-  assert.equal(await j(asUser('bob', { cookie: `altro=1; peak=${cookie.bob}` })), 'verde')
+  assert.equal(await j(asUser('bob')), 'green')
+  assert.equal(await j({ authorization: `Bearer ${bearer.bob}` }), 'green')
+  assert.equal(await j(asUser('carl')), 'blue')
+  assert.equal(await j({ authorization: `Bearer ${bearer.carl}` }), 'blue')
+  assert.equal(await j({ cookie: 'peak=inventato' }), 'blue', 'una sessione sconosciuta è come nessuna')
+  assert.equal(await j({ authorization: 'Bearer inventato' }), 'blue')
+  assert.equal(await j(asUser('bob', { cookie: `altro=1; peak=${cookie.bob}` })), 'green')
   // il giro del login sta tutto su una versione: /auth/* sempre all'attiva
-  assert.equal((await call('/auth/app/conferma', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blu')
-  s.rilascio.utenti = []
+  assert.equal((await call('/auth/app/confirm', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blue')
+  s.release.users = []
 })
 
 test('la percentuale sposta chi ha il secchio basso, e solo chi ha una sessione', async () => {
-  s.rilascio.percentuale = 100
-  assert.equal((await call('/x', { h: asUser('carl') })).headers.get('x-peak-slot'), 'verde')
-  assert.equal((await call('/x')).headers.get('x-peak-slot'), 'blu')
-  s.rilascio.percentuale = 0
+  s.release.percent = 100
+  assert.equal((await call('/x', { h: asUser('carl') })).headers.get('x-peak-slot'), 'green')
+  assert.equal((await call('/x')).headers.get('x-peak-slot'), 'blue')
+  s.release.percent = 0
 })
 
 test('un asset che la versione dell\'utente non ha si prova sull\'altra (pagina caricata prima del cambio)', async () => {
-  s.rilascio.utenti = ['bob']
-  const r = await call('/assets/solo-blu.js', { h: asUser('bob') })
+  s.release.users = ['bob']
+  const r = await call('/assets/only-blue.js', { h: asUser('bob') })
   assert.equal(r.status, 200)
-  assert.equal(r.headers.get('x-peak-slot'), 'blu')
-  assert.equal((await call('/nonasset', { h: asUser('bob') })).headers.get('x-peak-slot'), 'verde')
-  s.rilascio.utenti = []
+  assert.equal(r.headers.get('x-peak-slot'), 'blue')
+  assert.equal((await call('/nonasset', { h: asUser('bob') })).headers.get('x-peak-slot'), 'green')
+  s.release.users = []
 })
 
 test('le risposte lunghe passano in streaming', async () => {
@@ -112,135 +112,135 @@ test('le risposte lunghe passano in streaming', async () => {
   await reader.read()
 })
 
-test('/api/rilascio: solo per gli admin, e solo same-origin con il cookie', async () => {
-  assert.equal((await call('/api/rilascio')).status, 404, 'senza sessione')
-  assert.equal((await call('/api/rilascio', { h: asUser('bob') })).status, 404, 'non admin')
-  assert.equal((await call('/api/rilascio', { h: { authorization: `Bearer ${bearer.bob}` } })).status, 404, 'non admin, Bearer')
-  assert.equal((await call('/api/rilascio', { h: { cookie: `peak=${cookie.anna}` } })).status, 404, 'cookie senza same-origin')
-  assert.equal((await call('/api/rilascio', { h: asUser('anna', { 'sec-fetch-site': 'cross-site' }) })).status, 404)
-  assert.equal((await call('/api/rilascio', { method: 'POST', h: asUser('bob'), body: { percentuale: 100 } })).status, 404)
-  assert.equal(s.rilascio.percentuale, 0)
-  const ok = await call('/api/rilascio', { h: asUser('anna') })
+test('/api/release: solo per gli admin, e solo same-origin con il cookie', async () => {
+  assert.equal((await call('/api/release')).status, 404, 'senza sessione')
+  assert.equal((await call('/api/release', { h: asUser('bob') })).status, 404, 'non admin')
+  assert.equal((await call('/api/release', { h: { authorization: `Bearer ${bearer.bob}` } })).status, 404, 'non admin, Bearer')
+  assert.equal((await call('/api/release', { h: { cookie: `peak=${cookie.anna}` } })).status, 404, 'cookie senza same-origin')
+  assert.equal((await call('/api/release', { h: asUser('anna', { 'sec-fetch-site': 'cross-site' }) })).status, 404)
+  assert.equal((await call('/api/release', { method: 'POST', h: asUser('bob'), body: { percent: 100 } })).status, 404)
+  assert.equal(s.release.percent, 0)
+  const ok = await call('/api/release', { h: asUser('anna') })
   assert.equal(ok.status, 200)
-  const j = await ok.json() as { attivo: string; nuovo: string; slot: Record<string, { ruolo: string; su: boolean; utenti: number }> }
-  assert.deepEqual([j.attivo, j.nuovo, j.slot.blu.ruolo, j.slot.verde.ruolo, j.slot.blu.su, j.slot.verde.su], ['blu', 'verde', 'attivo', 'nuovo', true, true])
-  assert.equal(j.slot.blu.utenti + j.slot.verde.utenti, 3)
-  assert.equal((await call('/api/rilascio', { h: { authorization: `Bearer ${bearer.anna}` } })).status, 200, 'Bearer dell\'admin')
+  const j = await ok.json() as { active: string; new: string; slots: Record<string, { role: string; up: boolean; users: number }> }
+  assert.deepEqual([j.active, j.new, j.slots.blue.role, j.slots.green.role, j.slots.blue.up, j.slots.green.up], ['blue', 'green', 'active', 'new', true, true])
+  assert.equal(j.slots.blue.users + j.slots.green.users, 3)
+  assert.equal((await call('/api/release', { h: { authorization: `Bearer ${bearer.anna}` } })).status, 200, 'Bearer dell\'admin')
 })
 
-test('/api/rilascio/conosciuti: i conteggi di «come ci hai conosciuto» solo per l\'admin, mai chi ha risposto', async () => {
+test('/api/release/heard-from: i conteggi di «come ci hai conosciuto» solo per l\'admin, mai chi ha risposto', async () => {
   const id = (n: string) => (store.userBySub(`sub-${n}`) as { id: number }).id
   store.setSetting(id('anna'), 'heardFrom', 'friend')
   store.setSetting(id('bob'), 'heardFrom', 'friend')
   store.setSetting(id('carl'), 'heardFrom', '') // non risposto: non conta
-  assert.equal((await call('/api/rilascio/conosciuti')).status, 404, 'senza sessione')
-  assert.equal((await call('/api/rilascio/conosciuti', { h: asUser('bob') })).status, 404, 'non admin')
-  assert.equal((await call('/api/rilascio/conosciuti', { h: { authorization: `Bearer ${bearer.bob}` } })).status, 404, 'non admin, Bearer')
-  assert.equal((await call('/api/rilascio/conosciuti', { h: { cookie: `peak=${cookie.anna}` } })).status, 404, 'cookie senza same-origin')
-  const ok = await call('/api/rilascio/conosciuti', { h: asUser('anna') })
+  assert.equal((await call('/api/release/heard-from')).status, 404, 'senza sessione')
+  assert.equal((await call('/api/release/heard-from', { h: asUser('bob') })).status, 404, 'non admin')
+  assert.equal((await call('/api/release/heard-from', { h: { authorization: `Bearer ${bearer.bob}` } })).status, 404, 'non admin, Bearer')
+  assert.equal((await call('/api/release/heard-from', { h: { cookie: `peak=${cookie.anna}` } })).status, 404, 'cookie senza same-origin')
+  const ok = await call('/api/release/heard-from', { h: asUser('anna') })
   assert.equal(ok.status, 200)
-  assert.deepEqual(await ok.json(), { risposte: { friend: 2 }, utenti: 3 })
-  // anche il corpo di /api/rilascio non porta le risposte
-  assert.ok(!JSON.stringify(await (await call('/api/rilascio', { h: asUser('anna') })).json()).includes('friend'))
+  assert.deepEqual(await ok.json(), { answers: { friend: 2 }, users: 3 })
+  // anche il corpo di /api/release non porta le risposte
+  assert.ok(!JSON.stringify(await (await call('/api/release', { h: asUser('anna') })).json()).includes('friend'))
 })
 
 test('il portale per yG passa sempre dall\'attiva, anche se la nuova ha utenti', async () => {
   assert.ok(s.portal === null, 'senza YG_PORTAL_TOKEN il portale non esiste')
-  const x = creaSmistatore({
-    root: dir, dataDir: join(dir, 'data3'), portaBase: 30000 + Math.floor(Math.random() * 9000), env: { YG_PORTAL_TOKEN: 'x'.repeat(40) },
-    slotDir: (n) => join(dir, 'p-' + n), comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }),
-    preparaSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
+  const x = createSwitchboard({
+    root: dir, dataDir: join(dir, 'data3'), basePort: 30000 + Math.floor(Math.random() * 9000), env: { YG_PORTAL_TOKEN: 'x'.repeat(40) },
+    slotDir: (n) => join(dir, 'p-' + n), command: () => ({ cmd: process.execPath, args: ['-e', FAKE] }),
+    prepareSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
   })
   try {
     await new Promise<void>((ok) => x.portal!.listen(0, '127.0.0.1', ok))
-    await x.avvia()
-    await until(() => x.figli.blu.pronto && x.figli.verde.pronto)
-    const url = `http://127.0.0.1:${(x.portal!.address() as AddressInfo).port}/portale/riepilogo`
-    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'blu' })
-    x.rilascio.attivo = 'verde'
-    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'verde' })
-  } finally { x.portal!.close(); await x.ferma() }
+    await x.start()
+    await until(() => x.children.blue.ready && x.children.green.ready)
+    const url = `http://127.0.0.1:${(x.portal!.address() as AddressInfo).port}/portal/summary`
+    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'blue' })
+    x.release.active = 'green'
+    assert.deepEqual(await (await fetch(url)).json(), { portale: true, slot: 'green' })
+  } finally { x.portal!.close(); await x.stop() }
 })
 
-test('attivaPronta: una volta sola, quando l\'attiva risponde (la riga «Server avviato» che Wings cerca)', async () => {
+test('onActiveReady: una volta sola, quando l\'attiva risponde (la riga «Server avviato» che Wings cerca)', async () => {
   const visti: Record<string, string>[] = []
-  const x = creaSmistatore({
-    root: dir, dataDir: join(dir, 'data4'), portaBase: 30000 + Math.floor(Math.random() * 9000), env: {},
-    slotDir: (n) => join(dir, 'q-' + n), comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }),
-    preparaSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {}, attivaPronta: (c) => { visti.push(c) },
+  const x = createSwitchboard({
+    root: dir, dataDir: join(dir, 'data4'), basePort: 30000 + Math.floor(Math.random() * 9000), env: {},
+    slotDir: (n) => join(dir, 'q-' + n), command: () => ({ cmd: process.execPath, args: ['-e', FAKE] }),
+    prepareSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {}, onActiveReady: (c) => { visti.push(c) },
   })
   try {
     assert.equal(visti.length, 0)
-    await x.avvia()
-    await until(() => x.figli.blu.pronto && x.figli.verde.pronto)
+    await x.start()
+    await until(() => x.children.blue.ready && x.children.green.ready)
     await wait(2500) // qualche giro di controllo in piu': l'annuncio resta uno
     assert.equal(visti.length, 1)
-    assert.deepEqual(Object.keys(visti[0]).sort(), ['blu', 'verde'])
-  } finally { await x.ferma() }
+    assert.deepEqual(Object.keys(visti[0]).sort(), ['blue', 'green'])
+  } finally { await x.stop() }
 })
 
-test('/api/rilascio non esiste senza PEAK_ADMIN', async () => {
-  const x = creaSmistatore({ root: dir, dataDir: join(dir, 'data'), env: {}, log: () => {} })
+test('/api/release non esiste senza PEAK_ADMIN', async () => {
+  const x = createSwitchboard({ root: dir, dataDir: join(dir, 'data'), env: {}, log: () => {} })
   await new Promise<void>((ok) => x.server.listen(0, '127.0.0.1', ok))
-  const r = await fetch(`http://127.0.0.1:${(x.server.address() as AddressInfo).port}/api/rilascio`, { headers: asUser('anna') })
+  const r = await fetch(`http://127.0.0.1:${(x.server.address() as AddressInfo).port}/api/release`, { headers: asUser('anna') })
   assert.equal(r.status, 404)
-  x.server.close(); await x.ferma()
+  x.server.close(); await x.stop()
 })
 
 test('elenco, percentuale, indietro: validati, salvati su disco, e mai in mezzo a un file rotto', async () => {
   const post = (path: string, body: unknown) => call(path, { method: 'POST', h: asUser('anna'), body })
-  assert.equal((await post('/api/rilascio', { percentuale: 150 })).status, 400)
-  assert.equal((await post('/api/rilascio', { percentuale: '5' })).status, 400)
-  assert.equal((await post('/api/rilascio', { utenti: 'bob' })).status, 400)
-  assert.equal((await post('/api/rilascio', { utenti: [' Bob '], percentuale: 25 })).status, 200)
-  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'data/rilascio.json'), 'utf8')), { attivo: 'blu', utenti: ['bob'], percentuale: 25, commit: { blu: '', verde: '' } })
-  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'verde')
-  assert.equal((await post('/api/rilascio/indietro', {})).status, 200)
-  assert.deepEqual([s.rilascio.utenti, s.rilascio.percentuale], [[], 0])
-  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blu')
-  assert.equal((await post('/api/rilascio/aggiorna', { commit: 'non-un-commit; rm -rf' })).status, 400, 'il commit si controlla prima di arrivare a git')
+  assert.equal((await post('/api/release', { percent: 150 })).status, 400)
+  assert.equal((await post('/api/release', { percent: '5' })).status, 400)
+  assert.equal((await post('/api/release', { users: 'bob' })).status, 400)
+  assert.equal((await post('/api/release', { users: [' Bob '], percent: 25 })).status, 200)
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'data/release.json'), 'utf8')), { active: 'blue', users: ['bob'], percent: 25, commit: { blue: '', green: '' } })
+  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'green')
+  assert.equal((await post('/api/release/rollback', {})).status, 200)
+  assert.deepEqual([s.release.users, s.release.percent], [[], 0])
+  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blue')
+  assert.equal((await post('/api/release/update', { commit: 'non-un-commit; rm -rf' })).status, 400, 'il commit si controlla prima di arrivare a git')
 })
 
-test('errori contati per versione nell\'ultima ora (5xx e /api/errore)', async () => {
-  s.rilascio.utenti = ['bob']
+test('errori contati per versione nell\'ultima ora (5xx e /api/client-error)', async () => {
+  s.release.users = ['bob']
   await call('/boom', { h: asUser('bob') })
   await call('/boom', { h: asUser('bob') })
-  await call('/api/errore', { method: 'POST', h: asUser('bob'), body: { msg: 'x' } })
+  await call('/api/client-error', { method: 'POST', h: asUser('bob'), body: { msg: 'x' } })
   await call('/boom')
-  const j = await (await call('/api/rilascio', { h: asUser('anna') })).json() as { slot: Record<string, { errori5xx: number; erroriClient: number }> }
-  assert.deepEqual([j.slot.verde.errori5xx, j.slot.verde.erroriClient, j.slot.blu.errori5xx, j.slot.blu.erroriClient], [2, 1, 1, 0])
-  s.rilascio.utenti = []
+  const j = await (await call('/api/release', { h: asUser('anna') })).json() as { slots: Record<string, { errors5xx: number; clientErrors: number }> }
+  assert.deepEqual([j.slots.green.errors5xx, j.slots.green.clientErrors, j.slots.blue.errors5xx, j.slots.blue.clientErrors], [2, 1, 1, 0])
+  s.release.users = []
 })
 
 test('fail open: se la versione di un utente cade, va sull\'altra; poi riparte da sola e lui torna', async () => {
-  s.rilascio.utenti = ['bob']
-  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'verde')
-  s.figli.verde.proc!.kill('SIGKILL')
-  await until(() => !s.figli.verde.pronto)
-  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blu')
-  assert.equal((await call('/x')).headers.get('x-peak-slot'), 'blu')
-  await until(() => s.figli.verde.pronto)
-  assert.equal(s.figli.verde.riavvii, 1)
-  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'verde')
-  s.rilascio.utenti = []
+  s.release.users = ['bob']
+  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'green')
+  s.children.green.proc!.kill('SIGKILL')
+  await until(() => !s.children.green.ready)
+  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'blue')
+  assert.equal((await call('/x')).headers.get('x-peak-slot'), 'blue')
+  await until(() => s.children.green.ready)
+  assert.equal(s.children.green.restarts, 1)
+  assert.equal((await call('/x', { h: asUser('bob') })).headers.get('x-peak-slot'), 'green')
+  s.release.users = []
 })
 
 test('promuovi: i ruoli si scambiano senza riavviare, elenco e percentuale tornano a zero; la nuova giù non si promuove', async () => {
   const post = (path: string) => call(path, { method: 'POST', h: asUser('anna'), body: {} })
-  await call('/api/rilascio', { method: 'POST', h: asUser('anna'), body: { utenti: ['bob'], percentuale: 10 } })
-  const pidVerde = s.figli.verde.proc!.pid
-  s.figli.verde.pronto = false
-  assert.equal((await post('/api/rilascio/promuovi')).status, 409)
-  s.figli.verde.pronto = true
-  assert.equal((await post('/api/rilascio/promuovi')).status, 200)
-  assert.deepEqual([s.rilascio.attivo, s.rilascio.utenti, s.rilascio.percentuale], ['verde', [], 0])
-  assert.equal(s.figli.verde.proc!.pid, pidVerde, 'nessun riavvio')
+  await call('/api/release', { method: 'POST', h: asUser('anna'), body: { users: ['bob'], percent: 10 } })
+  const pidVerde = s.children.green.proc!.pid
+  s.children.green.ready = false
+  assert.equal((await post('/api/release/promote')).status, 409)
+  s.children.green.ready = true
+  assert.equal((await post('/api/release/promote')).status, 200)
+  assert.deepEqual([s.release.active, s.release.users, s.release.percent], ['green', [], 0])
+  assert.equal(s.children.green.proc!.pid, pidVerde, 'nessun riavvio')
   // il finto server ha ricevuto il messaggio: lo dice nella risposta
-  const j = await (await call('/x', { h: asUser('carl') })).json() as { slot: string; ruolo: string }
-  assert.deepEqual([j.slot, j.ruolo], ['verde', 'attivo'])
-  const k = await (await call('/api/rilascio', { h: asUser('anna') })).json() as { attivo: string; slot: Record<string, { ruolo: string }> }
-  assert.deepEqual([k.attivo, k.slot.blu.ruolo, k.slot.verde.ruolo], ['verde', 'nuovo', 'attivo'])
-  assert.equal(JSON.parse(readFileSync(join(dir, 'data/rilascio.json'), 'utf8')).attivo, 'verde')
+  const j = await (await call('/x', { h: asUser('carl') })).json() as { slot: string; role: string }
+  assert.deepEqual([j.slot, j.role], ['green', 'active'])
+  const k = await (await call('/api/release', { h: asUser('anna') })).json() as { active: string; slots: Record<string, { role: string }> }
+  assert.deepEqual([k.active, k.slots.blue.role, k.slots.green.role], ['green', 'new', 'active'])
+  assert.equal(JSON.parse(readFileSync(join(dir, 'data/release.json'), 'utf8')).active, 'green')
 })
 
 test('aggiorna: porta la versione NUOVA (mai l\'attiva) all\'ultimo commit di origin e la riavvia; i worktree nascono da soli', async () => {
@@ -254,45 +254,89 @@ test('aggiorna: porta la versione NUOVA (mai l\'attiva) all\'ultimo commit di or
   const dati2 = openStore(join(dir, 'data2'))
   const token = dati2.createDevice(dati2.upsertUser('sub-a', 'a@x.it', 'anna', 'anna').id, 'tel')
   dati2.close()
-  const x = creaSmistatore({
-    root, dataDir: join(dir, 'data2'), portaBase: 30000 + Math.floor(Math.random() * 9000), env: { PEAK_ADMIN: 'anna' },
-    comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }), log: () => {},
+  const x = createSwitchboard({
+    root, dataDir: join(dir, 'data2'), basePort: 30000 + Math.floor(Math.random() * 9000), env: { PEAK_ADMIN: 'anna' },
+    command: () => ({ cmd: process.execPath, args: ['-e', FAKE] }), log: () => {},
   })
   await new Promise<void>((ok) => x.server.listen(0, '127.0.0.1', ok))
   const url = `http://127.0.0.1:${(x.server.address() as AddressInfo).port}`
   const post = (p: string, body: unknown = {}) => fetch(url + p, { method: 'POST', headers: { authorization: `Bearer ${token}` }, body: JSON.stringify(body) })
   try {
-  await x.avvia()
-  await until(() => x.figli.blu.pronto && x.figli.verde.pronto)
-  assert.ok(existsSyncGit(join(root, '.slots/blu')) && existsSyncGit(join(root, '.slots/verde')))
+  await x.start()
+  await until(() => x.children.blue.ready && x.children.green.ready)
+  assert.ok(existsSyncGit(join(root, '.slots/blue')) && existsSyncGit(join(root, '.slots/green')))
   const primo = g(root, 'rev-parse', '--short', 'HEAD')
-  assert.equal(g(join(root, '.slots/verde'), 'rev-parse', '--short', 'HEAD'), primo)
+  assert.equal(g(join(root, '.slots/green'), 'rev-parse', '--short', 'HEAD'), primo)
 
   // un commit nuovo su origin (da un altro clone)
   g(dir, 'clone', '-q', origin, altro); g(altro, 'commit', '-q', '--allow-empty', '-m', 'secondo'); g(altro, 'push', '-q', 'origin', 'main')
   const secondo = g(altro, 'rev-parse', '--short', 'HEAD')
-  const c = await (await post('/api/rilascio/controlla')).json() as { origin: { commit: string; soggetto: string } }
-  assert.deepEqual([c.origin.commit, c.origin.soggetto], [secondo, 'secondo'])
+  const c = await (await post('/api/release/check')).json() as { origin: { commit: string; subject: string } }
+  assert.deepEqual([c.origin.commit, c.origin.subject], [secondo, 'secondo'])
 
-  const pidBlu = x.figli.blu.proc!.pid, pidVerde = x.figli.verde.proc!.pid
-  assert.equal((await post('/api/rilascio/aggiorna')).status, 200)
-  assert.equal(g(join(root, '.slots/verde'), 'rev-parse', '--short', 'HEAD'), secondo, 'la nuova ha il commit nuovo')
-  assert.equal(g(join(root, '.slots/blu'), 'rev-parse', '--short', 'HEAD'), primo, 'l\'attiva non si tocca')
-  assert.equal(x.figli.blu.proc!.pid, pidBlu, 'l\'attiva non si riavvia')
-  assert.notEqual(x.figli.verde.proc!.pid, pidVerde, 'la nuova si')
-  await until(() => x.figli.verde.pronto)
-  assert.equal(x.figli.verde.info.soggetto, 'secondo')
+  const pidBlu = x.children.blue.proc!.pid, pidVerde = x.children.green.proc!.pid
+  assert.equal((await post('/api/release/update')).status, 200)
+  assert.equal(g(join(root, '.slots/green'), 'rev-parse', '--short', 'HEAD'), secondo, 'la nuova ha il commit nuovo')
+  assert.equal(g(join(root, '.slots/blue'), 'rev-parse', '--short', 'HEAD'), primo, 'l\'attiva non si tocca')
+  assert.equal(x.children.blue.proc!.pid, pidBlu, 'l\'attiva non si riavvia')
+  assert.notEqual(x.children.green.proc!.pid, pidVerde, 'la nuova si')
+  await until(() => x.children.green.ready)
+  assert.equal(x.children.green.info.subject, 'secondo')
 
-  // dopo la promozione la nuova è l'altra: «aggiorna» tocca quella, e non la verde che adesso è l'attiva
-  assert.equal((await post('/api/rilascio/promuovi')).status, 200)
+  // dopo la promozione la nuova è l'altra: «aggiorna» tocca quella, e non la green che adesso è l'attiva
+  assert.equal((await post('/api/release/promote')).status, 200)
   g(altro, 'commit', '-q', '--allow-empty', '-m', 'terzo'); g(altro, 'push', '-q', 'origin', 'main')
   const terzo = g(altro, 'rev-parse', '--short', 'HEAD')
-  const pidVerde2 = x.figli.verde.proc!.pid
-  assert.equal((await post('/api/rilascio/aggiorna')).status, 200)
-  assert.equal(g(join(root, '.slots/blu'), 'rev-parse', '--short', 'HEAD'), terzo)
-  assert.equal(g(join(root, '.slots/verde'), 'rev-parse', '--short', 'HEAD'), secondo)
-  assert.equal(x.figli.verde.proc!.pid, pidVerde2)
-  assert.equal((await post('/api/rilascio/aggiorna', { commit: 'ffffffffffff' })).status, 502, 'un commit che non esiste non cambia niente')
-  } finally { x.server.close(); await x.ferma() }
+  const pidVerde2 = x.children.green.proc!.pid
+  assert.equal((await post('/api/release/update')).status, 200)
+  assert.equal(g(join(root, '.slots/blue'), 'rev-parse', '--short', 'HEAD'), terzo)
+  assert.equal(g(join(root, '.slots/green'), 'rev-parse', '--short', 'HEAD'), secondo)
+  assert.equal(x.children.green.proc!.pid, pidVerde2)
+  assert.equal((await post('/api/release/update', { commit: 'ffffffffffff' })).status, 502, 'un commit che non esiste non cambia niente')
+  } finally { x.server.close(); await x.stop() }
 })
 const existsSyncGit = (d: string) => existsSync(join(d, '.git'))
+
+// ---- the previous version (Italian names) next to this one ----
+
+test('the previous version keeps working: its Versions page, its state file, its folders, its role names', async () => {
+  const dataDir = join(dir, 'data5'), root = join(dir, 'old-root')
+  const db = openStore(dataDir)
+  const token = db.createDevice(db.upsertUser('sub-a', 'a@x.it', 'anna', 'anna').id, 'tel')
+  db.close()
+  writeFileSync(join(dataDir, 'rilascio.json'), JSON.stringify({ attivo: 'verde', utenti: ['bob'], percentuale: 25, commit: { blu: 'abc1234', verde: 'def5678' } }))
+  mkdirSync(join(root, '.slots/blu'), { recursive: true })
+  // a child that only knows PEAK_RUOLO and `{ ruolo }`
+  const OLD_CHILD = FAKE.replace('process.env.PEAK_ROLE', 'process.env.PEAK_RUOLO').replaceAll('m.role', 'm.ruolo')
+  const x = createSwitchboard({
+    root, dataDir, basePort: 30000 + Math.floor(Math.random() * 9000), env: { PEAK_ADMIN: 'anna' },
+    command: () => ({ cmd: process.execPath, args: ['-e', OLD_CHILD] }), prepareSlot: async (_s, d) => { mkdirSync(d, { recursive: true }) }, log: () => {},
+  })
+  try {
+    assert.deepEqual(x.release, { active: 'green', users: ['bob'], percent: 25, commit: { blue: 'abc1234', green: 'def5678' } })
+    assert.deepEqual([x.children.blue.dir, x.children.green.dir], [join(root, '.slots/blu'), join(root, '.slots/green')], 'an existing folder stays, a missing one gets the new name')
+    await new Promise<void>((ok) => x.server.listen(0, '127.0.0.1', ok))
+    await x.start()
+    await until(() => x.children.blue.ready && x.children.green.ready)
+    const url = `http://127.0.0.1:${(x.server.address() as AddressInfo).port}`
+    const h = { authorization: `Bearer ${token}` }
+    const post = async (path: string, body: unknown = {}): Promise<any> => (await fetch(url + path, { method: 'POST', headers: h, body: JSON.stringify(body) })).json()
+    const role = async () => ((await (await fetch(url + '/x')).json()) as any).role
+    assert.equal(await role(), 'attivo')
+
+    const st: any = await (await fetch(url + '/api/rilascio', { headers: h })).json()
+    assert.deepEqual(Object.keys(st).sort(), ['attivo', 'nuovo', 'occupato', 'origin', 'percentuale', 'slot', 'utenti'])
+    assert.deepEqual([st.attivo, st.nuovo, st.utenti, st.percentuale], ['verde', 'blu', ['bob'], 25])
+    assert.deepEqual(Object.keys(st.slot.verde).sort(), ['commit', 'errori5xx', 'erroriClient', 'nomi', 'riavvii', 'ruolo', 'secondi', 'soggetto', 'su', 'utenti'])
+    assert.deepEqual([st.slot.verde.ruolo, st.slot.blu.ruolo], ['attivo', 'nuovo'])
+    assert.deepEqual(await (await fetch(url + '/api/rilascio/conosciuti', { headers: h })).json(), { risposte: {}, utenti: 1 })
+    assert.deepEqual([(await post('/api/rilascio', { utenti: ['carl'], percentuale: 5 })).utenti, x.release.percent], [['carl'], 5])
+    assert.equal((await post('/api/rilascio/indietro')).percentuale, 0)
+    assert.equal((await fetch(url + '/api/rilascio')).status, 404, 'still only for the admin')
+
+    assert.equal((await post('/api/rilascio/promuovi')).attivo, 'blu')
+    await wait(100)
+    assert.equal(await role(), 'attivo', 'the old child learned its new role from `ruolo`')
+    assert.equal(JSON.parse(readFileSync(join(dataDir, 'release.json'), 'utf8')).active, 'blue')
+  } finally { x.server.close(); await x.stop() }
+})

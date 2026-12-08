@@ -174,11 +174,11 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
   })
 
   /**
-   * Ogni notte: copia coerente del database per il backup di Pelican, e foto orfane. Con due versioni in esecuzione
-   * (PEAK_RUOLO, che lo smistatore cambia a runtime con un messaggio IPC) lo fa solo l'attiva; senza PEAK_RUOLO sempre.
+   * Every night: a consistent copy of the database for Pelican's backup, and orphan photos. With two versions running
+   * (PEAK_ROLE, which the switchboard changes at runtime with an IPC message) only the active one does it; without PEAK_ROLE always.
    */
   function nightly() {
-    if (process.env.PEAK_RUOLO === 'nuovo') return 0
+    if (isNewVersion()) return 0
     const copy = join(dataDir, 'peak-backup.db')
     rmSync(copy, { force: true })
     store.backupTo(copy)
@@ -187,6 +187,9 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
 
   return { server, portal, store, auth, push, nightly }
 }
+
+/** A switchboard from before December 2026 only sends the Italian names (`PEAK_RUOLO=nuovo`, `{ ruolo }`). */
+const isNewVersion = () => (process.env.PEAK_ROLE ? process.env.PEAK_ROLE === 'new' : process.env.PEAK_RUOLO === 'nuovo')
 
 function msUntil(hour: number, now = new Date()): number {
   const next = new Date(now)
@@ -211,8 +214,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // il portale per yG: una porta a parte, che NPM non pubblica (solo se YG_PORTAL_TOKEN è impostato)
   const portalPort = Number(process.env.PORTAL_PORT ?? 3017)
   portal?.listen(portalPort, '0.0.0.0', () => console.log(`Portale per yG sulla porta ${portalPort}`))
-  // figlio dello smistatore: il ruolo cambia senza riavvio (promozione), e se lo smistatore sparisce si esce
-  process.on('message', (m: { ruolo?: string }) => { if (m?.ruolo === 'attivo' || m?.ruolo === 'nuovo') process.env.PEAK_RUOLO = m.ruolo })
+  // child of the switchboard: the role changes without a restart (promotion), and if the switchboard disappears the child exits
+  process.on('message', (m: { role?: string; ruolo?: string }) => {
+    const role = m?.role ?? (m?.ruolo === 'nuovo' ? 'new' : m?.ruolo === 'attivo' ? 'active' : undefined)
+    if (role === 'active' || role === 'new') process.env.PEAK_ROLE = role
+  })
   if (process.channel) process.on('disconnect', () => process.exit(0))
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { portal?.close(); server.close(() => process.exit(0)) })
 }

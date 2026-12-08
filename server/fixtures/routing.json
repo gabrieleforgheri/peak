@@ -1,18 +1,18 @@
 {
-  "nota": "Casi per slotPer(stato, utente, su). Secchi (sha256 di peak-rilascio:<id>, primi 4 byte, mod 100): id 1 -> 53, id 3 -> 20, id 6 -> 3, id 139 -> 50.",
-  "casi": [
-    { "nome": "nessuna sessione va sull'attivo anche al 100%", "stato": { "attivo": "blu", "utenti": ["gab"], "percentuale": 100 }, "utente": null, "atteso": "blu" },
-    { "nome": "senza lista e allo 0% tutti sull'attivo", "stato": { "attivo": "blu", "utenti": [], "percentuale": 0 }, "utente": { "id": 6, "username": "gab" }, "atteso": "blu" },
-    { "nome": "chi e in lista va sulla nuova (maiuscole e spazi non contano)", "stato": { "attivo": "blu", "utenti": ["gab"], "percentuale": 0 }, "utente": { "id": 1, "username": " Gab " }, "atteso": "verde" },
-    { "nome": "chi non e in lista resta sull'attivo", "stato": { "attivo": "blu", "utenti": ["gab"], "percentuale": 0 }, "utente": { "id": 6, "username": "anna" }, "atteso": "blu" },
-    { "nome": "la nuova e l'altra: con attivo verde la lista porta a blu", "stato": { "attivo": "verde", "utenti": ["gab"], "percentuale": 0 }, "utente": { "id": 1, "username": "gab" }, "atteso": "blu" },
-    { "nome": "al 100% tutti i riconosciuti sulla nuova", "stato": { "attivo": "blu", "utenti": [], "percentuale": 100 }, "utente": { "id": 1, "username": "chiara" }, "atteso": "verde" },
-    { "nome": "al 25% il secchio 20 e dentro", "stato": { "attivo": "blu", "utenti": [], "percentuale": 25 }, "utente": { "id": 3, "username": "c" }, "atteso": "verde" },
-    { "nome": "al 10% il secchio 20 e fuori", "stato": { "attivo": "blu", "utenti": [], "percentuale": 10 }, "utente": { "id": 3, "username": "c" }, "atteso": "blu" },
-    { "nome": "al 50% il secchio 50 e fuori (il confine e escluso)", "stato": { "attivo": "blu", "utenti": [], "percentuale": 50 }, "utente": { "id": 139, "username": "d" }, "atteso": "blu" },
-    { "nome": "al 51% il secchio 50 e dentro", "stato": { "attivo": "blu", "utenti": [], "percentuale": 51 }, "utente": { "id": 139, "username": "d" }, "atteso": "verde" },
-    { "nome": "fail open: la nuova e giu, chi ci andrebbe resta sull'attivo", "stato": { "attivo": "blu", "utenti": ["gab"], "percentuale": 0 }, "utente": { "id": 1, "username": "gab" }, "su": { "blu": true, "verde": false }, "atteso": "blu" },
-    { "nome": "fail open: l'attiva e giu, tutti sulla nuova", "stato": { "attivo": "blu", "utenti": [], "percentuale": 0 }, "utente": { "id": 6, "username": "anna" }, "su": { "blu": false, "verde": true }, "atteso": "verde" },
-    { "nome": "fail open: nessuna e in piedi", "stato": { "attivo": "blu", "utenti": [], "percentuale": 0 }, "utente": null, "su": { "blu": false, "verde": false }, "atteso": null }
+  "note": "Casi per slotFor(state, user, up). Buckets (sha256 di peak-rilascio:<id>, first 4 bytes, mod 100): id 1 -> 53, id 3 -> 20, id 6 -> 3, id 139 -> 50.",
+  "cases": [
+    { "name": "nessuna sessione va sull'attivo anche al 100%", "state": { "active": "blue", "users": ["gab"], "percent": 100 }, "user": null, "expected": "blue" },
+    { "name": "senza lista e allo 0% tutti sull'attivo", "state": { "active": "blue", "users": [], "percent": 0 }, "user": { "id": 6, "username": "gab" }, "expected": "blue" },
+    { "name": "chi e in lista va sulla nuova (maiuscole e spazi non contano)", "state": { "active": "blue", "users": ["gab"], "percent": 0 }, "user": { "id": 1, "username": " Gab " }, "expected": "green" },
+    { "name": "chi non e in lista resta sull'attivo", "state": { "active": "blue", "users": ["gab"], "percent": 0 }, "user": { "id": 6, "username": "anna" }, "expected": "blue" },
+    { "name": "la nuova e l'altra: con attivo verde la lista porta a blu", "state": { "active": "green", "users": ["gab"], "percent": 0 }, "user": { "id": 1, "username": "gab" }, "expected": "blue" },
+    { "name": "al 100% tutti i riconosciuti sulla nuova", "state": { "active": "blue", "users": [], "percent": 100 }, "user": { "id": 1, "username": "chiara" }, "expected": "green" },
+    { "name": "al 25% il secchio 20 e dentro", "state": { "active": "blue", "users": [], "percent": 25 }, "user": { "id": 3, "username": "c" }, "expected": "green" },
+    { "name": "al 10% il secchio 20 e fuori", "state": { "active": "blue", "users": [], "percent": 10 }, "user": { "id": 3, "username": "c" }, "expected": "blue" },
+    { "name": "al 50% il secchio 50 e fuori (il confine e escluso)", "state": { "active": "blue", "users": [], "percent": 50 }, "user": { "id": 139, "username": "d" }, "expected": "blue" },
+    { "name": "al 51% il secchio 50 e dentro", "state": { "active": "blue", "users": [], "percent": 51 }, "user": { "id": 139, "username": "d" }, "expected": "green" },
+    { "name": "fail open: la nuova e giu, chi ci andrebbe resta sull'attivo", "state": { "active": "blue", "users": ["gab"], "percent": 0 }, "user": { "id": 1, "username": "gab" }, "up": { "blue": true, "green": false }, "expected": "blue" },
+    { "name": "fail open: l'attiva e giu, tutti sulla nuova", "state": { "active": "blue", "users": [], "percent": 0 }, "user": { "id": 6, "username": "anna" }, "up": { "blue": false, "green": true }, "expected": "green" },
+    { "name": "fail open: nessuna e in piedi", "state": { "active": "blue", "users": [], "percent": 0 }, "user": null, "up": { "blue": false, "green": false }, "expected": null }
   ]
 }

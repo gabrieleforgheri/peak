@@ -1,33 +1,33 @@
-// «Blu e verde»: chi va a quale versione. Funzioni pure, senza disco né rete: le usa lo smistatore (switchboard.ts).
-// Un utente è sempre sulla stessa versione a parità di stato: o è nell'elenco per nome, o il suo «secchio»
-// (hash stabile dell'id, 0-99) è sotto la percentuale. Alzare la percentuale aggiunge persone, non ne sposta mai indietro.
+// Blue and green: who goes to which version. Pure functions, no disk and no network: the switchboard uses them (switchboard.ts).
+// With the same state a user is always on the same version: either they are in the list by name, or their bucket
+// (a stable hash of the id, 0-99) is below the percentage. Raising the percentage adds people, it never moves anyone back.
 
 import { createHash } from 'node:crypto'
 
-export type Slot = 'blu' | 'verde'
-export const SLOTS: readonly Slot[] = ['blu', 'verde']
+export type Slot = 'blue' | 'green'
+export const SLOTS: readonly Slot[] = ['blue', 'green']
 
-export interface Rilascio {
-  /** La versione stabile; l'altra è la «nuova». */
-  attivo: Slot
-  /** Username (minuscolo) che stanno sulla nuova. */
-  utenti: string[]
-  /** 0-100: quanti degli altri stanno sulla nuova. */
-  percentuale: number
-  /** Ultimo commit visto in ogni versione (breve). */
+export interface Release {
+  /** The stable version; the other one is the "new" one. */
+  active: Slot
+  /** Usernames (lowercase) that are on the new one. */
+  users: string[]
+  /** 0-100: how many of the others are on the new one. */
+  percent: number
+  /** Last commit seen in each version (short). */
   commit: Record<Slot, string>
 }
 
-export const RILASCIO_INIZIALE = (): Rilascio => ({ attivo: 'blu', utenti: [], percentuale: 0, commit: { blu: '', verde: '' } })
+export const initialRelease = (): Release => ({ active: 'blue', users: [], percent: 0, commit: { blue: '', green: '' } })
 
-export const altro = (s: Slot): Slot => (s === 'blu' ? 'verde' : 'blu')
-export const nuovoDi = (r: Rilascio): Slot => altro(r.attivo)
+export const other = (s: Slot): Slot => (s === 'blue' ? 'green' : 'blue')
+export const newSlot = (r: Release): Slot => other(r.active)
 
-/** Un username come lo si confronta: senza spazi, minuscolo. */
+/** A username the way it is compared: no spaces around, lowercase. */
 export const normName = (s: string) => s.trim().toLowerCase()
 
-/** Valida un elenco di username dall'esterno (null se non va bene). */
-export function parseUtenti(raw: unknown): string[] | null {
+/** Validates a list of usernames from outside (null if it is no good). */
+export function parseUsers(raw: unknown): string[] | null {
   if (!Array.isArray(raw) || raw.length > 100) return null
   const out: string[] = []
   for (const x of raw) {
@@ -39,36 +39,36 @@ export function parseUtenti(raw: unknown): string[] | null {
   return out
 }
 
-export const percentualeOk = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 0 && p <= 100
+export const percentOk = (p: unknown): p is number => typeof p === 'number' && Number.isInteger(p) && p >= 0 && p <= 100
 
-/** Il file `rilascio.json` letto con diffidenza: qualunque cosa non vada = stato iniziale, cioè tutti sull'attivo. */
-export function parseRilascio(raw: unknown): Rilascio {
-  const r = raw as Partial<Rilascio> | null
-  if (!r || typeof r !== 'object') return RILASCIO_INIZIALE()
-  const utenti = parseUtenti(r.utenti)
-  if ((r.attivo !== 'blu' && r.attivo !== 'verde') || !utenti || !percentualeOk(r.percentuale)) return RILASCIO_INIZIALE()
+/** The file `release.json`, read with suspicion: anything wrong = initial state, that is everybody on the active version. */
+export function parseRelease(raw: unknown): Release {
+  const r = raw as Partial<Release> | null
+  if (!r || typeof r !== 'object') return initialRelease()
+  const users = parseUsers(r.users)
+  if ((r.active !== 'blue' && r.active !== 'green') || !users || !percentOk(r.percent)) return initialRelease()
   const c = (r.commit ?? {}) as Partial<Record<Slot, unknown>>
   const hex = (v: unknown) => (typeof v === 'string' && /^[0-9a-f]{0,40}$/.test(v) ? v : '')
-  return { attivo: r.attivo, utenti, percentuale: r.percentuale, commit: { blu: hex(c.blu), verde: hex(c.verde) } }
+  return { active: r.active, users, percent: r.percent, commit: { blue: hex(c.blue), green: hex(c.green) } }
 }
 
-/** Il secchio di un utente: stabile nel tempo, indipendente dallo stato. */
-export const secchio = (userId: number): number => createHash('sha256').update(`peak-rilascio:${userId}`).digest().readUInt32BE(0) % 100
+/** A user's bucket: stable over time, independent of the state. The seed stays as it was born: changing it would reshuffle everybody. */
+export const bucket = (userId: number): number => createHash('sha256').update(`peak-rilascio:${userId}`).digest().readUInt32BE(0) % 100
 
-export interface Persona { id: number; username: string }
+export interface Who { id: number; username: string }
 
-/** Questo utente sta sulla versione nuova? Chi non è identificato (nessuna sessione) mai. */
-export function vaAlNuovo(r: Rilascio, u: Persona | null): boolean {
+/** Is this user on the new version? Someone not identified (no session) never is. */
+export function goesToNew(r: Release, u: Who | null): boolean {
   if (!u) return false
-  return r.utenti.includes(normName(u.username)) || secchio(u.id) < r.percentuale
+  return r.users.includes(normName(u.username)) || bucket(u.id) < r.percent
 }
 
 /**
- * La versione a cui mandare la richiesta, o null se nessuna è in piedi. Se quella voluta è giù si passa all'altra
- * (fail open): meglio la versione sbagliata che nessuna.
+ * The version to send the request to, or null if none is up. If the wanted one is down the other takes over
+ * (fail open): the wrong version is better than none.
  */
-export function slotPer(r: Rilascio, u: Persona | null, su: Record<Slot, boolean>): Slot | null {
-  const voluto = vaAlNuovo(r, u) ? nuovoDi(r) : r.attivo
-  if (su[voluto]) return voluto
-  return su[altro(voluto)] ? altro(voluto) : null
+export function slotFor(r: Release, u: Who | null, up: Record<Slot, boolean>): Slot | null {
+  const wanted = goesToNew(r, u) ? newSlot(r) : r.active
+  if (up[wanted]) return wanted
+  return up[other(wanted)] ? other(wanted) : null
 }

@@ -4,7 +4,7 @@
 Backend unico di Peak: `node:http` + `node:sqlite`, nessuna dipendenza npm. Serve il client compilato (`web/dist`), l'API per web e iPhone (sync, foto, backup, amici, push) e il login con yG (authentik, OIDC). Su Pelican ogni riavvio e' anche un deploy (git pull). Avvio: `npm start` -> `server/switchboard.ts`, che lancia due copie di `server/index.ts` (blu e verde, vedi «Blu e verde»); `npm run server` lancia una sola copia, come prima. La logica di dominio sta in [`../common`](../common/README.md).
 
 ## Interface
-Entry: `switchboard.ts` (`creaSmistatore`, `npm start`) e `index.ts` (una sola versione). `createApp({ dataDir, env, staticDir, send })` in `index.ts` ritorna `{ server, portal, store, auth, push, nightly }` senza metterlo in ascolto (i test lo usano). Porta `PORT`/`SERVER_PORT` (3016); il portale su `PORTAL_PORT` (3017).
+Entry: `switchboard.ts` (`createSwitchboard`, `npm start`) e `index.ts` (una sola versione). `createApp({ dataDir, env, staticDir, send })` in `index.ts` ritorna `{ server, portal, store, auth, push, nightly }` senza metterlo in ascolto (i test lo usano). Porta `PORT`/`SERVER_PORT` (3016); il portale su `PORTAL_PORT` (3017).
 
 Rotte (ordine in `route()`: `/auth/*`, poi `/api/*`, poi statici):
 - Auth (`auth.ts`): `GET /auth/login` (avvia OIDC code flow con PKCE; `?app=<challenge>` per l'iPhone), `GET /auth/callback`, `POST /auth/app/confirm`, `POST /auth/app/token` (scambia codice+verifier con il token del dispositivo), `GET /auth/logout`, `GET /auth/dev` (utente `dev`, solo se OIDC non e' configurato).
@@ -49,7 +49,7 @@ Convenzioni: autenticazione come le altre rotte `/api/*` (Bearer, oppure cookie 
 - Gli amici vedono solo `sharedView` (esercizi visibili, schede non nascoste, niente pesi di allenamento); ogni rotta amici controlla `areFriends`.
 - Push: gli avvisi sociali vanno solo alle iscrizioni con `social = 1` e sono fusi per raffica (`push.notifySocial`); solo endpoint https dei servizi in lista (`ALLOWED` in `push.ts`), mai indirizzi scelti dall'utente; l'avviso si programma al massimo 1 ora avanti.
 - `summarize` e l'export usano le stesse regole dell'app (`common/records.ts`, `common/stats.ts`).
-- La riga stampata `Server avviato` e' quella che Wings cerca: non cambiarla. Con lo smistatore la stampa lui stesso, da sola e a inizio riga, una volta quando la versione attiva risponde: `Server avviato sulla porta 3016 (blu <commit>, verde <commit>)`; le righe dei figli, con il prefisso `[blu]`/`[verde]`, restano in piu'.
+- La riga stampata `Server avviato` e' quella che Wings cerca: non cambiarla. Con lo smistatore la stampa lui stesso, da sola e a inizio riga, una volta quando la versione attiva risponde: `Server avviato sulla porta 3016 (blue <commit>, green <commit>)`; le righe dei figli, con il prefisso `[blue]`/`[green]`, restano in piu'.
 - Il portale non crea mai utenti (404) e non scollega nessuno con un elenco email vuoto.
 
 ## Side Effects
@@ -68,21 +68,23 @@ Convenzioni: autenticazione come le altre rotte `/api/*` (Bearer, oppure cookie 
 
 Due versioni di Peak online insieme, sullo stesso database, nello stesso container Pelican. Nessuna modifica a NPM, Cloudflare o Pelican: `npm start` e' lo **smistatore** (`switchboard.ts`).
 
-**Come gira.** Lo smistatore ascolta su `PORT` (3016) e, se c'e' `YG_PORTAL_TOKEN`, su `PORTAL_PORT` (3017, inoltrato solo alla versione attiva). Lancia `node server/index.ts` da due worktree del repo, `.slots/blu` e `.slots/verde` (ignorati da git; se mancano li crea con `git worktree add --detach` all'HEAD del checkout principale), su porte interne `3020`/`3021` (portali `3022`/`3023`), con la stessa `DATA_DIR` (assoluta) e lo stesso `.env`. Ogni figlio ha `PEAK_SLOT=blu|verde` e `PEAK_RUOLO=attivo|nuovo`; il suo output e' prefissato `[blu]`/`[verde]` (la riga «Server avviato ... (commit X)» compare per ciascuna). Un figlio che cade riparte con attesa crescente (1 s ... 30 s); se lo smistatore muore, i figli escono da soli (canale IPC chiuso). Prima parte l'attiva, la nuova quando l'altra e' pronta (schema e chiavi nascono una volta sola).
+**Come gira.** Lo smistatore ascolta su `PORT` (3016) e, se c'e' `YG_PORTAL_TOKEN`, su `PORTAL_PORT` (3017, inoltrato solo alla versione attiva). Lancia `node server/index.ts` da due worktree del repo, `.slots/blue` e `.slots/green` (ignorati da git; se mancano li crea con `git worktree add --detach` all'HEAD del checkout principale), su porte interne `3020`/`3021` (portali `3022`/`3023`), con la stessa `DATA_DIR` (assoluta) e lo stesso `.env`. Ogni figlio ha `PEAK_SLOT=blue|green` e `PEAK_ROLE=active|new`; il suo output e' prefissato `[blue]`/`[green]` (la riga «Server avviato ... (commit X)» compare per ciascuna). Un figlio che cade riparte con attesa crescente (1 s ... 30 s); se lo smistatore muore, i figli escono da soli (canale IPC chiuso). Prima parte l'attiva, la nuova quando l'altra e' pronta (schema e chiavi nascono una volta sola).
 
 **Chi va dove.** `routing.ts` (funzioni pure, fixture `fixtures/routing.json`): l'utente e' sulla nuova se il suo username e' nell'elenco, oppure se il suo secchio (sha256 dell'id, 0-99) e' sotto la percentuale. Stesso stato = stessa versione; alzando la percentuale si aggiungono persone, nessuna esce. L'utente si riconosce dal cookie `peak` o dal Bearer, leggendo `sessions`/`devices` in sola lettura (stesse SQL di `store.ts`, `SESSION_USER_SQL`/`DEVICE_USER_SQL`; cache di 30 s). Senza sessione, e per tutto `/auth/*`, si va all'attiva. Se la versione scelta e' giu', la richiesta va all'altra (fail open); se non c'e' nessuna: 503. Una GET di `/assets/*` che la versione dell'utente non ha (404: la pagina e' stata caricata dall'altra) si riprova sull'altra. Ogni risposta ha `x-peak-slot`. Nessun WebSocket nel server, quindi nessun `upgrade` da gestire; il corpo passa in streaming (foto, importazioni).
 
 **Service worker.** `sw.js` e la pagina `/` sono sempre `no-store`: chi passa da una versione all'altra riceve alla prossima apertura il `sw.js` (e la `web/dist`) della sua nuova versione; i `/assets/*` hanno l'hash nel nome e, se la pagina vecchia li chiede alla versione sbagliata, lo smistatore riprova sull'altra. Un `sw.js` diverso (anche piu' vecchio) installa il suo guscio `peak-guscio-<hash>` e toglie quello precedente. Non provato con un browser vero. L'app iPhone chiama le stesse API con il Bearer e non cambia.
 
-**Lo stato.** `DATA_DIR/rilascio.json`: `{ attivo, utenti, percentuale, commit: { blu, verde } }`, scritto con file temporaneo + `rename`, validato in lettura (file rotto = tutti sull'attiva, attivo `blu`).
+**Lo stato.** `DATA_DIR/release.json`: `{ active, users, percent, commit: { blue, green } }`, scritto con file temporaneo + `rename`, validato in lettura (file rotto = tutti sull'attiva, attiva `blue`).
 
 **L'API di controllo** (la risponde lo smistatore, le versioni non la vedono). Solo per gli username in `PEAK_ADMIN` (separati da virgola; vuoto = 404 per tutti), con Bearer oppure cookie + `Sec-Fetch-Site: same-origin`; chiunque altro riceve 404. Le POST sono limitate a 20 al minuto.
-- `GET /api/rilascio`: stato, per ogni versione ruolo, su/giu, commit e titolo, uptime, riavvii, errori 5xx e `/api/client-error` dell'ultima ora (contati mentre inoltra), persone che ci stanno ora; `origin` e' l'ultimo controllo di GitHub.
-- `GET /api/rilascio/conosciuti`: i conteggi di «Come ci hai conosciuto?» per risposta (solo gli id di `HEARD_FROM`) e quante persone ci sono, mai chi ha risposto.
-- `POST /api/rilascio` `{ utenti?, percentuale? }`; `POST /api/rilascio/indietro` (elenco vuoto, 0 %).
-- `POST /api/rilascio/controlla`: `git fetch origin` e mostra `origin/main`.
-- `POST /api/rilascio/aggiorna` `{ commit? }`: fetch, `git checkout --detach` nella cartella della versione **nuova** e riavvio di quella soltanto (mai l'attiva). Si puo' fare con persone sopra: per qualche secondo passano all'attiva (la pagina lo dice).
-- `POST /api/rilascio/promuovi`: la nuova diventa attiva (rifiutato se e' giu), elenco e percentuale a zero. Nessun riavvio: i figli ricevono `{ ruolo }` via IPC e `PEAK_RUOLO` cambia a runtime (il lavoro notturno controlla il ruolo quando scatta).
+- `GET /api/release`: stato, per ogni versione ruolo, su/giu, commit e titolo, uptime, riavvii, errori 5xx e `/api/client-error` dell'ultima ora (contati mentre inoltra), persone che ci stanno ora; `origin` e' l'ultimo controllo di GitHub.
+- `GET /api/release/heard-from`: i conteggi di «Come ci hai conosciuto?» per risposta (solo gli id di `HEARD_FROM`) e quante persone ci sono, mai chi ha risposto.
+- `POST /api/release` `{ users?, percent? }`; `POST /api/release/rollback` (elenco vuoto, 0 %).
+- `POST /api/release/check`: `git fetch origin` e mostra `origin/main`.
+- `POST /api/release/update` `{ commit? }`: fetch, `git checkout --detach` nella cartella della versione **nuova** e riavvio di quella soltanto (mai l'attiva). Si puo' fare con persone sopra: per qualche secondo passano all'attiva (la pagina lo dice).
+- `POST /api/release/promote`: la nuova diventa attiva (rifiutato se e' giu), elenco e percentuale a zero. Nessun riavvio: i figli ricevono `{ role }` via IPC e `PEAK_ROLE` cambia a runtime (il lavoro notturno controlla il ruolo quando scatta).
+
+**Nomi vecchi.** Fino a dicembre 2026 qui era tutto in italiano, e le due versioni si aggiornano in momenti diversi dallo smistatore. Quindi: i figli ricevono il ruolo con i due nomi (`PEAK_ROLE`/`PEAK_RUOLO`, `{ role, ruolo }`) e `index.ts` li legge entrambi; `rilascio.json` si legge se `release.json` manca (poi si scrive solo il nuovo); le cartelle `.slots/blu` e `.slots/verde`, se ci sono, restano quelle di `blue` e `green`; `/api/rilascio*` risponde ancora con le chiavi vecchie (`legacy.ts`). Il seme del secchio resta `peak-rilascio:`: cambiarlo sposterebbe le persone. La pagina Versioni nuova vuole lo smistatore nuovo: prima si riavvia il container, poi si aggiorna la versione nuova.
 
 **Regola dello schema.** Entrambe le versioni aprono lo stesso database, quindi una versione nuova puo' solo **aggiungere**: tabelle, colonne, impostazioni, campi dei documenti (`KEEP_IF_ABSENT` e `FIELD_FORMAT` proteggono quelli che il vecchio non conosce). Niente drop o rename finche' la vecchia puo' essere ancora in piedi: prima si promuove, e solo con la versione precedente davvero fuori uso si toglie. `PRAGMA user_version` piu' alto di quello che il codice conosce non rompe la vecchia (`openStore` lo alza solo se < 1, `migrateCatalog` ragiona su `>= 2`). I dati scritti dalla nuova e letti dalla vecchia passano da `parseDoc`/`keepNew` come sempre. Una versione di prima di questo meccanismo (con la `rev` in memoria) non deve mai girare insieme a una di adesso; tornare indietro a un commit di prima e poi avanti e' invece sicuro: a ogni apertura `openStore` porta `rev_counter` almeno alla rev piu' alta in `docs`.
 
@@ -90,7 +92,7 @@ Due versioni di Peak online insieme, sullo stesso database, nello stesso contain
 - `rev` della sync: nel database (sopra).
 - Timer del recupero (`push.ts`): ognuno ha i suoi, l'avviso lo «prende» chi arriva prima nel database.
 - `codes`/`answered` del login dell'app (`auth.ts`): di un processo; `/auth/*` va sempre all'attiva.
-- Lavoro notturno (`index.ts`): solo dove `PEAK_RUOLO` non e' `nuovo`.
+- Lavoro notturno (`index.ts`): solo dove `PEAK_ROLE` non e' `new`.
 - `secret.key` e `vapid.json`: creati con `flag: 'wx'`, due processi che partono insieme leggono la stessa chiave.
 - `migrateCatalog` all'avvio: letture dentro la transazione, quindi non puo' riscrivere un documento appena cambiato dall'altro processo.
 - File statici (`loadStatic`): letti all'avvio dal checkout di quella versione; per questo ogni versione serve la sua `web/dist`.

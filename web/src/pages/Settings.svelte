@@ -13,7 +13,7 @@
 	import Icon from '../components/Icon.svelte'
 	import Sheet from '../components/Sheet.svelte'
 	import WorkoutSettings from '../components/WorkoutSettings.svelte'
-	import Rilascio from './Rilascio.svelte'
+	import Versions from './Versions.svelte'
 
 	const m = $derived(getModel())
 	const s = $derived(m.settings)
@@ -35,11 +35,11 @@
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
 	const loadDevices = async () => { try { const r = await call('/api/devices'); if (r.ok) devices = (await r.json()).devices } catch { /* offline */ } }
 	let sounds = $state(soundsOn()) // solo di questo dispositivo, non segue l'account
-	// «Versioni» (blu e verde) solo per gli admin: per chiunque altro /api/rilascio non esiste (404)
+	// «Versioni» (blu e verde) solo per gli admin: per chiunque altro /api/release non esiste (404)
 	let admin = $state(false)
 	onMount(() => {
 		void loadDevices()
-		void call('/api/rilascio').then((r) => { admin = r.ok }).catch(() => {})
+		void call('/api/release').then((r) => { admin = r.ok }).catch(() => {})
 	})
 	// ---- backup ----
 	let busy = $state(false)
@@ -211,7 +211,7 @@
 	</div>
 
 	{:else if cat.id === 'versioni'}
-	<Rilascio />
+	<Versions />
 
 	{:else if cat.id === 'dati'}
 	<div class="card list">
