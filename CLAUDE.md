@@ -18,7 +18,7 @@ Mostra l'esito dei comandi, non «è tutto verde».
 - Nessuna emoji nell'interfaccia: SVG sul web, SF Symbols su iPhone.
 - Pesi in kg nei dati; conversione solo nella vista.
 - Una regola di dominio cambiata in `Peak/Model` va riportata in `common/` (e viceversa) **con una fixture JSON** in `common/fixtures/` letta da entrambe. Niente nuova copia di una regola senza fixture.
-- Il formato di sync è in `common/docs.ts`; `parseDoc` è l'unico confine di fiducia.
+- Il formato di sync è in `common/docs.ts`; `parseDoc` è l'unico confine di fiducia. Ogni campo opzionale o tipo nuovo ha la sua voce in `FIELD_FORMATO`/`KIND_FORMATO` col formato successivo: alza `FORMATO` (web) e l'iPhone (`PeakAPI.formato`) solo quando `SyncDocs` gestisce quei campi.
 - Ogni nuovo entitlement o chiave di privacy va anche in `docs/apps.json` (`appPermissions`).
 - `web/package.json` e `MARKETING_VERSION` di `project.yml` hanno la stessa versione (lo controlla `check_rules`).
 - Rilascio: prima il server (con `common/` e `web/dist`), poi i client.
