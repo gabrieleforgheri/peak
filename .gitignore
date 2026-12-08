@@ -25,3 +25,6 @@ studio-clips/schermata-*.html
 CLAUDE.local.md
 brag-output*/
 graphify-out/
+
+# versioni «Blu e verde»: i due worktree che lo smistatore crea da solo
+.slots/
