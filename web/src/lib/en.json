@@ -582,7 +582,7 @@
   "Raggiungi l'obiettivo e allunga la serie di settimane.": "Hit your goal and grow your weekly streak.",
   "Sali ogni settimana": "Climb every week",
   "Sfida gli amici": "Challenge your friends",
-  "Tocca + Serie.": "Tap + Sets.",
+  "Tocca «Aggiungi serie».": "Tap “Add set”.",
   "Tocca il pulsante per iniziare.": "Tap the button to begin.",
   "Tocca quelli che hai in palestra.": "Tap the ones at your gym.",
   "Tutorial": "Tutorial",
@@ -592,8 +592,8 @@
   "Scegli un giorno": "Pick a day",
   "Scegli i gruppi, poi Inizia": "Pick groups, then Start",
   "Peso e ripetizioni": "Weight and reps",
-  "Usa − e + per scegliere.": "Use − and + to choose.",
-  "Salva la serie": "Save the set",
+  "Scrivi peso e ripetizioni, poi tocca la spunta.": "Enter weight and reps, then tap the check mark.",
+  "Segna la serie": "Log the set",
   "Spinta da seduto": "Seated press",
   "Butterfly": "Pec deck",
   "Lat machine": "Lat pulldown",
@@ -1382,5 +1382,10 @@
   "Sesso, anno di nascita, altezza e peso: restano privati.": "Sex, birth year, height and weight: they stay private.",
   "Trova amici": "Find friends",
   "Vedete gli allenamenti l'uno dell'altro e fate la classifica.": "See each other's workouts and compete on the leaderboards.",
-  "Voglio essere guidato": "I want guidance"
+  "Voglio essere guidato": "I want guidance",
+  "Elastico: segna la resistenza indicativa come peso.": "Resistance band: enter the approximate resistance as the weight.",
+  "Un manubrio per mano lungo i fianchi, il carico è per manubrio.": "One dumbbell in each hand at your sides; the load is per dumbbell.",
+  "Su un gradino per allungarti di più.": "On a step, for a deeper stretch.",
+  "Palmi in avanti, il carico è per manubrio.": "Palms facing forward; the load is per dumbbell.",
+  "Anche con i piedi su una sedia: più sono alti, più lavorano le spalle.": "Also with your feet on a chair: the higher they are, the more your shoulders work."
 }

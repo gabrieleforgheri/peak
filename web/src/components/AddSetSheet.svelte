@@ -122,7 +122,7 @@
 <Sheet title={ex.name} {onclose}>
 	<div class="stack">
 		<!-- CARICO E RIPETIZIONI (insieme, per il riquadro del tutorial) -->
-		<div class="stack" data-tour="load">
+		<div class="stack">
 		<!-- CARD CARICO -->
 		<div class="card">
 			<div class="row between" style="align-items:baseline">
@@ -269,7 +269,7 @@
 			<button class="btn block" style="background:rgba(255,255,255,0.06);border-color:var(--stroke)" onclick={() => save(true)} disabled={!(absWeight > 0)}>
 				<Icon name="flame" size={17} />{t('Riscaldamento')}
 			</button>
-			<button class="btn primary block" onclick={() => save(set || onsave ? warm : false)} disabled={!(absWeight > 0)} data-tour="save">
+			<button class="btn primary block" onclick={() => save(set || onsave ? warm : false)} disabled={!(absWeight > 0)}>
 				<Icon name="plus" size={17} />{set || onsave ? t('Salva') : t('Aggiungi serie')}
 			</button>
 		</div>

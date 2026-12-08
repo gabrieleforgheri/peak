@@ -482,7 +482,7 @@ struct ExerciseEditorView: View {
         name = entry.name
         group = entry.muscleGroup
         step = entry.step
-        notes = entry.notes
+        notes = entry.notes.tr
         barWeight = Plates.defaultBar(for: entry.machineGlyph, name: entry.name, unit: settings.unit)
         plateLoaded = Plates.guessPlateLoaded(glyph: entry.machineGlyph, name: entry.name)
     }

@@ -215,7 +215,7 @@ extension Exercise {
     /// Non salva: lo fa chi chiama.
     @MainActor
     static func fromCatalog(_ entry: CatalogEntry, sortIndex: Int, unit: WeightUnit, in context: ModelContext) -> Exercise {
-        let ex = Exercise(name: entry.name, muscleGroup: entry.muscleGroup, incrementStep: entry.step, notes: entry.notes, sortIndex: sortIndex)
+        let ex = Exercise(name: entry.name, muscleGroup: entry.muscleGroup, incrementStep: entry.step, notes: entry.notes.tr, sortIndex: sortIndex)
         context.insert(ex)
         ex.catalogID = entry.id
         ex.setLimbs(ex.limbs) // come si fa di base, dal catalogo

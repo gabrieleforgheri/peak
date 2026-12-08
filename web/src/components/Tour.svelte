@@ -10,27 +10,28 @@
 
 	/**
 	 * Il tutorial: prima quattro schermi con le idee di Peak (Ideas), poi un giro sulle schermate vere con un riquadro luminoso che
-	 * vola da un controllo all'altro: le quattro schede, «Avvia allenamento», il giorno da scegliere, «+ Serie», il tasto che salva.
-	 * Si fanno davvero: parte un allenamento vero e la prima serie salvata chiude il giro. Ogni schermata che un passo apre (la scelta
-	 * del giorno, la serie: prima peso e ripetizioni, poi il tasto che salva) ha il suo passo, sopra il foglio: l'utente non resta mai solo. Si salta da ogni schermo e da ogni passo.
+	 * vola da un controllo all'altro: le quattro schede, «Avvia allenamento», il giorno da scegliere, «Aggiungi serie», la riga da spuntare.
+	 * Si fanno davvero: parte un allenamento vero e la prima serie spuntata chiude il giro. La scelta
+	 * del giorno ha il suo passo, sopra il foglio: l'utente non resta mai solo. Si salta da ogni schermo e da ogni passo.
 	 */
 	let { onend }: { onend: () => void } = $props()
 	const m = $derived(getModel())
 
-	type StepId = 'tabs' | 'start' | 'pick' | 'set' | 'load' | 'save'
+	type StepId = 'tabs' | 'start' | 'pick' | 'set' | 'tick'
 	let phase = $state<'ideas' | 'marks'>('ideas')
 	let stepId = $state<StepId>('tabs')
 	let cheer = $state(false)
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined
 	onDestroy(() => clearTimeout(cheerTimer))
 
-	// quale foglio è aperto: la scelta del giorno, la serie da salvare, oppure un altro (che il tutorial lascia stare)
-	let sheetKind = $state<'' | 'days' | 'save' | 'other'>('')
+	// quale foglio è aperto: la scelta del giorno oppure un altro (che il tutorial lascia stare); e se c'è una riga ancora da spuntare
+	let sheetKind = $state<'' | 'days' | 'other'>('')
+	let hasRow = $state(false)
 	$effect(() => {
 		const read = () => {
-			sheetKind = document.querySelector('.backdrop [data-tour="save"]') ? 'save'
-				: document.querySelector('.backdrop [data-tour="days"], .backdrop [data-tour="go"]') ? 'days'
+			sheetKind = document.querySelector('.backdrop [data-tour="days"], .backdrop [data-tour="go"]') ? 'days'
 				: document.querySelector('.backdrop') ? 'other' : ''
+			hasRow = !!document.querySelector('[data-tour="row"]')
 		}
 		read()
 		const mo = new MutationObserver(read)
@@ -44,9 +45,8 @@
 		tabs: { target: '[data-tour="tabs"]', title: t('Quattro sezioni'), text: t('Allenamento, Macchinari, Me, Amici.'), next: 'start' },
 		start: { target: '[data-tour="start"]', title: t('Inizia da qui'), text: t('Tocca il pulsante per iniziare.') },
 		pick: { target: '.backdrop [data-tour="days"], .backdrop [data-tour="go"]', title: hasDays ? t('Scegli un giorno') : t('Scegli i gruppi, poi Inizia'), up: true },
-		set: { target: '[data-tour="add-set"]', title: t('Aggiungi una serie'), text: t('Tocca + Serie.') },
-		load: { target: '.backdrop [data-tour="load"]', title: t('Peso e ripetizioni'), text: t('Usa − e + per scegliere.'), next: 'save', up: true },
-		save: { target: '.backdrop [data-tour="save"]', title: t('Salva la serie'), up: true },
+		set: { target: '[data-tour="add-set"]', title: t('Aggiungi una serie'), text: t('Tocca «Aggiungi serie».') },
+		tick: { target: '[data-tour="row"]', title: t('Segna la serie'), text: t('Scrivi peso e ripetizioni, poi tocca la spunta.'), up: true },
 	})
 	const step = $derived(phase === 'marks' ? STEPS[stepId] : null)
 
@@ -72,14 +72,13 @@
 			else if (!onWorkouts || route.parts.length > 1) go('allenamento', true)
 		} else if (!active) stepId = 'start'
 		else if (!inSession) go(`allenamento/${active.uuid}`, true)
-		else if (sheetKind === 'save') { if (stepId !== 'load' && stepId !== 'save') stepId = 'load' }
-		else if (stepId === 'load' || stepId === 'save') stepId = 'set'
+		else stepId = hasRow ? 'tick' : 'set'
 	})
 
 	// l'ultimo passo si chiude da solo quando nell'allenamento compare una serie in più
 	let base = -1
 	$effect(() => {
-		if (phase !== 'marks' || (stepId !== 'set' && stepId !== 'load' && stepId !== 'save') || !active || cheer) { base = -1; return }
+		if (phase !== 'marks' || (stepId !== 'set' && stepId !== 'tick') || !active || cheer) { base = -1; return }
 		const n = active.sets.length
 		if (base < 0 || n < base) base = n
 		else if (n > base) {

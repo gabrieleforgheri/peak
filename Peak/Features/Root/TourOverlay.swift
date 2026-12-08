@@ -35,8 +35,8 @@ extension View {
 // MARK: - Lo stato
 
 /// Il tutorial: prima le idee di Peak a tutto schermo, poi un giro sulle schermate vere (le quattro schede, «Avvia allenamento»,
-/// il giorno da scegliere, «+ Serie», peso e ripetizioni, il tasto che salva). Si fanno davvero: parte un allenamento vero e la
-/// prima serie salvata chiude il giro. Come `Tour.svelte`.
+/// il giorno da scegliere, «Aggiungi serie», la riga da spuntare). Si fanno davvero: parte un allenamento vero e la
+/// prima serie spuntata chiude il giro. Come `Tour.svelte`.
 @MainActor
 @Observable
 final class TourState {
@@ -44,10 +44,10 @@ final class TourState {
 
     enum Phase { case off, ideas, marks, cheer }
     enum Step {
-        case tabs, start, pick, set, load, save
-        /// Sopra il foglio che il passo apre: il riquadro non blocca i tocchi.
-        var up: Bool { self == .pick || self == .load || self == .save }
-        var next: Step? { self == .tabs ? .start : self == .load ? .save : nil }
+        case tabs, start, pick, set, tick
+        /// Il riquadro non blocca i tocchi: sta sopra un foglio che si può chiudere, o su una riga che apre la tastiera.
+        var up: Bool { self == .pick || self == .tick }
+        var next: Step? { self == .tabs ? .start : nil }
         /// Il controllo da evidenziare (segnato con `tourTarget`); la scelta del giorno ha due varianti.
         var targets: [String] {
             switch self {
@@ -55,17 +55,18 @@ final class TourState {
             case .start: ["start"]
             case .pick: ["days", "go"]
             case .set: ["add-set"]
-            case .load: ["load"]
-            case .save: ["save"]
+            case .tick: ["row"]
             }
         }
     }
-    enum Sheet { case days, save }
+    enum Sheet { case days }
 
     var phase: Phase = .off
     var step: Step = .tabs
-    /// Quale foglio è aperto: la scelta del giorno, la serie da salvare.
+    /// Quale foglio è aperto: la scelta del giorno.
     var sheet: Sheet?
+    /// Il primo esercizio ha una riga ancora da spuntare.
+    var hasRow = false
     /// La sessione è sullo schermo.
     var inSession = false
     /// Senza giorni nella scheda la scelta è per gruppi: il riquadro punta a «Inizia».
@@ -98,8 +99,7 @@ final class TourState {
         case .start: "Inizia da qui"
         case .pick: hasDays ? "Scegli un giorno" : "Scegli i gruppi, poi Inizia"
         case .set: "Aggiungi una serie"
-        case .load: "Peso e ripetizioni"
-        case .save: "Salva la serie"
+        case .tick: "Segna la serie"
         }
     }
 
@@ -107,16 +107,16 @@ final class TourState {
         switch step {
         case .tabs: "Allenamento, Macchinari, Me, Amici."
         case .start: "Tocca il pulsante per iniziare."
-        case .set: "Tocca + Serie."
-        case .load: "Usa − e + per scegliere."
-        case .pick, .save: nil
+        case .set: "Tocca «Aggiungi serie»."
+        case .tick: "Scrivi peso e ripetizioni, poi tocca la spunta."
+        case .pick: nil
         }
     }
 }
 
 // MARK: - Chi guida il giro
 
-/// Tiene il passo dove deve stare (i fogli si aprono e si chiudono, la sessione parte) e chiude il giro alla prima serie salvata.
+/// Tiene il passo dove deve stare (i fogli si aprono e si chiudono, la sessione parte) e chiude il giro alla prima serie spuntata.
 struct TourDriver: View {
     @Environment(AppSettings.self) private var settings
     @Query private var workouts: [Workout]
@@ -136,6 +136,7 @@ struct TourDriver: View {
             .onChange(of: tour.step) { reconcile(); watch() }
             .onChange(of: tour.sheet) { reconcile() }
             .onChange(of: tour.inSession) { reconcile() }
+            .onChange(of: tour.hasRow) { reconcile() }
             .onChange(of: active?.setList.count) { watch() }
             .onChange(of: active?.uuid) { watch() }
     }
@@ -155,16 +156,14 @@ struct TourDriver: View {
                 if active == nil { tour.step = .start }
                 else { Task { try? await Task.sleep(for: .milliseconds(1500)); if tour.step == .pick, tour.sheet == nil, !tour.inSession { tour.step = .start } } }
             }
-        case .set, .load, .save:
-            if tour.sheet == .save { if tour.step == .set { tour.step = .load } }
-            else if tour.step != .set { tour.step = .set }
-            else if !tour.inSession { tour.step = .start }
+        case .set, .tick:
+            tour.step = !tour.inSession ? .start : tour.hasRow ? .tick : .set
         }
     }
 
     /// L'ultimo passo si chiude da solo quando nell'allenamento compare una serie in più.
     private func watch() {
-        guard tour.phase == .marks, [.set, .load, .save].contains(tour.step), let active else { base = -1; return }
+        guard tour.phase == .marks, [.set, .tick].contains(tour.step), let active else { base = -1; return }
         let n = active.setList.count
         if base < 0 || n < base { base = n }
         else if n > base {

@@ -251,7 +251,7 @@
 				{@const ty = types[i]!}
 				{@const e = eff(r, i)}
 				{@const p = prevOf[i] ?? null}
-				<div class="tr-wrap" role="presentation" use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
+				<div class="tr-wrap" role="presentation" data-tour={active && !r.set ? 'row' : undefined} use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
 					<div class="reveal" aria-hidden="true"><Icon name="trash" size={20} /></div>
 					<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
 						<button class="no {ty}" class:medal={medals[i]} onclick={() => (typing = r.id)} aria-label={medals[i] ? `${t('Tipo di serie')}, ${t('record')}` : t('Tipo di serie')}>{#if medals[i]}<Icon name="medal" size={22} />{:else}{labels[i]}{/if}</button>

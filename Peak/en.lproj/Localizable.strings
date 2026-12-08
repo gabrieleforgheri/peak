@@ -968,10 +968,10 @@
 "Scegli un giorno" = "Pick a day";
 "Scegli i gruppi, poi Inizia" = "Pick groups, then Start";
 "Aggiungi una serie" = "Add a set";
-"Tocca + Serie." = "Tap + Sets.";
+"Tocca «Aggiungi serie»." = "Tap “Add set”.";
 "Peso e ripetizioni" = "Weight and reps";
-"Usa − e + per scegliere." = "Use − and + to choose.";
-"Salva la serie" = "Save the set";
+"Scrivi peso e ripetizioni, poi tocca la spunta." = "Enter weight and reps, then tap the check mark.";
+"Segna la serie" = "Log the set";
 "Prima serie fatta" = "First set done";
 "Ora sai come si fa." = "Now you know how it's done.";
 "Passo %lld di %lld" = "Step %lld of %lld";

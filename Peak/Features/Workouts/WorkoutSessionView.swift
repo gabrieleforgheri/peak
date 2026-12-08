@@ -273,7 +273,7 @@ struct WorkoutSessionView: View {
                 if focus != nil { keyboardBar }
             }
         }
-        .tourMarks(.set)
+        .tourMarks(.set, .tick)
         .onAppear { if workout.isActive { TourState.shared.inSession = true } }
         .onDisappear {
             TourState.shared.inSession = false

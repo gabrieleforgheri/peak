@@ -151,6 +151,7 @@ struct ExerciseTableCard: View {
                     .accessibilityHidden(true)
             }
         }
+        .onChange(of: active && rows.contains { $0.set == nil }, initial: true) { _, has in if tourFirst { TourState.shared.hasRow = has } }
         .sheet(item: $sheet) { sheetView($0, rows: rows, types: types, labels: labels) }
         .task(id: "\(exercise.uuid)\(settings.previousFrom)\(unit.rawValue)") { loadReferences() }
         .onAppear {
@@ -360,6 +361,7 @@ struct ExerciseTableCard: View {
                     onStopwatch: { stopwatch(r) },
                     onRemove: { remove(r) }
                 )
+                .background { if tourFirst, active, r.id == rows.first(where: { $0.set == nil })?.id { Color.clear.tourTarget("row") } }
             }
         }
     }
