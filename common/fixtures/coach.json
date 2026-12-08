@@ -3659,5 +3659,350 @@
       ],
       "expected": "hold"
     }
+  ],
+  "report": [
+    {
+      "name": "obiettivo scelto 3, nessun muscolo da curare",
+      "weeklyGoal": 3,
+      "focus": [],
+      "now": "2026-04-02T08:00:00Z",
+      "expected": {
+        "goal": {
+          "target": 3,
+          "done": 2,
+          "reached": false
+        },
+        "growing": [
+          {
+            "exercise": "plank",
+            "label": "growing",
+            "recent": 60,
+            "previous": 45,
+            "points": [
+              45,
+              60
+            ]
+          },
+          {
+            "exercise": "bench",
+            "label": "growing",
+            "recent": 96.25,
+            "previous": 81.67,
+            "points": [
+              81.67,
+              81.67,
+              93.33,
+              96.25
+            ]
+          },
+          {
+            "exercise": "row",
+            "label": "growing",
+            "recent": 73.33,
+            "previous": 66.67,
+            "points": [
+              66.67,
+              73.33,
+              73.33
+            ]
+          },
+          {
+            "exercise": "dips",
+            "label": "growing",
+            "recent": 170,
+            "previous": 160,
+            "points": [
+              160,
+              170
+            ]
+          }
+        ],
+        "muscles": [
+          {
+            "muscle": "chest",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "deltoids",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "upperBack",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "lowerBack",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "abs",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "biceps",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "triceps",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "quadriceps",
+            "sets": 3,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "gluteal",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "hamstring",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          }
+        ],
+        "averageWeight": 56.3
+      }
+    },
+    {
+      "name": "obiettivo automatico (0), bicipiti e polpacci da curare",
+      "weeklyGoal": 0,
+      "focus": [
+        "biceps",
+        "calves"
+      ],
+      "now": "2026-04-02T08:00:00Z",
+      "expected": {
+        "goal": {
+          "target": 2,
+          "done": 2,
+          "reached": true
+        },
+        "growing": [
+          {
+            "exercise": "plank",
+            "label": "growing",
+            "recent": 60,
+            "previous": 45,
+            "points": [
+              45,
+              60
+            ]
+          },
+          {
+            "exercise": "bench",
+            "label": "growing",
+            "recent": 96.25,
+            "previous": 81.67,
+            "points": [
+              81.67,
+              81.67,
+              93.33,
+              96.25
+            ]
+          },
+          {
+            "exercise": "row",
+            "label": "growing",
+            "recent": 73.33,
+            "previous": 66.67,
+            "points": [
+              66.67,
+              73.33,
+              73.33
+            ]
+          },
+          {
+            "exercise": "dips",
+            "label": "growing",
+            "recent": 170,
+            "previous": 160,
+            "points": [
+              160,
+              170
+            ]
+          }
+        ],
+        "muscles": [
+          {
+            "muscle": "chest",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "deltoids",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "upperBack",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "lowerBack",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "abs",
+            "sets": 1,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "biceps",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "triceps",
+            "sets": 1.5,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "quadriceps",
+            "sets": 3,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "gluteal",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "hamstring",
+            "sets": 2,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          },
+          {
+            "muscle": "calves",
+            "sets": 0,
+            "band": [
+              10,
+              20
+            ],
+            "status": "below"
+          }
+        ],
+        "averageWeight": 56.3
+      }
+    },
+    {
+      "name": "una settimana dopo: nessun allenamento negli ultimi 7 giorni",
+      "weeklyGoal": 4,
+      "focus": [],
+      "now": "2026-04-30T08:00:00Z",
+      "expected": {
+        "goal": {
+          "target": 4,
+          "done": 0,
+          "reached": false
+        },
+        "growing": [
+          {
+            "exercise": "bench",
+            "label": "growing",
+            "recent": 116.67,
+            "previous": 96.25,
+            "points": [
+              81.67,
+              93.33,
+              96.25,
+              116.67
+            ]
+          }
+        ],
+        "muscles": [],
+        "averageWeight": 0
+      }
+    }
   ]
 }

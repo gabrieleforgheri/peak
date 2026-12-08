@@ -510,3 +510,36 @@ export function alternatives(
   scored.sort((a, b) => { for (let i = 0; i < 5; i++) if (a.key[i] !== b.key[i]) return a.key[i]! - b.key[i]!; return 0 })
   return scored.slice(0, 4).map((x) => x.e)
 }
+
+// ---- 10.4 il report ---------------------------------------------------------------------------------------------------------------------
+
+export interface CoachReport {
+  /** Obiettivo settimanale (quello scelto, altrimenti quello automatico di `weeklyGoal`) e allenamenti fatti questa settimana (da lunedì). */
+  goal: { target: number; done: number; reached: boolean }
+  /** Gli esercizi «in crescita» (`exerciseProgress`), dal più alto. */
+  growing: ExerciseProgress[]
+  /** Serie degli ultimi 7 giorni per muscolo (solo quelli lavorati e i muscoli da curare) contro la fascia consigliata. */
+  muscles: { muscle: Muscle; sets: number; band: [number, number]; status: 'below' | 'inside' | 'above' }[]
+  /** Peso medio per ripetizione negli ultimi 7 giorni, in kg: volume diviso ripetizioni (0 se non ti sei allenato). */
+  averageWeight: number
+}
+
+export function coachReport(
+  ds: readonly WorkoutDigest[], opts: { weeklyGoal: number; focus?: readonly Muscle[]; now?: number },
+): CoachReport {
+  const now = opts.now ?? Date.now()
+  const today = dayKey(now), from = addDays(today, -6)
+  const target = opts.weeklyGoal > 0 ? opts.weeklyGoal : weeklyGoal([...ds], now)
+  const done = weeklyActivity(ds, 1, now)[0]?.workouts ?? 0
+  const sets = musclesIn(ds, from, today)
+  const [lo, hi] = RECOMMENDED_WEEKLY_SETS
+  const muscles = MUSCLES.filter((m) => (sets[m] ?? 0) > 0 || (opts.focus ?? []).includes(m))
+    .map((muscle) => { const n = sets[muscle] ?? 0; return { muscle, sets: n, band: [lo, hi] as [number, number], status: n < lo ? 'below' as const : n > hi ? 'above' as const : 'inside' as const } })
+  let volume = 0, reps = 0
+  for (const d of ds) if (d.day >= from && d.day <= today) { volume += d.volume; reps += d.reps }
+  return {
+    goal: { target, done, reached: done >= target },
+    growing: exerciseProgress(ds, now).filter((p) => p.label === 'growing'),
+    muscles, averageWeight: reps > 0 ? round2(volume / reps) : 0,
+  }
+}

@@ -9,6 +9,7 @@ import {
   type CoachAnswers, type DayKind, type GeneratedProgram,
   alternatives, type AlternativesContext,
   loadStatus, type LoadStatus,
+  coachReport,
 } from './coach.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { EQUIPMENT, type Equipment } from './docs.ts'
@@ -17,6 +18,7 @@ import {
   estimateMinutes, isTimed, PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramDay, type ProgramItem, type ProgramLevel,
 } from './programs.ts'
 import { setsByMuscle } from './stats.ts'
+import { digestWorkout, type StatsWorkoutIn } from './statistics.ts'
 
 const CATALOG = JSON.parse(readFileSync(new URL('./catalog.json', import.meta.url), 'utf8')) as CatalogEntry[]
 const byId = new Map(CATALOG.map((e) => [e.id, e]))
@@ -54,6 +56,7 @@ interface Fx {
   generate: { name: string; answers: CoachAnswers; owned: string[]; expected: ReturnType<typeof compactProgram> }[]
   alternatives: { name: string; exercise: { id: string; muscles: string[] }; context: AlternativesContext; expected: string[] }[]
   loadStatus: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number]; expected: LoadStatus }[]
+  report: { name: string; weeklyGoal: number; focus: Muscle[]; now: string; expected: unknown }[]
 }
 
 
@@ -96,9 +99,21 @@ const writeFixture = (): void => {
     generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
     alternatives: ALTERNATIVES.map((c) => ({ ...c, expected: alternatives(c.exercise, CATALOG, c.context).map((e) => e.id) })),
     loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
+    report: REPORT.map((c) => ({ ...c, expected: coachReport(ds, { weeklyGoal: c.weeklyGoal, focus: c.focus, now: Date.parse(c.now) }) })),
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
 }
+
+// il report si prova sugli stessi allenamenti delle statistiche
+interface StatsFx { now: string; exercises: Record<string, { muscles: string[]; group: never; measure?: never }>; workouts: { id: string; at: string; seconds: number; sets: { exercise: string; weight: number; reps: number; isWarmup?: boolean }[] }[] }
+const sfx: StatsFx = JSON.parse(readFileSync(new URL('./fixtures/statistics.json', import.meta.url), 'utf8'))
+const lookup = { musclesOf: (e: string) => sfx.exercises[e]?.muscles ?? [], groupOf: (e: string) => sfx.exercises[e]?.group, measureOf: (e: string) => sfx.exercises[e]?.measure }
+const ds = sfx.workouts.map((w): StatsWorkoutIn => ({ id: w.id, date: Date.parse(w.at), seconds: w.seconds, sets: w.sets.map((s) => ({ isWarmup: false, ...s })) })).map((w) => digestWorkout(w, lookup))
+const REPORT: { name: string; weeklyGoal: number; focus: Muscle[]; now: string }[] = [
+  { name: 'obiettivo scelto 3, nessun muscolo da curare', weeklyGoal: 3, focus: [], now: sfx.now },
+  { name: 'obiettivo automatico (0), bicipiti e polpacci da curare', weeklyGoal: 0, focus: ['biceps', 'calves'], now: sfx.now },
+  { name: 'una settimana dopo: nessun allenamento negli ultimi 7 giorni', weeklyGoal: 4, focus: [], now: '2026-04-30T08:00:00Z' },
+]
 
 if (process.env.COACH_FIXTURE_WRITE) writeFixture()
 const fx: Fx = JSON.parse(readFileSync(FIXTURE, 'utf8'))
@@ -283,3 +298,12 @@ test('alternatives: fino a quattro, stesso muscolo principale e movimento simile
   assert.ok(fx.alternatives[2]!.expected.includes('push-up') && !fx.alternatives[2]!.expected.includes('bench-press-dumbbell'))
 })
 
+// ---- 10.4 report ------------------------------------------------------------------------------------------------------------------
+
+test('coachReport: obiettivo, esercizi in crescita, serie per muscolo contro la fascia, peso medio', () => {
+  for (const c of fx.report) assert.deepEqual(JSON.parse(JSON.stringify(coachReport(ds, { weeklyGoal: c.weeklyGoal, focus: c.focus, now: Date.parse(c.now) }))), c.expected, c.name)
+  const empty = coachReport(ds, { weeklyGoal: 4, now: Date.parse('2026-04-30T08:00:00Z') })
+  assert.deepEqual(empty.muscles, [])
+  assert.equal(empty.averageWeight, 0)
+  assert.deepEqual(empty.goal, { target: 4, done: 0, reached: false })
+})
