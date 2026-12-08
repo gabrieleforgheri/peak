@@ -52,6 +52,9 @@ export interface Settings {
 	sex: '' | 'm' | 'f'; birthYear: number
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
+	warmupSteps: { percent: number; reps: number }[]
+	bars: { id: string; name: string; weight: number }[]
+	keepAwake: boolean; warmupInStats: boolean; timerVolume: number; checkVolume: number; recordVolume: number
 	/** L'allenatore automatico (fase 10): null = mai usato; `excludedExercises` = «non proporre più», id del catalogo. */
 	coach: CoachSetting | null; excludedExercises: string[]
 }

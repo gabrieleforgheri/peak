@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { hasOneRm, oneRepMax, twoHandles } from '@common/domain.ts'
-	import { W, dateLong, setLine } from '../lib/fmt.ts'
+	import { dateLong, fmtFor } from '../lib/fmt.ts'
 	import { deleteRecord } from '../lib/actions.ts'
 	import { t, tn } from '../lib/i18n.ts'
 	import type { Ex } from '../lib/types.ts'
@@ -9,6 +9,8 @@
 
 	/** I massimali registrati (a mano e da allenamento), eliminabili, e la linea a un braccio a parte: come sono sempre stati. */
 	let { ex }: { ex: Ex } = $props()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W, setLine } = fmtFor(() => ex)
 </script>
 
 <div class="sec-title">{t('Storico dei massimali')}</div>

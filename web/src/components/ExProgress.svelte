@@ -35,7 +35,7 @@
 	{:else if points.length === 0}
 		<div class="small muted center" style="padding:var(--s-xl) 0">{t('Nessun allenamento in questo intervallo.')}</div>
 	{:else}
-		<ExerciseChart {points} label={METRIC_NAME[metric]} fmt={(v) => metricText(metric, v)} onopen={(w) => go(`allenamento/${w}`)} />
+		<ExerciseChart {points} label={METRIC_NAME[metric]} fmt={(v) => metricText(metric, v, ex.unit)} onopen={(w) => go(`allenamento/${w}`)} />
 	{/if}
 	{#if metrics.length > 1}
 		<div class="chips" role="group" aria-label={t('Metrica')} style="margin-top:var(--s-s)">

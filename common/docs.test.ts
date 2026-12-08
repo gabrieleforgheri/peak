@@ -211,6 +211,36 @@ test('fase 1: esercizio, restOff solo se vero; falso e altro tornano assenti', (
   for (const v of [false, 0, 'true', null, undefined]) assert.ok(!('restOff' in data(v)), String(v))
 })
 
+test('fase 1: allenamento, pause: paused 0..172800 intero, pausedAt data; assenti se di base', () => {
+  const base = { date: '2026-10-01T08:00:00Z' }
+  const data = (o: object) => (parseDoc('workout', U(9), { ...base, ...o }) as { data?: Record<string, unknown>; error?: string })
+  assert.deepEqual([data({ paused: 600, pausedAt: '2026-10-01T08:30:00Z' }).data!.paused, data({ paused: 600, pausedAt: '2026-10-01T08:30:00Z' }).data!.pausedAt], [600, '2026-10-01T08:30:00Z'])
+  for (const o of [{}, { paused: 0 }, { paused: null, pausedAt: null }]) { const d = data(o).data!; assert.ok(!('paused' in d) && !('pausedAt' in d), JSON.stringify(o)) }
+  assert.equal(data({ paused: 172_800 }).data!.paused, 172_800)
+  for (const [o, f] of [[{ paused: -1 }, 'paused'], [{ paused: 172_801 }, 'paused'], [{ paused: 1.5 }, 'paused'], [{ paused: '5' }, 'paused'], [{ pausedAt: 'ieri' }, 'pausedAt']] as const) assert.deepEqual(data(o), { error: f }, JSON.stringify(o))
+})
+
+test('fase 1: esercizio, unit solo kg o lb; altro torna assente', () => {
+  const ex = { name: 'Trazioni', muscleGroup: 'schiena', incrementStep: 5, createdAt: '2026-10-01T08:00:00Z' }
+  const data = (v: unknown) => (parseDoc('exercise', U(1), { ...ex, unit: v }) as unknown as { data: Record<string, unknown> }).data
+  assert.equal(data('lb').unit, 'lb')
+  assert.equal(data('kg').unit, 'kg')
+  for (const v of ['', 'oz', 1, null, undefined]) assert.ok(!('unit' in data(v)), String(v))
+})
+
+test('fase 1: impostazioni keepAwake, warmupInStats e volumi con i valori di base', () => {
+  assert.deepEqual([SETTING_DEFAULTS.keepAwake, SETTING_DEFAULTS.warmupInStats, SETTING_DEFAULTS.timerVolume, SETTING_DEFAULTS.checkVolume, SETTING_DEFAULTS.recordVolume], [false, false, 100, 80, 80])
+  const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })
+  assert.equal(v('keepAwake', true).data!.value, true)
+  assert.equal(v('warmupInStats', true).data!.value, true)
+  for (const k of ['timerVolume', 'checkVolume', 'recordVolume']) {
+    assert.equal(v(k, 0).data!.value, 0, k)
+    assert.equal(v(k, 100).data!.value, 100, k)
+    for (const bad of [-1, 101, 50.5, '50', null]) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
+  }
+  for (const k of ['keepAwake', 'warmupInStats']) assert.deepEqual(v(k, 1), { error: 'value' }, k)
+})
+
 test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro valore di base', () => {
   assert.deepEqual([SETTING_DEFAULTS.rpeEnabled, SETTING_DEFAULTS.previousFrom, SETTING_DEFAULTS.supersetScroll], [false, 'any', true])
   const v = (k: string, value: unknown) => (parseDoc('setting', k, { value }) as { data?: { value: unknown }; error?: string })
@@ -218,6 +248,27 @@ test('fase 1: impostazioni rpeEnabled, previousFrom, supersetScroll con il loro 
   assert.equal(v('supersetScroll', false).data!.value, false)
   assert.equal(v('previousFrom', 'template').data!.value, 'template')
   for (const [k, bad] of [['rpeEnabled', 'sì'], ['supersetScroll', 1], ['previousFrom', 'altro'], ['previousFrom', '']] as const) assert.deepEqual(v(k, bad), { error: 'value' }, `${k} ${bad}`)
+})
+
+test('fase 1: impostazione warmupSteps: fino a 8 passi, percentuale 0..100 e ripetizioni 1..50; di base 40, 60 e 80 %', () => {
+  assert.deepEqual(SETTING_DEFAULTS.warmupSteps, [{ percent: 40, reps: 10 }, { percent: 60, reps: 6 }, { percent: 80, reps: 3 }])
+  const v = (value: unknown) => (parseDoc('setting', 'warmupSteps', { value }) as { data?: { value: unknown }; error?: string })
+  assert.deepEqual(v([{ percent: 0, reps: 10 }, { percent: 100, reps: 1, extra: 1 }]).data!.value, [{ percent: 0, reps: 10 }, { percent: 100, reps: 1 }])
+  assert.deepEqual(v([]).data!.value, [])
+  const eight = Array.from({ length: 8 }, () => ({ percent: 50, reps: 5 }))
+  assert.equal((v(eight).data!.value as unknown[]).length, 8)
+  for (const bad of [[...eight, { percent: 50, reps: 5 }], [{ percent: 101, reps: 5 }], [{ percent: -1, reps: 5 }], [{ percent: 50, reps: 0 }], [{ percent: 50, reps: 51 }], [{ percent: 50.5, reps: 5 }], [{ percent: 50 }], [5], 'x', null]) assert.deepEqual(v(bad), { error: 'value' }, JSON.stringify(bad))
+})
+
+test('fase 1: impostazione bars: fino a 12 sbarre con nome (30) e peso 0..200, id diversi', () => {
+  assert.deepEqual(SETTING_DEFAULTS.bars, [])
+  const v = (value: unknown) => (parseDoc('setting', 'bars', { value }) as { data?: { value: unknown }; error?: string })
+  const ez = { id: 'A', name: 'EZ', weight: 10 }
+  assert.deepEqual(v([ez, { id: 'B', name: 'Trap bar', weight: 25, extra: 1 }]).data!.value, [ez, { id: 'B', name: 'Trap bar', weight: 25 }])
+  assert.deepEqual(v([]).data!.value, [])
+  assert.equal((v(Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 }))).data!.value as unknown[]).length, 12)
+  const bad: unknown[] = [Array.from({ length: 13 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 })), [{ ...ez, name: '' }], [{ ...ez, name: '   ' }], [{ ...ez, name: 'x'.repeat(31) }], [{ ...ez, weight: -1 }], [{ ...ez, weight: 201 }], [{ ...ez, id: '' }], [ez, ez], [5], 'x', null]
+  for (const b of bad) assert.deepEqual(v(b), { error: 'value' }, JSON.stringify(b))
 })
 
 test('esercizio: equipment solo per i personalizzati, valido o assente', () => {

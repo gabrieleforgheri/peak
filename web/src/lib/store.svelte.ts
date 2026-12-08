@@ -218,7 +218,7 @@ function compute(): Model {
 
 	const measurements: Meas[] = d.measurements.map((x) => ({ ...x.data, uuid: x.uuid, dateMs: Date.parse(x.data.date) })).sort((a, b) => a.dateMs - b.dateMs)
 
-	const settings: Record<string, unknown> = { ...SETTING_DEFAULTS, availablePlates: [...SETTING_DEFAULTS.availablePlates] }
+	const settings: Record<string, unknown> = { ...SETTING_DEFAULTS, availablePlates: [...SETTING_DEFAULTS.availablePlates], warmupSteps: SETTING_DEFAULTS.warmupSteps.map((x) => ({ ...x })), bars: [] }
 	for (const s of d.settings) settings[s.uuid] = s.data.value
 
 	return {

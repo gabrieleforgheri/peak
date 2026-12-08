@@ -2,8 +2,9 @@
 
 import { METRIC_KIND, type ExSet, type Metric, type PersonalRecord } from '@common/exercise-stats.ts'
 import { clock } from '@common/format.ts'
-import { W, V, setLine } from './fmt.ts'
+import { W, V, setLine, unitOf } from './fmt.ts'
 import { locale, t } from './i18n.ts'
+import type { Unit } from '@common/domain.ts'
 import type { Ex, Model, SetItem } from './types.ts'
 
 /** Le serie di un esercizio per `common/exercise-stats.ts`: una linea sola (a due braccia, o a un braccio). */
@@ -30,9 +31,9 @@ export const secondsText = (s: number): string => (s < 60 ? `${nf(s, 0)} s` : cl
 export const metersText = (m: number): string => (m >= 1000 ? `${nf(m / 1000, 2)} km` : `${nf(m, 0)} m`)
 
 /** Il valore di una metrica come si legge: kg nell'unità scelta, volume, ripetizioni, tempo, distanza, km/h. */
-export function metricText(metric: Metric, v: number): string {
+export function metricText(metric: Metric, v: number, u?: Unit): string {
 	switch (METRIC_KIND[metric]) {
-		case 'weight': return W(v)
+		case 'weight': return W(v, true, u)
 		case 'volume': return V(v)
 		case 'reps': return nf(v, 0)
 		case 'seconds': return secondsText(v)
@@ -43,20 +44,21 @@ export function metricText(metric: Metric, v: number): string {
 
 /** Una serie in una riga, secondo il tipo di misura dell'esercizio (a peso x ripetizioni: come sempre, con il segno dell'arto e il peso sopra la sbarra). */
 export function setText(ex: Ex, s: SetItem): string {
+	const u = unitOf(ex)
 	const w = s.weight, reps = s.reps, sec = s.seconds ?? 0, dist = s.distance ?? 0
 	switch (ex.measure) {
 		case 'reps': return t('{0} rip', reps)
-		case 'weighted': return `+${setLine(w, reps, s.singleArm, ex.muscleGroup)}`
-		case 'assisted': return `−${setLine(w, reps, s.singleArm, ex.muscleGroup)}`
+		case 'weighted': return `+${setLine(w, reps, s.singleArm, ex.muscleGroup, u)}`
+		case 'assisted': return `−${setLine(w, reps, s.singleArm, ex.muscleGroup, u)}`
 		case 'duration': return secondsText(sec)
-		case 'durationWeight': return `${W(w)} · ${secondsText(sec)}`
+		case 'durationWeight': return `${W(w, true, u)} · ${secondsText(sec)}`
 		case 'distanceDuration': return sec > 0 ? `${metersText(dist)} · ${secondsText(sec)}` : metersText(dist)
-		case 'weightDistance': return `${W(w)} · ${metersText(dist)}`
+		case 'weightDistance': return `${W(w, true, u)} · ${metersText(dist)}`
 		default:
 			// il peso sul bilanciere si legge senza la sbarra se il macchinario è impostato così
 			if (ex.weightDisplay === 'relative' && !ex.perSide && (ex.barWeight ?? 0) > 0)
-				return `${setLine(Math.max(0, w - ex.barWeight), reps, s.singleArm, ex.muscleGroup)} (${t('tot.')} ${W(w)})`
-			return setLine(w, reps, s.singleArm, ex.muscleGroup)
+				return `${setLine(Math.max(0, w - ex.barWeight), reps, s.singleArm, ex.muscleGroup, u)} (${t('tot.')} ${W(w, true, u)})`
+			return setLine(w, reps, s.singleArm, ex.muscleGroup, u)
 	}
 }
 

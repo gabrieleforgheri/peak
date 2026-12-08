@@ -3,7 +3,9 @@
 
 import { t } from './i18n.ts'
 import { cancelRestPush, pushEnabled, scheduleRestPush } from './push.ts'
+import { soundGain } from '@common/sound.ts'
 import { soundsOn } from './sound.ts'
+import { getModel } from './store.svelte.ts'
 
 const KEY = 'peak.rest'
 
@@ -50,20 +52,22 @@ export function resumeRest() {
 	if (saved > Date.now()) { R.endsAt = saved; clearInterval(tick); tick = setInterval(update, 250); update() }
 }
 
-function beep() {
+/** Il bip di fine recupero, al volume delle impostazioni (di base quello di sempre); con volume 0 niente bip e niente suono nell'avviso. */
+export function beep() {
 	// Impostazioni → Generale → Suoni spento: niente bip (la notifica resta, muta)
-	if (soundsOn()) try {
+	const gain = soundGain('timer', getModel().settings.timerVolume)
+	if (soundsOn() && gain > 0) try {
 		const ctx = new AudioContext()
 		for (const [i, f] of [880, 1175].entries()) {
 			const o = ctx.createOscillator(), g = ctx.createGain()
 			o.frequency.value = f; o.connect(g); g.connect(ctx.destination)
 			g.gain.setValueAtTime(0.0001, ctx.currentTime + i * 0.22)
-			g.gain.exponentialRampToValueAtTime(0.25, ctx.currentTime + i * 0.22 + 0.02)
+			g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + i * 0.22 + 0.02)
 			g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.22 + 0.2)
 			o.start(ctx.currentTime + i * 0.22); o.stop(ctx.currentTime + i * 0.22 + 0.22)
 		}
 		setTimeout(() => ctx.close(), 800)
 	} catch { /* senza audio */ }
 	if (!pushEnabled() && document.visibilityState === 'hidden' && 'Notification' in window && Notification.permission === 'granted')
-		navigator.serviceWorker?.ready.then((r) => r.showNotification(t('Recupero finito'), { body: t('Tocca alla prossima serie.'), tag: 'recupero', silent: !soundsOn() })).catch(() => {})
+		navigator.serviceWorker?.ready.then((r) => r.showNotification(t('Recupero finito'), { body: t('Tocca alla prossima serie.'), tag: 'recupero', silent: !soundsOn() || gain === 0 })).catch(() => {})
 }

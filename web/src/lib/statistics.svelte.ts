@@ -2,6 +2,7 @@
 // `getModel`), non a ogni ridisegno: le pagine leggono `getDigests()` e chiamano le funzioni pure di `@common/statistics.ts`.
 
 import { digestWorkout, type StatsLookup, type WorkoutDigest } from '@common/statistics.ts'
+import { wkSeconds } from './fmt.ts'
 import { getModel } from './store.svelte.ts'
 
 const digests = $derived.by((): WorkoutDigest[] => {
@@ -11,11 +12,10 @@ const digests = $derived.by((): WorkoutDigest[] => {
 		groupOf: (id) => m.exById.get(id)?.muscleGroup,
 		measureOf: (id) => m.exById.get(id)?.measure,
 	}
-	// ponytail: durata = fine - inizio; con le pause della fase 1 si passa alla funzione comune di durata
 	return m.workouts.filter((w) => !w.isActive).map((w) => digestWorkout({
-		id: w.uuid, date: w.dateMs, seconds: w.endedMs ? Math.max(0, (w.endedMs - w.dateMs) / 1000) : 0, volume: w.volume,
+		id: w.uuid, date: w.dateMs, seconds: w.endedMs ? wkSeconds(w) : 0, volume: w.volume,
 		sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, seconds: s.seconds, distance: s.distance })),
-	}, lookup))
+	}, lookup, m.settings.warmupInStats))
 })
 
 /** Un riassunto per allenamento concluso (dal più recente, come `Model.workouts`). */

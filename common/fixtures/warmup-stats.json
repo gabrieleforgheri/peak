@@ -1,0 +1,32 @@
+{
+  "exercises": {
+    "panca": { "muscles": ["chest", "triceps"], "group": "petto" },
+    "curl": { "muscles": ["biceps"], "group": "braccia" }
+  },
+  "workout": {
+    "id": "w1", "at": "2026-03-10T10:00:00Z", "seconds": 3000,
+    "sets": [
+      { "exercise": "panca", "weight": 40, "reps": 10, "isWarmup": true },
+      { "exercise": "panca", "weight": 60, "reps": 6, "isWarmup": true },
+      { "exercise": "panca", "weight": 80, "reps": 8 },
+      { "exercise": "panca", "weight": 80, "reps": 7 },
+      { "exercise": "curl", "weight": 10, "reps": 12, "isWarmup": true }
+    ]
+  },
+  "cases": [
+    {
+      "name": "spento (di base): il riscaldamento non conta niente",
+      "warmupInStats": false,
+      "expected": {
+        "volume": 1200, "reps": 15, "sets": 2, "muscles": { "chest": 2, "triceps": 1 }, "groups": { "petto": 2, "braccia": 1 }, "exercises": { "panca": { "sets": 2, "best": 101.33 } }
+      }
+    },
+    {
+      "name": "acceso: volume e serie contano il riscaldamento, il miglior valore no, un esercizio col solo riscaldamento non compare",
+      "warmupInStats": true,
+      "expected": {
+        "volume": 2080, "reps": 43, "sets": 5, "muscles": { "chest": 4, "triceps": 2, "biceps": 1 }, "groups": { "petto": 4, "braccia": 3 }, "exercises": { "panca": { "sets": 4, "best": 101.33 } }
+      }
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "seconds": [
+    { "name": "concluso senza pause: fine meno inizio", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:05:00Z" }, "now": "2026-03-02T12:00:00Z", "expected": 3900 },
+    { "name": "in corso: fino ad adesso", "w": { "date": "2026-03-02T10:00:00Z" }, "now": "2026-03-02T10:20:30Z", "expected": 1230 },
+    { "name": "pause chiuse tolte", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:00:00Z", "paused": 600 }, "now": "2026-03-02T12:00:00Z", "expected": 3000 },
+    { "name": "in pausa adesso: il tempo si ferma a quando e' partita la pausa", "w": { "date": "2026-03-02T10:00:00Z", "paused": 300, "pausedAt": "2026-03-02T10:30:00Z" }, "now": "2026-03-02T10:50:00Z", "expected": 1500 },
+    { "name": "in pausa: a un altro istante il valore e' lo stesso", "w": { "date": "2026-03-02T10:00:00Z", "paused": 300, "pausedAt": "2026-03-02T10:30:00Z" }, "now": "2026-03-02T13:00:00Z", "expected": 1500 },
+    { "name": "pausa rimasta aperta su un allenamento concluso: conta fino alla fine", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:00:00Z", "pausedAt": "2026-03-02T10:40:00Z" }, "now": "2026-03-02T15:00:00Z", "expected": 2400 },
+    { "name": "mai sotto zero", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T10:10:00Z", "paused": 5000 }, "now": "2026-03-02T15:00:00Z", "expected": 0 },
+    { "name": "inizio nel futuro: zero", "w": { "date": "2026-03-02T10:00:00Z" }, "now": "2026-03-02T09:00:00Z", "expected": 0 }
+  ],
+  "pause": [
+    { "name": "mettere in pausa", "op": "start", "state": { "paused": 120 }, "now": "2026-03-02T10:30:00Z", "expected": { "paused": 120, "pausedAt": "2026-03-02T10:30:00Z" } },
+    { "name": "mettere in pausa due volte: resta la prima", "op": "start", "state": { "paused": 0, "pausedAt": "2026-03-02T10:30:00Z" }, "now": "2026-03-02T10:40:00Z", "expected": { "paused": 0, "pausedAt": "2026-03-02T10:30:00Z" } },
+    { "name": "riprendere: il tempo passato entra nel totale", "op": "end", "state": { "paused": 120, "pausedAt": "2026-03-02T10:30:00Z" }, "now": "2026-03-02T10:35:30Z", "expected": { "paused": 450 } },
+    { "name": "terminare in pausa chiude la pausa", "op": "end", "state": { "paused": 0, "pausedAt": "2026-03-02T10:30:00Z" }, "now": "2026-03-02T10:31:00Z", "expected": { "paused": 60 } },
+    { "name": "riprendere senza pausa non cambia nulla", "op": "end", "state": { "paused": 90 }, "now": "2026-03-02T10:31:00Z", "expected": { "paused": 90 } },
+    { "name": "il totale non supera due giorni", "op": "end", "state": { "paused": 172000, "pausedAt": "2026-03-02T10:00:00Z" }, "now": "2026-03-03T10:00:00Z", "expected": { "paused": 172800 } }
+  ],
+  "edit": [
+    { "name": "concluso: la durata sposta la fine", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:00:00Z" }, "edit": { "seconds": 1800 }, "now": "2026-03-02T12:00:00Z", "expected": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T10:30:00Z" } },
+    { "name": "concluso con pause: la durata e' netta, la fine le somma", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:00:00Z", "paused": 600 }, "edit": { "seconds": 1800 }, "now": "2026-03-02T12:00:00Z", "expected": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T10:40:00Z" } },
+    { "name": "concluso: l'inizio nuovo lascia la fine", "w": { "date": "2026-03-02T10:00:00Z", "endedAt": "2026-03-02T11:00:00Z" }, "edit": { "date": "2026-03-02T09:30:00Z" }, "now": "2026-03-02T12:00:00Z", "expected": { "date": "2026-03-02T09:30:00Z", "endedAt": "2026-03-02T11:00:00Z" } },
+    { "name": "in corso: la durata sposta l'inizio", "w": { "date": "2026-03-02T10:00:00Z" }, "edit": { "seconds": 600 }, "now": "2026-03-02T10:30:00Z", "expected": { "date": "2026-03-02T10:20:00Z", "endedAt": null } },
+    { "name": "in corso con pause: le pause si sommano", "w": { "date": "2026-03-02T10:00:00Z", "paused": 120 }, "edit": { "seconds": 600 }, "now": "2026-03-02T10:30:00Z", "expected": { "date": "2026-03-02T10:18:00Z", "endedAt": null } },
+    { "name": "in pausa adesso: anche la pausa aperta si somma", "w": { "date": "2026-03-02T10:00:00Z", "pausedAt": "2026-03-02T10:25:00Z" }, "edit": { "seconds": 600 }, "now": "2026-03-02T10:30:00Z", "expected": { "date": "2026-03-02T10:15:00Z", "endedAt": null } }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "gains": [
+    { "name": "timer: il volume di base da' il bip di prima (0,25)", "kind": "timer", "volume": 100, "expected": 0.25 },
+    { "name": "spunta: il volume di base da' lo 0,8 di prima", "kind": "check", "volume": 80, "expected": 0.8 },
+    { "name": "record: il volume di base da' lo 0,8 di prima", "kind": "record", "volume": 80, "expected": 0.8 },
+    { "name": "muto", "kind": "check", "volume": 0, "expected": 0 },
+    { "name": "timer a meta'", "kind": "timer", "volume": 50, "expected": 0.125 },
+    { "name": "spunta al massimo", "kind": "check", "volume": 100, "expected": 1 },
+    { "name": "fuori scala in alto", "kind": "record", "volume": 250, "expected": 1 },
+    { "name": "fuori scala in basso", "kind": "timer", "volume": -5, "expected": 0 },
+    { "name": "non un numero: muto", "kind": "check", "volume": null, "expected": 0 }
+  ]
+}

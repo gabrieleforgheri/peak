@@ -1,21 +1,18 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { ACCENTS } from '@common/docs.ts'
-	import { PLATES_KG_ALL, PLATES_LB_ALL, round2, toDisplay } from '@common/domain.ts'
-	import { changeUnit, eraseAll, setSetting } from '../lib/actions.ts'
-	import { fromUnit, toUnit, unit } from '../lib/fmt.ts'
+		import { changeUnit, eraseAll, setSetting } from '../lib/actions.ts'
 	import { applyLang, lang, locale, t, tn } from '../lib/i18n.ts'
 	import { play, setSounds, soundsOn } from '../lib/sound.ts'
 	import { go, route } from '../lib/router.svelte.ts'
 	import { S, getModel } from '../lib/store.svelte.ts'
-	import { disablePush, enablePush, pushState, type PushState } from '../lib/push.ts'
 	import { call, resync, syncNow } from '../lib/sync.ts'
 	import { deviceOnlyPhotos, dropProgressPhotos } from '../lib/progress.ts'
 	import { toast } from '../lib/toast.svelte.ts'
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
 	import Sheet from '../components/Sheet.svelte'
-	import Stepper from '../components/Stepper.svelte'
+	import WorkoutSettings from '../components/WorkoutSettings.svelte'
 
 	const m = $derived(getModel())
 	const s = $derived(m.settings)
@@ -36,13 +33,8 @@
 
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
 	const loadDevices = async () => { try { const r = await call('/api/dispositivi'); if (r.ok) devices = (await r.json()).dispositivi } catch { /* offline */ } }
-	let push = $state<PushState>('unsupported')
 	let sounds = $state(soundsOn()) // solo di questo dispositivo, non segue l'account
-	onMount(() => { void loadDevices(); void pushState().then((p) => (push = p)) })
-	async function togglePush(on: boolean) {
-		try { push = on ? await enablePush(S.user?.vapid ?? '') : await disablePush() } catch { toast(t('Non è andata: riprova.')); push = await pushState() }
-	}
-
+	onMount(() => { void loadDevices() })
 	// ---- backup ----
 	let busy = $state(false)
 
@@ -122,12 +114,6 @@
 		await loadDevices()
 	}
 
-	const plateChips = $derived(m.settings.unit === 'kg' ? PLATES_KG_ALL : PLATES_LB_ALL)
-	const hasPlate = (p: number) => s.availablePlates.some((x) => Math.abs(round2(toDisplay(x, s.unit)) - p) < 0.01)
-	function togglePlate(p: number) {
-		const next = hasPlate(p) ? s.availablePlates.filter((x) => Math.abs(round2(toDisplay(x, s.unit)) - p) >= 0.01) : [...s.availablePlates, fromUnit(p)]
-		setSetting('availablePlates', next.sort((a, b) => b - a))
-	}
 	// le categorie sono sottopagine: #/impostazioni/<id>
 	const CATS = [
 		{ id: 'generale', icon: 'sliders', label: t('Generale') },
@@ -188,39 +174,7 @@
 	</div>
 
 	{:else if cat.id === 'allenamento'}
-	<div class="card stack">
-		<div class="small muted">{t('Obiettivo della settimana')}</div>
-		<Stepper integer value={s.weeklyGoal || 3} step={1} min={1} max={7} unit={t('allenamenti')} onchange={(v) => setSetting('weeklyGoal', v)} />
-		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
-		<label class="row between"><span>{t('Timer di recupero')}</span><input class="toggle" type="checkbox" checked={s.restTimerEnabled} onchange={(e) => setSetting('restTimerEnabled', e.currentTarget.checked)} /></label>
-		{#if s.restTimerEnabled}<Stepper integer value={s.restSeconds} step={15} min={15} max={600} unit={t('secondi')} onchange={(v) => setSetting('restSeconds', v)} />
-			<div><div>{t('Recupero dopo il riscaldamento')}</div><div class="small muted">{t('Percentuale del recupero normale')}</div></div>
-			<div class="seg">{#each [0, 25, 50, 75, 100] as p}<button class:on={s.warmupRestPercent === p} onclick={() => setSetting('warmupRestPercent', p)}>{p}%</button>{/each}</div>
-			{#if push !== 'unsupported'}
-				<label class="row between"><span>{t('Avviso a fine recupero')}<br /><span class="small muted">{push === 'needs-install' ? t('Su iPhone serve Peak aggiunta alla schermata Home (Condividi → Aggiungi alla schermata Home).') : push === 'denied' ? t('Le notifiche sono bloccate: riattivale dalle impostazioni del browser.') : t('Arriva anche a telefono bloccato. Con la rete assente suona solo con la pagina aperta.')}</span></span>
-					<input class="toggle" type="checkbox" checked={push === 'on'} disabled={push === 'needs-install' || push === 'denied'} onchange={(e) => togglePush(e.currentTarget.checked)} /></label>
-			{/if}{/if}
-		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
-		<label class="row between"><span>{t('RPE')}<br /><span class="small muted">{t('Una colonna per dire quanto era dura la serie, da 6 a 10.')}</span></span>
-			<input class="toggle" type="checkbox" checked={s.rpeEnabled} onchange={(e) => setSetting('rpeEnabled', e.currentTarget.checked)} /></label>
-		<div><div>{t('Precedente')}</div><div class="small muted">{t('Da dove viene il valore grigio della colonna «Precedente».')}</div></div>
-		<div class="seg"><button class:on={s.previousFrom === 'any'} onclick={() => setSetting('previousFrom', 'any')}>{t('Ultima volta')}</button><button class:on={s.previousFrom === 'template'} onclick={() => setSetting('previousFrom', 'template')}>{t('Stessa scheda')}</button></div>
-		<label class="row between"><span>{t('Scorri nei superset')}<br /><span class="small muted">{t('Dopo la spunta la pagina va all\'esercizio successivo del gruppo.')}</span></span>
-			<input class="toggle" type="checkbox" checked={s.supersetScroll} onchange={(e) => setSetting('supersetScroll', e.currentTarget.checked)} /></label>
-		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
-		<label class="row between"><span>{t('Prossimo carico consigliato')}</span><input class="toggle" type="checkbox" checked={s.progressionEnabled} onchange={(e) => setSetting('progressionEnabled', e.currentTarget.checked)} /></label>
-		{#if s.progressionEnabled}
-			<div class="row"><div class="grow"><div class="small muted">{t('Ripetizioni minime')}</div><Stepper integer value={s.repRangeMin} step={1} min={1} max={30} onchange={(v) => { setSetting('repRangeMin', v); if (v > s.repRangeMax) setSetting('repRangeMax', v) }} /></div></div>
-			<div class="row"><div class="grow"><div class="small muted">{t('Ripetizioni massime')}</div><Stepper integer value={s.repRangeMax} step={1} min={s.repRangeMin} max={30} onchange={(v) => setSetting('repRangeMax', v)} /></div></div>
-		{/if}
-		<hr style="border:0;border-top:1px solid var(--stroke);width:100%;margin:0" />
-		<label class="row between"><span>{t('Calcolatore dischi')}</span><input class="toggle" type="checkbox" checked={s.plateCalculatorEnabled} onchange={(e) => setSetting('plateCalculatorEnabled', e.currentTarget.checked)} /></label>
-		{#if s.plateCalculatorEnabled}
-			<div><div class="small muted" style="margin-bottom:6px">{t('Dischi disponibili')}</div>
-				<div class="chips">{#each plateChips as p}<button class="chip" class:on={hasPlate(p)} onclick={() => togglePlate(p)}>{p} {unit()}</button>{/each}</div></div>
-		{/if}
-	</div>
-
+	<WorkoutSettings />
 
 	{:else if cat.id === 'account'}
 	<div class="card stack">

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { bestKind, personalRecords, repsTable, type ExSet, type ManualMax } from '@common/exercise-stats.ts'
 	import { METRIC_NAME, recordText } from '../lib/exstats.ts'
-	import { dateLong, W } from '../lib/fmt.ts'
+	import { dateLong, fmtFor } from '../lib/fmt.ts'
 	import { t } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
 	import type { Ex } from '../lib/types.ts'
@@ -9,6 +9,8 @@
 
 	/** Record personali (2.2) e peso migliore per ripetizioni (2.3) di una linea: ogni riga apre l'allenamento da cui viene. */
 	let { ex, sets, manual }: { ex: Ex; sets: ExSet[]; manual: ManualMax[] } = $props()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W } = fmtFor(() => ex)
 
 	const records = $derived(personalRecords(sets, ex.measure, manual))
 	const table = $derived(repsTable(sets, ex.measure))

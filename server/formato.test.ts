@@ -134,14 +134,23 @@ test('fase 1, client vecchio: la nota di oggi e il timer spento di un macchinari
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [tdy(1), tdy(2)] }, T0)], 2)
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', note: 'x', plan: [item(2), item(1)] }, T0 + 1)])
   assert.deepEqual(stored('workout', U(70)).data!.plan, [tdy(2), tdy(1)], 'la nota segue l\'esercizio')
-  send([doc('exercise', U(71), { ...ex, restOff: true }, T0)], 2)
+  send([doc('exercise', U(71), { ...ex, restOff: true, unit: 'lb' }, T0)], 2)
   send([doc('exercise', U(71), { ...ex, name: 'Trazioni 2' }, T0 + 1)])
-  assert.deepEqual([stored('exercise', U(71)).data!.name, stored('exercise', U(71)).data!.restOff], ['Trazioni 2', true])
+  assert.deepEqual([stored('exercise', U(71)).data!.name, stored('exercise', U(71)).data!.restOff, stored('exercise', U(71)).data!.unit], ['Trazioni 2', true, 'lb'])
   // un client nuovo che la toglie la toglie davvero
   send([doc('exercise', U(71), ex, T0 + 2)], 2)
-  assert.ok(!('restOff' in stored('exercise', U(71)).data!))
+  assert.ok(!('restOff' in stored('exercise', U(71)).data!) && !('unit' in stored('exercise', U(71)).data!))
   send([doc('workout', U(70), { date: '2026-01-01T10:00:00Z', plan: [plus(1)] }, T0 + 2)], 2)
   assert.ok(!('today' in stored('workout', U(70)).data!.plan[0]))
+})
+
+test('fase 1, client vecchio: le pause di un allenamento non spariscono; un client nuovo che riprende le toglie', () => {
+  const pausa = { date: '2026-01-01T10:00:00Z', paused: 300, pausedAt: '2026-01-01T10:30:00Z' }
+  send([doc('workout', U(72), pausa, T0)], 2)
+  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', note: 'x' }, T0 + 1)])
+  assert.deepEqual([stored('workout', U(72)).data!.paused, stored('workout', U(72)).data!.pausedAt, stored('workout', U(72)).data!.note], [300, '2026-01-01T10:30:00Z', 'x'])
+  send([doc('workout', U(72), { date: '2026-01-01T10:00:00Z', paused: 900 }, T0 + 2)], 2)
+  assert.deepEqual([stored('workout', U(72)).data!.paused, 'pausedAt' in stored('workout', U(72)).data!], [900, false])
 })
 
 test('documento cancellato: non c\'è niente da tenere', () => {
@@ -173,6 +182,13 @@ test('una serie viva sopra una cancellazione con m più nuova: vince, e un secon
 test('live: i documenti vivi portano i campi nuovi', () => {
   send([doc('exercise', U(70), { ...ex, measure: 'durationWeight' }, T0)], 2)
   assert.equal((store.live(uid).find((d) => d.uuid === U(70))!.data as { measure?: string }).measure, 'durationWeight')
+})
+
+test('riepilogo yG: la durata dell\'ultimo allenamento toglie le pause', () => {
+  const live = (kind: string, uuid: string, data: object) => ({ kind, uuid, data }) as never
+  const w = { date: '2026-10-01T10:00:00Z', endedAt: '2026-10-01T11:00:00Z', note: '', name: 'A', focus: '', template: '', plan: [] }
+  assert.equal(summarize([live('workout', U(82), w)], Date.parse('2026-10-02T10:00:00Z')).ultimo!.durataSec, 3600)
+  assert.equal(summarize([live('workout', U(82), { ...w, paused: 600 })], Date.parse('2026-10-02T10:00:00Z')).ultimo!.durataSec, 3000)
 })
 
 test('riepilogo yG: i record seguono il tipo di misura dell\'esercizio', () => {

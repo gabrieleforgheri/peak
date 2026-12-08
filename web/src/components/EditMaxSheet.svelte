@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { beats, oneRepMax, toDisplay, round2 } from '@common/domain.ts'
+	import { beatsFor, oneRepMax, toDisplay, round2 } from '@common/domain.ts'
 	import { addRecord } from '../lib/actions.ts'
 	import { stepOf } from '../lib/derive.ts'
-	import { W, dateLong, fromDateInput, fromUnit, hasSides, setLine, toDateInput, unit } from '../lib/fmt.ts'
+	import { dateLong, fmtFor, fromDateInput, hasSides, toDateInput } from '../lib/fmt.ts'
 	import { t } from '../lib/i18n.ts'
 	import { getModel } from '../lib/store.svelte.ts'
 	import type { Ex } from '../lib/types.ts'
@@ -11,13 +11,15 @@
 	import Stepper from './Stepper.svelte'
 
 	let { ex, onclose }: { ex: Ex; onclose: () => void } = $props()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W, fromUnit, setLine, unit } = fmtFor(() => ex)
 	const m = getModel()
 	const step = stepOf(ex, m)
 
 	// valori di partenza: l'ultimo massimale, altrimenti l'ultima serie, altrimenti quattro passi
 	const last = ex.records[0] ?? null
 	const lastSet = ex.sets.find((s) => !s.isWarmup) ?? ex.sets[0] ?? null
-	let weight = $state(round2(toDisplay(last?.weight ?? lastSet?.weight ?? step * 4, m.settings.unit)))
+	let weight = $state(round2(toDisplay(last?.weight ?? lastSet?.weight ?? step * 4, ex.unit ?? m.settings.unit)))
 	let reps = $state(last?.reps ?? lastSet?.reps ?? 1)
 	let day = $state(toDateInput(Date.now()))
 	let note = $state('')
@@ -25,9 +27,9 @@
 
 	const kg = $derived(fromUnit(weight))
 	// il server accetta 0,01-2000 kg per un massimale: il tetto si calcola in kg, poi si mostra nell'unità scelta
-	const maxShown = Math.floor(toDisplay(2000, m.settings.unit) * 100) / 100
+	const maxShown = Math.floor(toDisplay(2000, ex.unit ?? m.settings.unit) * 100) / 100
 	const best = $derived(arm ? ex.armBest : ex.best)
-	const isNew = $derived(beats(kg, reps, best))
+	const isNew = $derived(beatsFor(ex.measure, { weight: kg, reps }, best))
 	const est = $derived(oneRepMax(kg, reps))
 
 	function save() {

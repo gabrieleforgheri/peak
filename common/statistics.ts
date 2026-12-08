@@ -11,7 +11,7 @@
 import { MUSCLE_GROUPS, type MuscleGroup } from './docs.ts'
 import { oneRepMax, round2, type Measure } from './domain.ts'
 import { isMuscle, MUSCLE_INFO } from './muscle-info.ts'
-import { setsByMuscle, workoutVolume } from './stats.ts'
+import { setVolume, setsByMuscle, workoutVolume } from './stats.ts'
 
 export const DAY_MS = 86_400_000
 
@@ -123,24 +123,34 @@ export function progressMetric(measure: Measure | undefined, s: { weight: number
   }
 }
 
-export function digestWorkout(w: StatsWorkoutIn, lk: StatsLookup): WorkoutDigest {
+/**
+ * `warmupCounts` (impostazione `warmupInStats`): il riscaldamento entra nel volume, nelle ripetizioni e nel numero di serie (per muscolo, per gruppo
+ * e per esercizio) dei grafici. Mai nel «miglior valore» (`best`): i record, le medaglie, la serie di settimane e le classifiche non passano da qui.
+ * Il volume del riscaldamento e' peso x ripetizioni; `volume` dato da chi chiama e' solo quello delle serie vere.
+ */
+export function digestWorkout(w: StatsWorkoutIn, lk: StatsLookup, warmupCounts = false): WorkoutDigest {
   const working = w.sets.filter((s) => !s.isWarmup)
-  const muscles = setsByMuscle(working.flatMap((s) => (s.exercise ? [{ muscles: lk.musclesOf(s.exercise), isWarmup: false }] : [])))
+  const counted = warmupCounts ? w.sets : working
+  const muscles = setsByMuscle(counted.flatMap((s) => (s.exercise ? [{ muscles: lk.musclesOf(s.exercise), isWarmup: false }] : [])))
   const groups: Record<string, number> = {}
   const exercises: Record<string, { sets: number; best: number }> = {}
-  for (const s of working) {
+  for (const s of counted) {
     if (!s.exercise) continue
     const ms = lk.musclesOf(s.exercise)
     const known = [...new Set(ms)].filter(isMuscle)
     if (known.length) for (const m of known) groups[MUSCLE_INFO[m].group] = (groups[MUSCLE_INFO[m].group] ?? 0) + (m === ms[0] ? 1 : 0.5)
     else { const g = lk.groupOf(s.exercise); if (g) groups[g] = (groups[g] ?? 0) + 1 }
+    if (s.isWarmup) continue
     const e = exercises[s.exercise] ?? (exercises[s.exercise] = { sets: 0, best: 0 })
     e.sets++
     e.best = Math.max(e.best, round2(progressMetric(lk.measureOf(s.exercise), s)))
   }
+  // il riscaldamento di un esercizio fatto conta nelle sue serie; un esercizio con solo riscaldamento non compare
+  if (warmupCounts) for (const s of w.sets) if (s.isWarmup && s.exercise && exercises[s.exercise]) exercises[s.exercise]!.sets++
+  const warmupVolume = warmupCounts ? w.sets.reduce((v, s) => v + (s.isWarmup ? setVolume(s) : 0), 0) : 0
   return {
-    id: w.id, date: w.date, day: dayKey(w.date), seconds: Math.max(0, w.seconds), volume: w.volume ?? workoutVolume(w),
-    reps: working.reduce((n, s) => n + s.reps, 0), sets: working.length, muscles, groups, exercises,
+    id: w.id, date: w.date, day: dayKey(w.date), seconds: Math.max(0, w.seconds), volume: (w.volume ?? workoutVolume(w)) + warmupVolume,
+    reps: counted.reduce((n, s) => n + s.reps, 0), sets: counted.length, muscles, groups, exercises,
   }
 }
 

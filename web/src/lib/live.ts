@@ -11,9 +11,10 @@ import {
   type Field, type PrevSet, type TickRef, type TRow,
 } from '@common/session.ts'
 import { deleteSet, patchExercise, saveTemplate, setPlan, todayItems } from './actions.ts'
-import { fromUnit, toUnit } from './fmt.ts'
+import { liveRecords, type RecordKind } from '@common/live-records.ts'
+import { fromUnit, toUnit, unitOf } from './fmt.ts'
 import { batch, getModel, put, rows } from './store.svelte.ts'
-import type { Ex, Wk } from './types.ts'
+import type { Ex, SetItem, Wk } from './types.ts'
 
 const now = () => isoSec(Date.now())
 const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
@@ -38,6 +39,21 @@ export function lastArm(wk: Wk, ex: Ex): boolean {
 export const previousRowsFor = (prev: PrevSet[], trows: TRow[], arm: boolean) =>
 	previousRows(prev, trows.map((r) => ({ warmup: rowType(r) === 'warmup', arm: r.set ? r.set.singleArm === true : arm })))
 
+// ---- record in diretta (1.15) ---------------------------------------------------------------------------------------------
+
+/**
+ * I tipi di record che una serie fatta batte rispetto a tutto quello che c'era prima (common/live-records.ts): le altre serie dello
+ * stesso macchinario e della stessa linea (a due arti o a uno), e i massimali scritti a mano. Si calcola, non si salva; la prima volta
+ * che si fa un esercizio non c'e' niente da festeggiare (il massimale resta comunque nello storico).
+ */
+export function recordsOfSet(ex: Ex, set: SetItem): RecordKind[] {
+	if (set.isWarmup || set.noRecord) return []
+	const arm = ex.limbs === 'either' && set.singleArm
+	const before = ex.sets.filter((s) => s.uuid !== set.uuid && !s.isWarmup && !s.noRecord && s.createdAt <= set.createdAt && (ex.limbs !== 'either' || s.singleArm === arm))
+	const manual = (arm ? ex.armRecords : ex.records).filter((r) => !r.isAuto && r.date <= set.createdAt)
+	return liveRecords(ex.measure, set, [...before, ...manual])
+}
+
 // ---- come si legge il peso ------------------------------------------------------------------------------------------------
 
 /**
@@ -45,15 +61,16 @@ export const previousRowsFor = (prev: PrevSet[], trows: TRow[], arm: boolean) =>
  * salva sempre il totale in kg. `toField` e `toKg` sono nell'unità scelta (come AddSetSheet).
  */
 export function weightCodec(ex: Ex) {
+	const u = unitOf(ex)
 	const barKg = ex.barWeight ?? defaultBarWeightFor(ex.glyphName ?? suggestedGlyph(ex.name, ex.muscleGroup), ex.name)
-	const bar = toUnit(barKg)
+	const bar = toUnit(barKg, u)
 	const side = ex.perSide === true
 	const rel = !side && ex.weightDisplay === 'relative' && bar > 0
 	const mode: 'total' | 'side' | 'rel' = side ? 'side' : rel ? 'rel' : 'total'
 	return {
-		mode, bar,
-		toField: (kg: number): number => { const u = toUnit(kg); return side ? Math.max(0, round2((u - bar) / 2)) : rel ? Math.max(0, round2(u - bar)) : u },
-		toKg: (v: number): number => fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v),
+		mode, bar, unit: u,
+		toField: (kg: number): number => { const v = toUnit(kg, u); return side ? Math.max(0, round2((v - bar) / 2)) : rel ? Math.max(0, round2(v - bar)) : v },
+		toKg: (v: number): number => fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v, u),
 	}
 }
 
@@ -213,6 +230,29 @@ export function setRpe(wkId: string, exercise: string, rowId: string, rpe: numbe
 	if (set) { const r = rows.get(`set:${set.uuid}`); if (r && !r.deleted) put('set', set.uuid, { ...(r.data as SetDoc), rpe }); return }
 	const id = materialize(wkId, exercise, rowId)
 	if (id) savePendingRpe(id, rpe)
+}
+
+// ---- riscaldamento inserito in un colpo (1.10) -------------------------------------------------------------------------------
+
+/** Il carico di arrivo proposto: il peso della prima riga di lavoro (fatta o prevista), altrimenti l'ultima volta, altrimenti il massimale. In kg, null se non c'e' niente. */
+export function warmupTarget(wk: Wk, ex: Ex): number | null {
+	const c = ctx(wk.uuid, ex.uuid)
+	const first = c?.trows.find((r) => rowType(r) !== 'warmup')
+	const own = first ? (first.set ? first.set.weight : first.row?.weight ?? null) : null
+	if (own && own > 0) return own
+	const last = previousOf(wk, ex).find((s) => !s.isWarmup)
+	return last && last.weight > 0 ? last.weight : ex.best && ex.best.weight > 0 ? ex.best.weight : null
+}
+
+/** Mette le serie di riscaldamento (peso in kg, ripetizioni) in cima alla tabella dell'esercizio; in un allenamento concluso no. Dice quante ne ha messe. */
+export function insertWarmup(wkId: string, exercise: string, steps: { weight: number; reps: number }[]): number {
+	const c = ctx(wkId, exercise)
+	if (!c || !c.wk.isActive) return 0
+	const base = c.item.rows ? c.item.rows : convertRows(c.item, c.sets)
+	const add: PlanRow[] = steps.slice(0, Math.max(0, MAX_ROWS - base.length)).map((s) => ({ id: newUuid(), type: 'warmup', weight: s.weight, repsMin: s.reps, repsMax: s.reps }))
+	if (!add.length) return 0
+	savePlan(c.wk, c.items, exercise, withRows(c.item, [...add, ...base]))
+	return add.length
 }
 
 // ---- aggiungere e togliere righe ---------------------------------------------------------------------------------------------

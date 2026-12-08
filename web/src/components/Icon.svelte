@@ -23,6 +23,8 @@
 		edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
 		camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="4"/>',
 		timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>',
+		play: '<path d="M7 4l13 8-13 8z"/>',
+		pause: '<path d="M8 5v14M16 5v14"/>',
 		flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-6 1-9z"/>',
 		repeat: '<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>',
 		up: '<path d="M6 15l6-6 6 6"/>',

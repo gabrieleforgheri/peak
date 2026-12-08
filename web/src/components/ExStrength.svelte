@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { bestOneRm, LEVELS, strengthLevel, type ExSet, type Level, type ManualMax, type StrengthTable } from '@common/exercise-stats.ts'
 	import strength from '@common/strength.json'
-	import { W } from '../lib/fmt.ts'
+	import { fmtFor } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
 	import type { Ex, Model } from '../lib/types.ts'
@@ -9,6 +9,8 @@
 
 	/** Il livello di forza (2.6): solo panca, squat e stacco con bilanciere. Indicativo: soglie nostre, in multipli del peso corporeo. */
 	let { ex, m, sets, manual }: { ex: Ex; m: Model; sets: ExSet[]; manual: ManualMax[] } = $props()
+	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
+	const { W } = fmtFor(() => ex)
 
 	const table = strength as unknown as StrengthTable
 	const HINT_KEY = 'peak-strength-hint'

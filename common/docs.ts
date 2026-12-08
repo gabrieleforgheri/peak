@@ -2,7 +2,7 @@
 // Solo sintassi cancellabile: gira sia nel server (Node, type stripping) sia nel client (Vite).
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
-import { LIMBS, MEASURES, type Limbs, type Measure } from './domain.ts'
+import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure, type Unit } from './domain.ts'
 import { PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramGoal, type ProgramLevel } from './programs.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
@@ -94,6 +94,8 @@ export interface ExerciseDoc {
   measure?: Measure
   /** Timer di recupero spento per questo macchinario (`restSeconds` 0 continua a voler dire «quello generale»). Assente = acceso. */
   restOff?: true
+  /** Unita' solo per questo macchinario (1.17); assente = quella generale. I pesi restano sempre in kg. */
+  unit?: Unit
   /** L'attrezzo, solo per gli esercizi personalizzati (quelli del catalogo hanno il loro). Assente = non detto. */
   equipment?: Equipment
 }
@@ -138,6 +140,8 @@ export interface WorkoutDoc {
   photos?: string[]
   /** Chi lo vede oltre a te: assente = solo tu (valore di base, non si scrive mai; i vecchi allenamenti restano privati). */
   visibility?: Visibility
+  /** Secondi di pausa già chiusi (0..172800) e, solo finché è in pausa, da quando. Assenti = nessuna pausa. La durata: `workoutSeconds` in stats.ts. */
+  paused?: number; pausedAt?: string
 }
 export const VISIBILITIES = ['friends'] as const
 export type Visibility = (typeof VISIBILITIES)[number]
@@ -224,6 +228,16 @@ export const SETTING_DEFAULTS = {
   defaultVisibility: '',
   /** Gli amici (username) di cui non vuoi notifiche di mi piace o commenti. */
   mutedFriends: [] as string[],
+  /** I passi del riscaldamento inserito in un colpo (1.10): percentuale del carico di arrivo (0 = sbarra vuota) e ripetizioni; di base 40, 60 e 80 %. */
+  warmupSteps: DEFAULT_WARMUP_STEPS.map((s) => ({ ...s })),
+  /** Le sbarre su misura (EZ, corta, trap bar...) per il calcolatore dischi (1.11); [] = solo quelle che l'app conosce (la sbarra del macchinario). Al massimo 12. */
+  bars: [] as { id: string; name: string; weight: number }[],
+  /** Lo schermo resta acceso durante l'allenamento (dove il browser lo permette). */
+  keepAwake: false,
+  /** Il riscaldamento conta nel volume e nel numero di serie dei grafici (mai nei record, nelle medaglie, nella serie di settimane, nelle classifiche). */
+  warmupInStats: false,
+  /** Volumi 0..100 (`common/sound.ts`): quelli di base danno esattamente i suoni di prima. */
+  timerVolume: 100, checkVolume: 80, recordVolume: 80,
   /** L'allenatore automatico (fase 10): null = non l'hai mai usato. */
   coach: null as CoachSetting | null,
   /** «Non proporre più»: id del catalogo che l'allenatore non deve più suggerire (al massimo 300). */
@@ -250,7 +264,7 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'lengthUnit': return v === 'cm' || v === 'in' ? v : undefined
     case 'accent': return (ACCENTS as readonly unknown[]).includes(v) ? v : undefined
     case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
-    case 'rpeEnabled': case 'supersetScroll':
+    case 'rpeEnabled': case 'supersetScroll': case 'keepAwake': case 'warmupInStats':
       return typeof v === 'boolean' ? v : undefined
     case 'defaultVisibility': return v === '' || v === 'me' || v === 'friends' ? v : undefined
     case 'mutedFriends': {
@@ -260,6 +274,7 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'previousFrom': return v === 'any' || v === 'template' ? v : undefined
     case 'restSeconds': return int(v, 15, 600) ?? undefined
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
+    case 'timerVolume': case 'checkVolume': case 'recordVolume': return int(v, 0, 100) ?? undefined
     case 'activeProgram': return v === '' || (typeof v === 'string' && normUuid(v) !== null) ? v : undefined
     case 'language': return v === '' || v === 'it' || v === 'en' ? v : undefined
     case 'weekStart': return v === 'mon' || v === 'sun' || v === 'sat' ? v : undefined
@@ -272,6 +287,22 @@ function cleanSetting(key: string, v: unknown): unknown {
       return [...new Set(v as string[])]
     case 'tourSeen': return int(v, 1, 10) ?? undefined
     case 'repRangeMin': case 'repRangeMax': return int(v, 1, 30) ?? undefined
+    case 'warmupSteps':
+      return Array.isArray(v) && v.length <= MAX_WARMUP_STEPS && v.every((x) => typeof x === 'object' && x !== null && int((x as Record<string, unknown>).percent, 0, 100) !== null && int((x as Record<string, unknown>).reps, 1, 50) !== null)
+        ? v.map((x: { percent: number; reps: number }) => ({ percent: x.percent, reps: x.reps })) : undefined
+    case 'bars': {
+      if (!Array.isArray(v) || v.length > 12) return undefined
+      const out: { id: string; name: string; weight: number }[] = []
+      for (const b of v) {
+        const o = b as Record<string, unknown>
+        const id = typeof o === 'object' && o !== null ? str(o.id, 64, 1) : null
+        const name = typeof o === 'object' && o !== null ? str(o.name, 30, 1) : null
+        const weight = typeof o === 'object' && o !== null ? num(o.weight, 0, 200) : null
+        if (id === null || name === null || weight === null || !name.trim() || out.some((x) => x.id === id)) return undefined
+        out.push({ id, name, weight })
+      }
+      return out
+    }
     case 'availablePlates':
       return Array.isArray(v) && v.length <= 20 && v.every((p) => num(p, 0.01, 100) !== null) ? v : undefined
     default: return undefined
@@ -426,6 +457,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
           photo: photo as string, photoOffset, isUnilateral: o.isUnilateral === true, restSeconds,
           catalog: catalog as string, hidden: o.hidden === true, custom: o.custom === true,
           muscles, view: view as ExerciseDoc['view'], barWeight, weightDisplay, plateLoaded, perSide, ...(limbs ? { limbs } : {}), ...(measure ? { measure } : {}), ...(o.restOff === true ? { restOff: true as const } : {}), ...(equipment ? { equipment } : {}),
+          ...(o.unit === 'kg' || o.unit === 'lb' ? { unit: o.unit as Unit } : {}),
         },
       }
     }
@@ -463,10 +495,15 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
         if (!Array.isArray(o.photos) || o.photos.length > MAX_WORKOUT_PHOTOS || !o.photos.every((p) => typeof p === 'string' && /^[0-9a-f]{64}$/.test(p))) return fail('photos')
         photos = [...new Set(o.photos as string[])]
       }
+      const paused = o.paused == null ? undefined : int(o.paused, 0, 172_800)
+      const pausedAt = o.pausedAt == null ? undefined : parseIso(o.pausedAt)
+      if (paused === null) return fail('paused')
+      if (pausedAt === null) return fail('pausedAt')
       return {
         data: {
           date: isoSec(date), endedAt: endedAt === null ? null : isoSec(endedAt), note, name, focus, template, plan,
           ...(photos?.length ? { photos } : {}), ...(o.visibility === 'friends' ? { visibility: 'friends' as const } : {}),
+          ...(paused ? { paused } : {}), ...(pausedAt !== undefined ? { pausedAt: isoSec(pausedAt) } : {}),
         },
       }
     }

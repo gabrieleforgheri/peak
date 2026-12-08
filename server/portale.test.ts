@@ -53,6 +53,19 @@ test('summarize: ultimo allenamento, numeri dei 30 giorni, ultimi record', () =>
   assert.deepEqual(summarize([]), { unita: 'kg', ultimo: null, trentaGiorni: { sessioni: 0, volumeKg: 0, record: 0, settimane: 0 }, ultimiRecord: [] })
 })
 
+test('summarize: un record a durata porta i secondi (non 0 kg x 0), uno a peso resta come prima', () => {
+  const u = app.store.upsertUser('dur', 'dur@x.it', 'dur', 'dur')
+  const ex = newUuid(), w = newUuid(), now = Date.now()
+  app.store.applyPlan(u.id, { photos: new Map(), del: [], put: [
+    { kind: 'exercise', uuid: ex, data: { name: 'Plank', muscleGroup: 'core', notes: '', incrementStep: 1, sortIndex: 0, isArchived: false, createdAt: isoSec(now - 90 * DAY), glyph: '', photo: '', photoOffset: 0, isUnilateral: false, restSeconds: 0, catalog: '', hidden: false, custom: false, muscles: [], view: '', barWeight: 0, weightDisplay: 'absolute', plateLoaded: false, perSide: false, measure: 'duration' } },
+    { kind: 'workout', uuid: w, data: { date: isoSec(now - DAY), endedAt: isoSec(now - DAY + 600_000), note: '', name: 'Core', focus: '', template: '', plan: [] } },
+    { kind: 'set', uuid: newUuid(), data: { workout: w, exercise: ex, weight: 0, reps: 0, seconds: 90, rpe: null, isWarmup: false, order: 0, createdAt: isoSec(now - DAY + 300_000), noRecord: false, singleArm: false } },
+  ] }, now)
+  assert.deepEqual(summarize(app.store.live(u.id)).ultimiRecord.map((r) => [r.esercizio, r.pesoKg, r.rip, r.secondi]), [['Plank', 0, 0, 90]])
+  assert.ok(!('secondi' in seedSummary().ultimiRecord[0]))
+})
+const seedSummary = () => summarize(app.store.live(seed('sum2', 'sum2@x.it').id))
+
 test('portale: token obbligatorio, utente cercato per sub e poi per email, mai creato', async () => {
   seed('por', 'Por@X.it')
   assert.equal((await fetch(base + '/portale/riepilogo?sub=por')).status, 401)

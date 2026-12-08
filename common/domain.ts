@@ -96,8 +96,6 @@ export function bestOf<T extends Perf & { date: number }>(records: T[], measure?
 
 // ---- riscaldamento -----------------------------------------------------------------------------
 
-export const WARMUP_RAMP: readonly (readonly [number, number])[] = [[0.4, 10], [0.6, 6], [0.8, 3]]
-
 const roundHalfAway = (x: number): number => (x < 0 ? -Math.round(-x) : Math.round(x))
 
 /** Il peso della griglia `anchor − n·step` più vicino a `weight`, mai ≤ 0. */
@@ -187,16 +185,35 @@ export function switchArm(
 
 export interface WarmupStep { percent: number; reps: number; weight: number }
 
-export function warmupPlan(base: number | null | undefined, step: number): WarmupStep[] {
+/** Un passo del riscaldamento come lo scrive l'utente (impostazione `warmupSteps`): percentuale 0..100 del carico di arrivo (0 = la sbarra vuota) e ripetizioni. */
+export interface WarmupSetting { percent: number; reps: number }
+/** I passi di sempre: 40, 60 e 80 %. */
+export const DEFAULT_WARMUP_STEPS: readonly WarmupSetting[] = [{ percent: 40, reps: 10 }, { percent: 60, reps: 6 }, { percent: 80, reps: 3 }]
+export const MAX_WARMUP_STEPS = 8
+
+/** Il riscaldamento ha senso dove il peso e' il carico: peso x ripetizioni e zavorra. Per gli altri tipi di misura non si propone. */
+export const hasWarmup = (measure: Measure | undefined): boolean => measure === undefined || measure === 'weighted'
+
+/**
+ * Il riscaldamento per arrivare a `base`: per ogni passo il peso della griglia del macchinario (`nearest`, ancorata a `base`) vicino alla percentuale,
+ * senza doppioni e sempre sotto il carico di arrivo. Con una sbarra (`bar` > 0) non si scende sotto la sbarra, e lo 0 % e' la sbarra vuota.
+ * `steps` assente = i passi di sempre. Pesi nell'unita' di `base`. Fixture: fixtures/warmup.json.
+ */
+export function warmupPlan(base: number | null | undefined, step: number, steps: readonly WarmupSetting[] = DEFAULT_WARMUP_STEPS, bar = 0): WarmupStep[] {
   if (!base || !(base > 0)) return []
-  // con basi piccole e passi grandi i pesi si ripetono o arrivano al carico vero: quelli non servono come riscaldamento
   const out: WarmupStep[] = []
-  for (const [percent, reps] of WARMUP_RAMP) {
-    const weight = nearest(base * percent, base, step)
-    if (weight < base && !out.some((s) => s.weight === weight)) out.push({ percent, reps, weight })
+  for (const { percent, reps } of steps) {
+    let weight = percent > 0 ? nearest(base * percent / 100, base, step) : bar
+    if (bar > 0 && weight < bar) weight = bar
+    // con basi piccole e passi grandi i pesi si ripetono o arrivano al carico vero: quelli non servono come riscaldamento
+    if (weight > 0 && weight < base && !out.some((s) => s.weight === weight)) out.push({ percent: percent / 100, reps, weight })
   }
   return out
 }
+
+/** Come `warmupPlan`, ma vuoto per i tipi di misura senza riscaldamento. */
+export const warmupPlanFor = (measure: Measure | undefined, base: number | null | undefined, step: number, steps?: readonly WarmupSetting[], bar = 0): WarmupStep[] =>
+  hasWarmup(measure) ? warmupPlan(base, step, steps, bar) : []
 
 // ---- doppia progressione -----------------------------------------------------------------------------
 
@@ -265,6 +282,45 @@ export function loadPlates(total: number, bar: number, plates: number[]): PlateL
     perSide = bestPlates
   }
   return { perSide, leftover: remaining < 0.0001 ? 0 : Math.round(remaining * 100) / 100 }
+}
+
+export interface LoadableNear {
+  /** Il carico totale piu' vicino che si puo' montare con questi dischi (a pari distanza il piu' basso). */
+  nearest: number
+  /** Il piu' alto montabile che non supera `total`, e il piu' basso che non scende sotto (null = nessun disco abbastanza grande). */
+  below: number
+  above: number | null
+  exact: boolean
+}
+
+/**
+ * Quando il peso esatto non si puo' caricare (dischi su misura, sbarra diversa): i due carichi totali montabili piu' vicini e quale dei due e' piu' vicino.
+ * Si cercano le somme per lato con al massimo 6 dischi per taglia (come `loadPlates`). Sotto la sbarra non si scende. Pesi nell'unita' di `total`.
+ * Fixture: fixtures/plates.json.
+ */
+export function nearestLoadable(total: number, bar: number, plates: readonly number[]): LoadableNear {
+  const cents = (x: number) => Math.round(x * 100)
+  const start = cents(Math.max(0, (total - bar) / 2))
+  const sizes = [...new Set(plates.map(cents))].filter((p) => p > 0)
+  const cap = start + (sizes.length ? Math.min(...sizes) : 0)
+  let sums = new Set<number>([0])
+  for (const p of sizes) {
+    const next = new Set<number>(sums)
+    for (const s of sums) for (let k = 1; k <= 6 && s + k * p <= cap; k++) next.add(s + k * p)
+    sums = next
+  }
+  let low = 0
+  let high: number | null = null
+  for (const s of sums) {
+    if (s <= start && s > low) low = s
+    if (s >= start && (high === null || s < high)) high = s
+  }
+  const totalOf = (perSide: number) => round2(bar + (2 * perSide) / 100)
+  const below = totalOf(low)
+  const above = high === null ? null : totalOf(high)
+  const exact = low === start && total >= bar - 0.005
+  const nearest = above !== null && above - total < total - below ? above : below
+  return { nearest, below, above, exact }
 }
 
 export type PlateMode = { bar: true } | { bar: false } | null
