@@ -37,6 +37,8 @@ export interface Opzioni {
   /** Crea la cartella della versione se manca (di norma `git worktree add --detach`). */
   preparaSlot?: (slot: Slot, dir: string) => Promise<void>
   log?: (riga: string) => void
+  /** Una volta, quando la versione attiva risponde: il commit di ciascuna (serve alla riga «Server avviato» che Wings cerca). */
+  attivaPronta?: (commit: Record<Slot, string>) => void
 }
 
 interface Info { commit: string; soggetto: string }
@@ -160,6 +162,13 @@ export function creaSmistatore(o: Opzioni) {
 
   const riavviaFiglio = async (f: Figlio) => { await fermaFiglio(f); f.consecutivi = 0; avviaFiglio(f) }
 
+  let annunciata = false
+  async function annuncia() {
+    annunciata = true
+    await Promise.all(SLOTS.map((s) => leggiInfo(figli[s])))
+    o.attivaPronta?.({ blu: figli.blu.info.commit || rilascio.commit.blu || 'sconosciuto', verde: figli.verde.info.commit || rilascio.commit.verde || 'sconosciuto' })
+  }
+
   /** Un figlio vivo ma non ancora in piedi: prova /api/health. Uno in piedi che non risponde 3 volte si segna giù. */
   function controllaSalute(f: Figlio) {
     if (!f.proc) return
@@ -168,6 +177,7 @@ export function creaSmistatore(o: Opzioni) {
       if (res.statusCode === 200) {
         f.falliti = 0
         if (!f.pronto) { f.pronto = true; f.readyAt = Date.now() }
+        if (f.slot === rilascio.attivo && !annunciata) void annuncia()
       } else falli(f)
     })
     req.on('error', () => falli(f))
@@ -366,8 +376,11 @@ export function creaSmistatore(o: Opzioni) {
     figli,
     /** Prepara le cartelle e avvia prima l'attiva, poi (a database pronto) la nuova. */
     async avvia() {
+      const pronte: Slot[] = []
       for (const s of [rilascio.attivo, nuovoDi(rilascio)]) {
-        try { await prepara(s, figli[s].dir) } catch (e) { log(`[${s}] cartella non preparata: ${(e as Error).message}`); continue }
+        try { await prepara(s, figli[s].dir); pronte.push(s) } catch (e) { log(`[${s}] cartella non preparata: ${(e as Error).message}`) }
+      }
+      for (const s of pronte) {
         avviaFiglio(figli[s])
         // la seconda parte quando la prima ha creato schema e chiavi (o dopo 15 s)
         for (let i = 0; i < 30 && !figli[s].pronto; i++) await new Promise((r) => setTimeout(r, 500))
@@ -386,8 +399,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (existsSync(join(ROOT, '.env'))) process.loadEnvFile(join(ROOT, '.env'))
   process.env.TZ ??= 'Europe/Rome'
   const dataDir = resolve(process.env.DATA_DIR ?? join(ROOT, 'data'))
-  const s = creaSmistatore({ root: ROOT, dataDir })
   const porta = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 3016)
+  const s = creaSmistatore({
+    root: ROOT, dataDir,
+    // La riga che Wings cerca per segnare il server come avviato, da sola e a inizio riga (le righe dei figli hanno il prefisso): non cambiarla.
+    attivaPronta: (c) => console.log(`Server avviato sulla porta ${porta} (blu ${c.blu}, verde ${c.verde})`),
+  })
   s.server.listen(porta, '0.0.0.0', () => console.log(`Smistatore in ascolto sulla porta ${porta}`))
   const portaPortale = Number(process.env.PORTAL_PORT ?? 3017)
   s.portal?.listen(portaPortale, '0.0.0.0', () => console.log(`Portale per yG sulla porta ${portaPortale}`))

@@ -22,7 +22,7 @@ Rotte (ordine in `route()`: `/auth/*`, poi `/api/*`, poi statici):
 - Gli amici vedono solo `sharedView` (esercizi visibili, schede non nascoste, niente pesi di allenamento); ogni rotta amici controlla `areFriends`.
 - Push: solo endpoint https dei servizi in lista (`ALLOWED` in `push.ts`), mai indirizzi scelti dall'utente; l'avviso si programma al massimo 1 ora avanti.
 - `summarize` e l'export usano le stesse regole dell'app (`common/records.ts`, `common/stats.ts`).
-- La riga stampata `Server avviato` e' quella che Wings cerca: non cambiarla.
+- La riga stampata `Server avviato` e' quella che Wings cerca: non cambiarla. Con lo smistatore la stampa lui stesso, da sola e a inizio riga, una volta quando la versione attiva risponde: `Server avviato sulla porta 3016 (blu <commit>, verde <commit>)`; le righe dei figli, con il prefisso `[blu]`/`[verde]`, restano in piu'.
 - Il portale non crea mai utenti (404) e non scollega nessuno con un elenco email vuoto.
 
 ## Side Effects

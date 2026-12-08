@@ -146,6 +146,23 @@ test('il portale per yG passa sempre dall\'attiva, anche se la nuova ha utenti',
   } finally { x.portal!.close(); await x.ferma() }
 })
 
+test('attivaPronta: una volta sola, quando l\'attiva risponde (la riga «Server avviato» che Wings cerca)', async () => {
+  const visti: Record<string, string>[] = []
+  const x = creaSmistatore({
+    root: dir, dataDir: join(dir, 'data4'), portaBase: 30000 + Math.floor(Math.random() * 9000), env: {},
+    slotDir: (n) => join(dir, 'q-' + n), comando: () => ({ cmd: process.execPath, args: ['-e', FINTO] }),
+    preparaSlot: async (_n, d) => { mkdirSync(d, { recursive: true }) }, log: () => {}, attivaPronta: (c) => { visti.push(c) },
+  })
+  try {
+    assert.equal(visti.length, 0)
+    await x.avvia()
+    await until(() => x.figli.blu.pronto && x.figli.verde.pronto)
+    await wait(2500) // qualche giro di controllo in piu': l'annuncio resta uno
+    assert.equal(visti.length, 1)
+    assert.deepEqual(Object.keys(visti[0]).sort(), ['blu', 'verde'])
+  } finally { await x.ferma() }
+})
+
 test('/api/rilascio non esiste senza PEAK_ADMIN', async () => {
   const x = creaSmistatore({ root: dir, dataDir: join(dir, 'data'), env: {}, log: () => {} })
   await new Promise<void>((ok) => x.server.listen(0, '127.0.0.1', ok))
