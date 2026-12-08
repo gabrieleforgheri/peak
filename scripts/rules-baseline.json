@@ -49,7 +49,7 @@
     "Peak/Features/Friends/InviteSheet.swift": 1,
     "Peak/Features/Maxes/CatalogPickerSheet.swift": 2,
     "Peak/Features/Maxes/EditMaxSheet.swift": 2,
-    "Peak/Features/Maxes/ExerciseDetailView.swift": 9,
+    "Peak/Features/Maxes/ExerciseDetailView.swift": 5,
     "Peak/Features/Maxes/ExerciseEditorView.swift": 13,
     "Peak/Features/Maxes/MaxesListView.swift": 11,
     "Peak/Features/Progress/BodyWeightCard.swift": 6,

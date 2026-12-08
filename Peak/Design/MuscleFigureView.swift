@@ -12,6 +12,8 @@ struct MuscleFigureView: View {
     var box: CGRect? = nil
     /// Con un gesto, si toccano i muscoli (per il macchinario personalizzato).
     var onTap: ((MuscleId) -> Void)? = nil
+    /// I muscoli secondari: colorati a metà, il principale resta pieno (pagina dell'esercizio, «Come si fa»).
+    var secondary: Set<MuscleId> = []
 
     var body: some View {
         let side = view ?? anatomyView(for: muscles)
@@ -22,9 +24,9 @@ struct MuscleFigureView: View {
                 if let muscle = piece.muscle {
                     let on = hot.contains(muscle)
                     let shape = FigurePath(path: piece.path, box: box)
-                        .fill(on ? muscle.group.tint : Color(red: 0.29, green: 0.31, blue: 0.35).opacity(0.55))
+                        .fill(on ? muscle.group.tint.opacity(secondary.contains(muscle) ? 0.5 : 1) : Color(red: 0.29, green: 0.31, blue: 0.35).opacity(0.55))
                         .overlay(FigurePath(path: piece.path, box: box).fill(sheen).allowsHitTesting(false))
-                        .shadow(color: on ? muscle.group.tint.opacity(0.7) : .clear, radius: 9)
+                        .shadow(color: on ? muscle.group.tint.opacity(secondary.contains(muscle) ? 0.3 : 0.7) : .clear, radius: 9)
                         .overlay(FigurePath(path: piece.path, box: box).stroke(Color(red: 0.11, green: 0.12, blue: 0.14), lineWidth: 1))
                     // il gesto solo se serve: ogni figura ne avrebbe una cinquantina
                     if let onTap {

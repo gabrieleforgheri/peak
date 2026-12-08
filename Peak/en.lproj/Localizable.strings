@@ -999,3 +999,10 @@
 "Per gamba" = "Per leg";
 "Per braccio" = "Per arm";
 "a due" = "with two";
+
+/* Pagina dell'esercizio (HEVY fase 2) */
+"Apre l'allenamento" = "Opens the workout";
+"%@ rip: %@" = "%@ reps: %@";
+"Non indicato" = "Not specified";
+"Servono solo al livello di forza. Restano privati: non li vede nessun amico." = "They are only used for the strength level. They stay private: no friend can see them.";
+"Fatto" = "Done";

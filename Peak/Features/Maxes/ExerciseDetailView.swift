@@ -9,46 +9,35 @@ struct ExerciseDetailView: View {
 
     let exercise: Exercise
 
-    typealias ChartRange = Massimali.ChartRange
+    @Query private var weights: [BodyWeightEntry]
+
+    /// Le tre schede in alto (HEVY fase 2): andamento e record, un allenamento per card, come si fa.
+    private enum Tab: String, CaseIterable, Identifiable {
+        case summary = "Riepilogo", history = "Storico", howTo = "Come si fa"
+        var id: String { rawValue }
+    }
+
+    private struct PageKey: Hashable { var oneLimb: Bool; var sets: Int; var records: Int; var saves: Int }
 
     @State private var showingNewRecord = false
     @State private var showingEditor = false
     @State private var showingMuscleDetail = false
-    @State private var range: ChartRange = .all
-
-    private var availableRanges: [ChartRange] {
-        guard let earliest = records.map(\.date).min() else { return [.all] }
-        let spanDays = max(0, Date().timeIntervalSince(earliest) / 86_400)
-        return ChartRange.available(forSpanDays: spanDays)
-    }
+    @State private var tab: Tab = .summary
+    /// Dove il macchinario si fa nei due modi: la linea a un arto è separata.
+    @State private var oneLimb = false
+    @State private var page = ExercisePageData.empty
+    @State private var workouts: [String: Workout] = [:]
+    @State private var saves = 0
 
     private var tint: Color { exercise.muscleGroup.tint }
 
     private var records: [MaxRecord] { exercise.recordsByDateDesc }
 
-    private var chartPoints: [ChartPoint] {
-        let activeRange = availableRanges.contains(range) ? range : (availableRanges.first ?? .all)
-        let cutoff = activeRange.days.map { Date().addingTimeInterval(-$0 * 86_400) }
-        return records
-            .filter { cutoff == nil || $0.date >= cutoff! }
-            .sorted { $0.date < $1.date }
-            .enumerated()
-            .map { index, record in
-                ChartPoint(
-                    index: index,
-                    date: record.date,
-                    value: settings.unit.fromKilograms(record.weight),
-                    isEstimated: record.isEstimated
-                )
-            }
-    }
+    private var hasArmLine: Bool { exercise.limbs == .either && (!exercise.singleArmRecords.isEmpty || exercise.setList.contains { $0.isOneLimbLine }) }
+    private var line: Bool { hasArmLine && oneLimb }
+    private var bodyKg: Double { weights.max { $0.date < $1.date }?.weight ?? 0 }
 
     private var warmupPlan: [Warmup.Step] { exercise.warmupPlan(unit: settings.unit) }
-
-    /// Le serie eseguite in allenamento su questo macchinario, dalla più recente.
-    private var recentSets: [WorkoutSet] {
-        exercise.setList.sorted { $0.createdAt > $1.createdAt }
-    }
 
     @State private var board: [BoardRow]?
 
@@ -81,44 +70,28 @@ struct ExerciseDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                heroCard.appear(0)
-                if settings.progressionEnabled, let next = exercise.progression(range: settings.repRange, unit: settings.unit) {
-                    GlassCard(padding: 16) {
-                        HStack {
-                            SectionHeader(title: "Prossima volta")
-                            Spacer()
-                            Text(Fmt.setLine(weight: next.weight, reps: next.reps, unit: settings.unit))
-                                .font(Theme.rounded(17, .bold))
-                                .foregroundStyle(tint)
-                        }
-                    }
-                    .appear(1)
+            VStack(spacing: Theme.Space.m) {
+                Picker("Scheda", selection: $tab) {
+                    ForEach(Tab.allCases) { Text($0.rawValue).tag($0) }
                 }
-                leaderboardCard.appear(2)
-                if !warmupPlan.isEmpty { warmupCard.appear(3) }
-                if records.count >= 2 { chartCard.appear(4) }
-                if !records.isEmpty { recordsCard(title: "Storico massimali", records: records).appear(5) }
-                // una linea a parte, solo se ci sono massimali a un braccio
-                if exercise.limbs == .either, !exercise.singleArmRecords.isEmpty {
-                    VStack(spacing: 8) {
-                        recordsCard(title: exercise.worksLegs ? "Massimale a una gamba" : "Massimale a un braccio", records: exercise.singleArmRecordsByDateDesc)
-                        if let comparison = limbComparison {
-                            Text(comparison)
-                                .font(Theme.rounded(12, .medium))
-                                .foregroundStyle(Theme.textTertiary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 4)
-                        }
-                    }
-                    .appear(6)
+                .pickerStyle(.segmented)
+                switch tab {
+                case .summary: summary
+                case .history: ExerciseHistoryTab(exercise: exercise, tint: tint)
+                case .howTo: ExerciseHowToTab(exercise: exercise, tint: tint)
                 }
-                if !recentSets.isEmpty { setsCard.appear(7) }
-                if !exercise.notes.isEmpty { notesCard.appear(8) }
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 28)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.bottom, Theme.Space.xl)
         }
+        .task(id: PageKey(oneLimb: line, sets: exercise.setList.count, records: exercise.recordList.count, saves: saves)) {
+            // una volta per ogni cambio dei dati, fuori dal corpo della vista
+            let entries = exercise.statEntries(oneLimb: line), manual = exercise.statManual(oneLimb: line), measure = exercise.measure
+            workouts = exercise.workoutsByID
+            page = await Task.detached(priority: .userInitiated) { ExercisePageData.make(entries: entries, manual: manual, measure: measure) }.value
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in saves += 1 }
+        .navigationDestination(for: Workout.self) { WorkoutSessionView(workout: $0) }
         .screenBackground(settings.accentColor)
         .task(id: exercise.catalogID) {
             board = nil
@@ -146,6 +119,50 @@ struct ExerciseDetailView: View {
         }
         .sheet(isPresented: $showingMuscleDetail) {
             MuscleDetailSheet(exercise: exercise)
+        }
+    }
+
+    /// La scheda Riepilogo: massimale, grafico subito sotto, poi livello di forza, classifica, cosa fare e i record.
+    @ViewBuilder private var summary: some View {
+        heroCard.appear(0)
+        if hasArmLine {
+            Picker("Linea", selection: $oneLimb) {
+                Text(exercise.muscleGroup.side(.two)).tag(false)
+                Text(exercise.muscleGroup.side(.one)).tag(true)
+            }
+            .pickerStyle(.segmented)
+        }
+        ExerciseChartCard(exercise: exercise, data: page, workouts: workouts, tint: tint).appear(1)
+        StrengthLevelCard(exercise: exercise, oneRm: page.oneRm, bodyKg: bodyKg, tint: tint).appear(2)
+        leaderboardCard.appear(3)
+        if settings.progressionEnabled, let next = exercise.progression(range: settings.repRange, unit: settings.unit) {
+            GlassCard(padding: 16) {
+                HStack {
+                    SectionHeader(title: "Prossima volta")
+                    Spacer()
+                    Text(Fmt.setLine(weight: next.weight, reps: next.reps, unit: settings.unit))
+                        .font(Theme.Text.headline)
+                        .foregroundStyle(tint)
+                }
+            }
+            .appear(4)
+        }
+        if !warmupPlan.isEmpty { warmupCard.appear(5) }
+        ExerciseRecordsCard(exercise: exercise, data: page, workouts: workouts, oneLimb: line, tint: tint).appear(6)
+        if !records.isEmpty { recordsCard(title: "Storico massimali", records: records).appear(7) }
+        // una linea a parte, solo se ci sono massimali a un braccio
+        if exercise.limbs == .either, !exercise.singleArmRecords.isEmpty {
+            VStack(spacing: Theme.Space.s) {
+                recordsCard(title: exercise.worksLegs ? "Massimale a una gamba" : "Massimale a un braccio", records: exercise.singleArmRecordsByDateDesc)
+                if let comparison = limbComparison {
+                    Text(comparison)
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, Theme.Space.xs)
+                }
+            }
+            .appear(8)
         }
     }
 
@@ -303,110 +320,6 @@ struct ExerciseDetailView: View {
         }
     }
 
-    // MARK: - Grafico
-
-    private var chartCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    SectionHeader(title: "Andamento")
-                    Spacer()
-                }
-
-                if availableRanges.count > 1 {
-                    Picker("Intervallo", selection: $range) {
-                        ForEach(availableRanges) { Text(LocalizedStringKey($0.title)).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                if chartPoints.count >= 2 {
-                    Chart(chartPoints) { point in
-                        AreaMark(
-                            x: .value("Misurazione", Double(point.index)),
-                            y: .value("Carico", point.value)
-                        )
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [tint.opacity(0.35), tint.opacity(0.02)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .interpolationMethod(.monotone)
-
-                        LineMark(
-                            x: .value("Misurazione", Double(point.index)),
-                            y: .value("Carico", point.value)
-                        )
-                        .foregroundStyle(tint)
-                        .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
-                        .interpolationMethod(.monotone)
-
-                        PointMark(
-                            x: .value("Misurazione", Double(point.index)),
-                            y: .value("Carico", point.value)
-                        )
-                        .foregroundStyle(point.isEstimated ? tint.opacity(0.55) : tint)
-                        .symbolSize(point.isEstimated ? 28 : 55)
-                    }
-                    .drawIn()
-                    .chartXScale(domain: xDomain)
-                    .chartYScale(domain: yDomain)
-                    .chartYAxis {
-                        AxisMarks(position: .leading) { value in
-                            AxisGridLine().foregroundStyle(Theme.stroke)
-                            AxisValueLabel {
-                                if let number = value.as(Double.self) {
-                                    Text(number.formatted(.number.precision(.fractionLength(0))))
-                                        .font(Theme.rounded(10, .medium))
-                                        .foregroundStyle(Theme.textTertiary)
-                                }
-                            }
-                        }
-                    }
-                    .chartXAxis {
-                        AxisMarks(values: Stats.tickIndices(count: chartPoints.count).map(Double.init)) { value in
-                            AxisValueLabel {
-                                if let index = value.as(Double.self).map({ Int($0.rounded()) }), chartPoints.indices.contains(index) {
-                                    Text(Fmt.shortDate(chartPoints[index].date))
-                                        .font(Theme.rounded(10, .medium))
-                                        .foregroundStyle(Theme.textTertiary)
-                                }
-                            }
-                        }
-                    }
-                    .frame(height: 190)
-
-                    HStack(spacing: 14) {
-                        LegendDot(color: tint, label: "Registrato")
-                        LegendDot(color: tint.opacity(0.55), label: "Da allenamento")
-                    }
-                } else {
-                    Text("Dati non sufficienti per questo intervallo")
-                        .font(Theme.rounded(12, .medium))
-                        .foregroundStyle(Theme.textTertiary)
-                        .frame(maxWidth: .infinity, alignment: .center)
-                        .frame(height: 120)
-                }
-            }
-        }
-    }
-
-    /// Un quarto di passo di respiro ai lati: senza, l'etichetta dell'ultima
-    /// misurazione finisce mezza fuori dal riquadro.
-    private var xDomain: ClosedRange<Double> {
-        -0.5...(Double(Swift.max(chartPoints.count - 1, 1)) + 0.5)
-    }
-
-    private var yDomain: ClosedRange<Double> {
-        let values = chartPoints.map(\.value)
-        guard let min = values.min(), let max = values.max() else { return 0...100 }
-        if min == max { return (min * 0.9)...(max * 1.1 + 1) }
-        let padding = (max - min) * 0.18
-        return Swift.max(0, min - padding)...(max + padding)
-    }
-
     // MARK: - Storico record
 
     /// «Per gamba: 70 kg · a due 62,5 kg»: il massimale a un arto accanto alla metà di quello a due. Solo dove il peso
@@ -466,62 +379,6 @@ struct ExerciseDetailView: View {
         }
     }
 
-    // MARK: - Serie recenti
-
-    private var setsCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Serie in allenamento")
-
-                MonthStack(
-                    items: recentSets,
-                    date: \.createdAt,
-                    count: { $0 == 1 ? "1 serie" : "\($0) serie" }
-                ) { set in
-                    HStack(spacing: 10) {
-                        if exercise.weightDisplay == "relative", !exercise.perSide, exercise.barWeight > 0 {
-                            let relWeight = max(0, set.weight - exercise.barWeight)
-                            HStack(spacing: 4) {
-                                Text(Fmt.setLine(weight: relWeight, reps: set.reps, unit: settings.unit, singleArm: set.isOneLimbLine, group: exercise.muscleGroup))
-                                Text("(tot. \(Fmt.weight(set.weight, unit: settings.unit)))")
-                                    .font(Theme.rounded(11, .medium))
-                                    .foregroundStyle(Theme.textTertiary)
-                            }
-                            .font(Theme.rounded(14, .semibold))
-                            .foregroundStyle(Theme.textPrimary)
-                        } else {
-                            Text(Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit, singleArm: set.isOneLimbLine, group: exercise.muscleGroup))
-                                .font(Theme.rounded(14, .semibold))
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                        if set.isPersonalRecord { PRBadge() }
-                        if set.isWarmup {
-                            Text("riscaldamento")
-                                .font(Theme.rounded(11, .medium))
-                                .foregroundStyle(Theme.textTertiary)
-                        }
-                        Spacer()
-                        Text(Fmt.relativeDay(set.createdAt))
-                            .font(Theme.rounded(11, .medium))
-                            .foregroundStyle(Theme.textTertiary)
-                    }
-                    .padding(.vertical, 2)
-                }
-            }
-        }
-    }
-
-    private var notesCard: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "Note")
-                Text(exercise.notes)
-                    .font(Theme.rounded(14, .regular))
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        }
-    }
-
     private func delete(_ record: MaxRecord) {
         withAnimation {
             RecordService.delete(record, context: context)
@@ -530,28 +387,3 @@ struct ExerciseDetailView: View {
     }
 }
 
-// MARK: - Supporto
-
-struct ChartPoint: Identifiable {
-    let id = UUID()
-    /// Posizione sull'asse: una misurazione, un passo. I giorni senza allenamento
-    /// non esistono nel grafico, altrimenti disegnerebbero solo righe piatte.
-    let index: Int
-    let date: Date
-    let value: Double
-    var isEstimated: Bool = false
-}
-
-struct LegendDot: View {
-    let color: Color
-    let label: String
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            Text(label)
-                .font(Theme.rounded(10, .medium))
-                .foregroundStyle(Theme.textTertiary)
-        }
-    }
-}
