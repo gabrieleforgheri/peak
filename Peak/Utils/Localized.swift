@@ -44,6 +44,7 @@ extension View {
     func navigationTitle(_ title: String) -> some View { navigationTitle(Text(verbatim: title.tr)) }
 
     func accessibilityLabel(_ label: String) -> some View { accessibilityLabel(Text(verbatim: label.tr)) }
+    func accessibilityValue(_ value: String) -> some View { accessibilityValue(Text(verbatim: value.tr)) }
 
     func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: String) -> some View {
         searchable(text: text, placement: placement, prompt: Text(verbatim: prompt.tr))

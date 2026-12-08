@@ -1218,3 +1218,10 @@
 "Collega Salute" = "Connect Health";
 "Preso da Salute" = "From Health";
 "Un momento…" = "One moment…";
+"%@ su %@ allenamenti" = "%@ of %@ workouts";
+"%@ serie su %@" = "%@ of %@ sets";
+"Serie %@, tipo" = "Set %@, type";
+"Cambia il tipo della serie" = "Change the type of the set";
+"Spunta di una serie" = "Ticking a set";
+"Aggiungi un passo" = "Add a step";
+"volume della serie" = "set volume";

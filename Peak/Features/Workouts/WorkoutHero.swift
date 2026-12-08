@@ -205,7 +205,7 @@ struct WorkoutHero: View {
         .onTapGesture(perform: onChangeGoal)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Obiettivo della settimana, tocca per cambiarlo")
-        .accessibilityValue("\(min(weekSessions, goal)) su \(goal)")
+        .accessibilityValue("\(min(weekSessions, goal)) su \(goal) allenamenti")
         .accessibilityAddTraits(.isButton)
     }
 

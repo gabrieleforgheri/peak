@@ -299,7 +299,7 @@ struct TemplateEditorView: View {
 
     private func field(_ title: String, text: Binding<String>, keyboard: UIKeyboardType, prompt: String = "") -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title.uppercased())
+            Text(title.tr.uppercased())
                 .font(Theme.rounded(10, .bold))
                 .tracking(0.6)
                 .foregroundStyle(Theme.textTertiary)
@@ -309,6 +309,7 @@ struct TemplateEditorView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 9)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .accessibilityLabel(title)
         }
         .frame(maxWidth: .infinity)
     }

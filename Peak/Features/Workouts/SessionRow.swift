@@ -142,6 +142,7 @@ struct SessionRowView: View {
             .buttonStyle(.plain)
             .disabled(!active)
             .accessibilityLabel(ticked ? "Togli la spunta, serie \(label)" : "Spunta la serie \(label)")
+            .accessibilityRemoveTraits(ticked ? [] : .isSelected) // il simbolo «checkmark» da solo si dichiara selezionato
             .accessibilityAddTraits(ticked ? .isSelected : [])
         }
         .padding(.vertical, Theme.Space.xs / 2)
