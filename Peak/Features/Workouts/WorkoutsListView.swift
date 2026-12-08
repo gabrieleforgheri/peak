@@ -10,6 +10,8 @@ struct WorkoutsListView: View {
     @Query(sort: \WorkoutProgram.sortIndex) private var programs: [WorkoutProgram]
 
     @State private var path: [Workout] = []
+    @State private var reportMonth: String?
+    @State private var reportYear: Int?
     @State private var showingFocusPicker = false
     @State private var editingTemplate: WorkoutTemplate?
     @State private var showingNewTemplate = false
@@ -46,6 +48,10 @@ struct WorkoutsListView: View {
                             .plainListRow()
                             .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 0, trailing: 16))
                     }
+                }
+
+                Section {
+                    ReportNoticeCards(openMonth: { reportMonth = $0 }, openYear: { reportYear = $0 }).plainListRow()
                 }
 
                 Section {
@@ -182,6 +188,8 @@ struct WorkoutsListView: View {
             .navigationDestination(for: Workout.self) { workout in
                 WorkoutDestination(workout: workout)
             }
+            .navigationDestination(isPresented: Binding(get: { reportMonth != nil }, set: { if !$0 { reportMonth = nil } })) { MonthReportView(month: reportMonth) }
+            .fullScreenCover(isPresented: Binding(get: { reportYear != nil }, set: { if !$0 { reportYear = nil } })) { YearReviewView(year: reportYear ?? 0) }
             .confirmationDialog("Eliminare questo allenamento e le sue serie?", isPresented: Binding(get: { workoutToDelete != nil }, set: { if !$0 { workoutToDelete = nil } }), titleVisibility: .visible) {
                 Button("Elimina", role: .destructive) {
                     if let workout = workoutToDelete { delete(workout) }

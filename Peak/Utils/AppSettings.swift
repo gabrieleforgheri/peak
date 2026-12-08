@@ -430,6 +430,11 @@ final class AppSettings {
         didSet { defaults.set(seenReports, forKey: Key.seenReports) }
     }
 
+    /// Segna un avviso come visto; se ne tengono gli ultimi 12, come `celebrated.markReport` del web.
+    func markReport(_ key: String) {
+        if !seenReports.contains(key) { seenReports = Array((seenReports + [key]).suffix(12)) }
+    }
+
     /// L'unità con cui si mostrano i pesi di un esercizio: la sua, altrimenti quella generale.
     func unit(for exercise: Exercise?) -> WeightUnit { exercise?.unit(unit) ?? unit }
 

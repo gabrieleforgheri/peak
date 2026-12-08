@@ -23,6 +23,7 @@ struct StatisticsView: View {
                     }
                 } else {
                     let ds = store.digests, gen = store.generation
+                    ReportLinks()
                     LastSevenDaysCard(digests: ds, generation: gen)
                     SetsPerMuscleCard(digests: ds, generation: gen)
                     WorkRadarCard(digests: ds, generation: gen)
@@ -161,7 +162,7 @@ struct WorkRadarCard: View {
 
     private let spans: [(days: Int, title: String)] = [(7, "7 giorni"), (30, "30 giorni"), (90, "3 mesi"), (365, "1 anno")]
 
-    private func signed(_ n: Double, _ f: (Double) -> String) -> String { n > 0 ? "+\(f(n))" : (n < 0 ? "−\(f(-n))" : f(0)) }
+    private func signed(_ n: Double, _ f: (Double) -> String) -> String { DeltaTile.signed(n, f) }
 
     var body: some View {
         StatsSection(title: "Dove va il lavoro") {
@@ -201,11 +202,21 @@ struct WorkRadarCard: View {
         }
     }
 
-    private func tile(_ name: String, _ value: String, _ delta: Double, _ diff: String) -> some View {
+    private func tile(_ name: String, _ value: String, _ delta: Double, _ diff: String) -> some View { DeltaTile(name: name, value: value, delta: delta, diff: diff) }
+}
+
+/// Un numero con la differenza dal periodo prima (in verde se è salito): «Dove va il lavoro» e il report del mese.
+struct DeltaTile: View {
+    let name: String
+    let value: String
+    let delta: Double
+    let diff: String
+
+    var body: some View {
         VStack(alignment: .leading, spacing: Theme.Space.xs) {
-            Text(name).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
-            Text(value).font(Theme.Text.title).foregroundStyle(Theme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
-            Text(diff).font(Theme.Text.caption).foregroundStyle(delta > 0 ? Theme.positive : Theme.textTertiary)
+            Text(name.tr).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
+            Text(verbatim: value).font(Theme.Text.title).foregroundStyle(Theme.textPrimary).lineLimit(1).minimumScaleFactor(0.7)
+            Text(verbatim: diff).font(Theme.Text.caption).foregroundStyle(delta > 0 ? Theme.positive : Theme.textTertiary)
         }
         .padding(Theme.Space.m)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -213,6 +224,9 @@ struct WorkRadarCard: View {
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.s, style: .continuous).strokeBorder(Theme.stroke))
         .accessibilityElement(children: .combine)
     }
+
+    /// «+3», «−1 h», «0».
+    static func signed(_ n: Double, _ f: (Double) -> String) -> String { n > 0 ? "+\(f(n))" : (n < 0 ? "−\(f(-n))" : f(0)) }
 }
 
 // MARK: - 3.5 Mappa del corpo per settimana

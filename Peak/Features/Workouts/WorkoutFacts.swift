@@ -4,6 +4,14 @@ import Foundation
 /// migliore, la scheda da condividere. Come `web/src/lib/workout-view.ts`.
 extension Workout {
 
+    /// Il nome sul calendario: quello dato, altrimenti i gruppi allenati, altrimenti «Allenamento».
+    var calendarName: String {
+        let given = name.trimmingCharacters(in: .whitespaces)
+        if !given.isEmpty { return given }
+        let groups = MuscleGroup.allCases.filter { focus.contains($0) }.map { $0.title.tr }
+        return groups.isEmpty ? "Allenamento".tr : groups.joined(separator: ", ")
+    }
+
     var titleText: String { name.trimmingCharacters(in: .whitespaces).isEmpty ? Fmt.dateTime(date) : name }
 
     /// Gli esercizi nell'ordine in cui si sono fatti, con le loro serie; quelle di un esercizio eliminato stanno insieme, in fondo, senza esercizio.

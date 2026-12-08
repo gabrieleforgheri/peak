@@ -18,7 +18,7 @@ Casi noti, non gestiti: se il Watch chiude l'allenamento mentre la pagina di sal
 
 **Resta da fare, in quest'ordine** (il web è il modello, i file sono in `web/src/pages` e `web/src/components`):
 1. ~~**7.2**~~ FATTO (solo typecheck): schede da scorrere in `WorkoutSummaryView` (record, ultimi 7 giorni, muscoli con davanti/dietro, esercizi, peso sollevato con `Workout.liftText`), ognuna con `ShareImageSheet`; «Il tuo N° allenamento» sotto il titolo al posto della data. Da provare sul telefono: aggancio della fila, condivisione di ogni scheda, animazione dei record dentro la scheda.
-2. **7.4, 7.5** report del mese, riepilogo dell'anno e avvisi (`MonthReport`, `YearReview`, `ReportNotice`): regole pronte in `Reports.swift`, avvisi visti in `AppSettings.seenReports`, barre già previste in `ShareCard.bars`.
+2. ~~**7.4, 7.5**~~ FATTO (solo typecheck): `Peak/Features/Progress/ReportViews.swift`. Si aprono dalle Statistiche (sezione «Report» in testa) e dall'avviso sotto la testata di «Allenamento». Da provare sul telefono: scelta del mese con le frecce e con le barre, tocco su un giorno del calendario, schede dell'anno trascinando e toccando a sinistra e a destra, condivisione con le barre, avviso che sparisce dopo X o apertura. Per vedere l'avviso del mese serve un giorno 1-7 del mese; quello dell'anno compare solo a dicembre con almeno 12 allenamenti.
 3. **Fase 6** pagina Allenamento, giorno con una riga per serie, riordina e duplica, Esplora, filtri, esercizio personalizzato. Regole pronte in `ReadyPrograms.swift` e `PlanItems.swift` (`placeDays`); manca la lettura di `programs.json` dal bundle. `SessionService.withRows` è un doppione di `Plan.withRows`.
 4. **Fase 9** amici: le API ci sono già; `defaultVisibility` è in uso, `mutedFriends` ancora senza schermata.
 5. **Fase 10 e 11.5** allenatore e primo avvio «guidato»: regole pronte in `Coach.swift`; mancano il passaggio da `CatalogEntry` a `Coach.Entry` e `Onboarding.suggested`.
@@ -39,7 +39,7 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 4 Calendario | fatto | fatto (4.2-4.4 solo typecheck) | — |
 | 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: migrazione provata sul telefono) | fatto |
 | 6 Schede | fatto | 6.8 e le regole; schermate da fare | 6.4 |
-| 7 Fine allenamento | fatto | 7.1, 7.2, 7.3 (solo typecheck); 7.4-7.5 solo regole | 7.1 dati |
+| 7 Fine allenamento | fatto | fatto (7.1-7.5 solo typecheck) | 7.1 dati |
 | 8 Fuori dall'app | — | da fare | — |
 | 9 Amici | fatto | da fare | 9.1-9.7 API |
 | 10 Allenatore | fatto | solo regole | — |

@@ -41,14 +41,6 @@ struct TrainingCalendarView: View {
     private var prevOK: Bool { mode == .month ? year * 12 + month > firstYear * 12 + 1 : year > firstYear }
     private var nextOK: Bool { mode == .month ? year * 12 + month < thisYear * 12 + thisMonth : year < thisYear }
 
-    /// Il nome sul calendario: quello dato, altrimenti i gruppi allenati, altrimenti «Allenamento».
-    private func nameOf(_ w: Workout) -> String {
-        let given = w.name.trimmingCharacters(in: .whitespaces)
-        if !given.isEmpty { return given }
-        let groups = MuscleGroup.allCases.filter { w.focus.contains($0) }.map { $0.title.tr }
-        return groups.isEmpty ? "Allenamento".tr : groups.joined(separator: ", ")
-    }
-
     private func shift(_ d: Int) {
         if mode == .month {
             let n = year * 12 + (month - 1) + d
@@ -105,7 +97,7 @@ struct TrainingCalendarView: View {
             title: "Aggiungere un allenamento il \(adding.map(dayTitle) ?? "")?", confirm: "Aggiungi", cancel: "Annulla", tint: settings.accentColor
         ) { if let day = adding { added = WorkoutService.past(day: Statistics.localDate(day), context: context) } }
         .sheet(item: Binding(get: { choosing.map(DayID.init) }, set: { choosing = $0?.day })) { id in
-            DayWorkoutsSheet(day: id.day, workouts: layout.byDay[id.day] ?? [], name: nameOf) { opened = $0; choosing = nil }
+            DayWorkoutsSheet(day: id.day, workouts: layout.byDay[id.day] ?? [], name: \.calendarName) { opened = $0; choosing = nil }
         }
         .task(id: store.generation) { rebuild() }
         .onChange(of: finished.count) { rebuild() }
@@ -119,7 +111,7 @@ struct TrainingCalendarView: View {
         var next = Layout()
         for (day, items) in Statistics.workoutsByDay(finished, date: \.date) {
             next.byDay[day] = items
-            next.names[day] = items.map(nameOf)
+            next.names[day] = items.map(\.calendarName)
         }
         next.years = Statistics.yearOverview(finished.map(\.date), today: today)
         next.rest = Statistics.restDays(finished.map(\.date), today: today)
