@@ -127,7 +127,6 @@
     "web/src/components/Tour.svelte": 4,
     "web/src/pages/ExerciseDetail.svelte": 1,
     "web/src/pages/Friends.svelte": 3,
-    "web/src/pages/Session.svelte": 3,
     "web/src/pages/Settings.svelte": 2,
     "web/src/pages/Summary.svelte": 1
   },
@@ -149,7 +148,6 @@
     "web/src/pages/Maxes.svelte": 1,
     "web/src/pages/Me.svelte": 5,
     "web/src/pages/Onboarding.svelte": 7,
-    "web/src/pages/Session.svelte": 2,
     "web/src/pages/Summary.svelte": 2,
     "web/src/pages/Workouts.svelte": 1
   }

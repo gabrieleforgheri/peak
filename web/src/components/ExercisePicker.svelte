@@ -13,7 +13,8 @@
 	import Sheet from './Sheet.svelte'
 	import Thumb from './Thumb.svelte'
 
-	let { focus, onpick, onclose }: { focus: Set<MuscleGroup>; onpick: (ex: Ex) => void; onclose: () => void } = $props()
+	/** Con `onpickmany` si segnano più voci e si aggiungono con un tocco (la lista dell'allenamento); senza, un tocco sceglie e chiude. */
+	let { focus, onpick, onpickmany, onclose }: { focus: Set<MuscleGroup>; onpick?: (ex: Ex) => void; onpickmany?: (exs: Ex[]) => void; onclose: () => void } = $props()
 	const m = getModel()
 	let query = $state('')
 	let all = $state(false)
@@ -30,7 +31,21 @@
 	const owned = $derived(new Set(m.exercises.filter((e) => !e.isArchived).map((e) => e.catalog)))
 	const fromCatalog = $derived(searching ? searchCatalog(catalog, query, 200).filter((e) => !owned.has(e.id) && (!filtering || focus.has(e.group))).slice(0, 20) : [])
 	// nel gestore del tocco il modello si ricalcola solo al tick dopo la scrittura
-	const addFromCatalog = async (e: CatalogEntry) => { const id = addCatalogExercise(e); await tick(); const ex = getModel().exById.get(id); if (ex) { onpick(ex); onclose() } }
+	const addFromCatalog = async (e: CatalogEntry) => { const id = addCatalogExercise(e); await tick(); const ex = getModel().exById.get(id); if (ex) { onpick?.(ex); onclose() } }
+
+	// la scelta multipla: i tuoi macchinari per uuid, le voci del catalogo per id (si creano solo alla conferma)
+	let marked = $state<string[]>([])
+	const mark = (key: string) => (marked = marked.includes(key) ? marked.filter((k) => k !== key) : [...marked, key])
+	const choose = (ex: Ex) => { if (onpickmany) mark(ex.uuid); else { onpick?.(ex); onclose() } }
+	async function confirmMany() {
+		const mine = marked.flatMap((k) => (m.exById.get(k) ? [k] : []))
+		const fresh = marked.flatMap((k) => (catalog.find((c) => c.id === k && !m.exById.has(k)) ? [catalog.find((c) => c.id === k)!] : []))
+		const made = fresh.map((c) => addCatalogExercise(c))
+		if (made.length) await tick()
+		const model = getModel()
+		onpickmany?.([...mine, ...made].flatMap((id) => (model.exById.get(id) ? [model.exById.get(id)!] : [])))
+		onclose()
+	}
 
 	// i più usati di recente: le ultime 80 serie, fino a sei macchinari diversi
 	const recent = $derived.by(() => {
@@ -58,7 +73,7 @@
 			<div class="sec-title" style="margin:4px 0 0">{t('Usati di recente')}</div>
 			<div class="card list">
 				{#each recent as ex (ex.uuid)}
-					<button class="item" onclick={() => { onpick(ex); onclose() }}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best}<span class="num muted">{W(ex.best.weight)}</span>{/if}</button>
+					<button class="item" onclick={() => choose(ex)} aria-pressed={onpickmany ? marked.includes(ex.uuid) : undefined}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best}<span class="num muted">{W(ex.best.weight)}</span>{/if}{#if onpickmany}<span class="chk" class:on={marked.includes(ex.uuid)}>{#if marked.includes(ex.uuid)}<Icon name="check" size={16} />{/if}</span>{/if}</button>
 				{/each}
 			</div>
 		{/if}
@@ -66,7 +81,7 @@
 			<div class="sec-title" style="margin:4px 0 0;color:var(--{g})">{GROUP_NAMES[g]}</div>
 			<div class="card list">
 				{#each items as ex (ex.uuid)}
-					<button class="item" onclick={() => { onpick(ex); onclose() }}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best}<span class="num muted">{W(ex.best.weight)}</span>{/if}</button>
+					<button class="item" onclick={() => choose(ex)} aria-pressed={onpickmany ? marked.includes(ex.uuid) : undefined}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best}<span class="num muted">{W(ex.best.weight)}</span>{/if}{#if onpickmany}<span class="chk" class:on={marked.includes(ex.uuid)}>{#if marked.includes(ex.uuid)}<Icon name="check" size={16} />{/if}</span>{/if}</button>
 				{/each}
 			</div>
 		{/each}
@@ -74,16 +89,23 @@
 			<div class="sec-title" style="margin:4px 0 0">{t('Dal catalogo')}</div>
 			<div class="card list">
 				{#each fromCatalog as e (e.id)}
-					<button class="item" onclick={() => addFromCatalog(e)}>
+					<button class="item" onclick={() => (onpickmany ? mark(e.id) : addFromCatalog(e))} aria-pressed={onpickmany ? marked.includes(e.id) : undefined}>
 						<span style="width:10px;height:10px;border-radius:50%;flex:none;background:var(--{e.group})"></span>
 						<div class="grow ellipsis"><div style="font-weight:600">{entryName(e)}</div><div class="small muted ellipsis">{entryOther(e)} · {GROUP_NAMES[e.group]}</div></div>
-						<span class="muted"><Icon name="plus" size={20} /></span>
+						{#if onpickmany}<span class="chk" class:on={marked.includes(e.id)}>{#if marked.includes(e.id)}<Icon name="check" size={16} />{/if}</span>{:else}<span class="muted"><Icon name="plus" size={20} /></span>{/if}
 					</button>
 				{/each}
 			</div>
 		{/if}
 		{#if !list.length && !fromCatalog.length}<div class="empty">{t('Nessun risultato.')}</div>{/if}
 		{#if focus.size > 0 && !all}<button class="btn block" onclick={() => (all = true)}>{t('Mostra tutti i macchinari')}</button>{/if}
+		{#if onpickmany && marked.length}<div class="more"><button class="btn primary block" onclick={confirmMany}>{marked.length === 1 ? t('Aggiungi 1 esercizio') : t('Aggiungi {0} esercizi', marked.length)}</button></div>{/if}
 	</div>
 </Sheet>
-{#if creating}<ExerciseEditor name={query.trim()} onclose={() => (creating = false)} onsaved={(id) => { const e = getModel().exById.get(id); if (e) { onpick(e); onclose() } }} />{/if}
+{#if creating}<ExerciseEditor name={query.trim()} onclose={() => (creating = false)} onsaved={(id) => { const e = getModel().exById.get(id); if (e) { if (onpickmany) { mark(id) } else { onpick?.(e); onclose() } } }} />{/if}
+
+<style>
+	.chk { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--stroke-strong); display: grid; place-items: center; flex: none; color: var(--on-accent); }
+	.chk.on { background: var(--accent); border-color: var(--accent); }
+	.more { position: sticky; bottom: 0; padding-top: var(--s-s); background: linear-gradient(transparent, var(--bg) 30%); }
+</style>

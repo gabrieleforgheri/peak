@@ -350,3 +350,6 @@ export function notesOf(ex: Ex, item: TemplateItem): { level: NoteLevel; text: s
 		...(item.today ? [{ level: 'today' as const, text: item.today }] : []),
 	]
 }
+
+/** Il colore della barra di un superset: un giro dei sei colori dei gruppi muscolari. */
+export const ssColor = (n: number): string => `var(--${(['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const)[(n - 1) % 6]})`
