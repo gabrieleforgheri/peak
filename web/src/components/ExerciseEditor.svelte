@@ -3,7 +3,13 @@
 	import type { Muscle, View } from '@common/muscle-info.ts'
 	import { GLYPH_TITLES, glyphOf } from '@common/glyph.ts'
 	import { LIMBS, PhotoFraming, defaultBarWeightFor, defaultLimbs, guessPlateLoaded, round2, type Limbs } from '@common/domain.ts'
-	import { deleteExercise, saveExercise, setSetting } from '../lib/actions.ts'
+	import { EQUIPMENT, type Equipment } from '@common/docs.ts'
+	import { MUSCLE_INFO } from '@common/muscle-info.ts'
+	import { withPrimary, withSecondary } from '@common/muscles.ts'
+	import { deleteExercise, duplicateExercise, saveExercise, setSetting } from '../lib/actions.ts'
+	import { EQUIPMENT_NAMES } from '../lib/filters.ts'
+	import { BASE_MEASURE, MEASURE_CHOICES, MEASURE_INFO, type MeasureChoice } from '../lib/measures.ts'
+	import { go } from '../lib/router.svelte.ts'
 	import { GROUP_NAMES, fromUnit, sideText, toUnit, unit } from '../lib/fmt.ts'
 	import { t } from '../lib/i18n.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -18,8 +24,9 @@
 	import Stepper from './Stepper.svelte'
 	import Tip from './Tip.svelte'
 
-	let { id = null, name: startName = '', onclose, onsaved, ondeleted }: {
-		id?: string | null; name?: string; onclose: () => void; onsaved?: (id: string) => void; ondeleted?: () => void
+	/** `stats`: nel catalogo, accanto agli esercizi che hai già, l'icona che apre la loro pagina (solo dove andarsene non perde nulla). */
+	let { id = null, name: startName = '', stats = false, onclose, onsaved, ondeleted }: {
+		id?: string | null; name?: string; stats?: boolean; onclose: () => void; onsaved?: (id: string) => void; ondeleted?: () => void
 	} = $props()
 
 	const m = getModel()
@@ -40,7 +47,12 @@
 	let rest = $state(existing?.restSeconds ?? 0)
 	let archived = $state(existing?.isArchived ?? false)
 	// i muscoli di un macchinario personalizzato: si tocca la figura. Collegato, valgono quelli della voce del catalogo
+	// il primo muscolo è il principale, gli altri sono secondari; l'ordine di un esercizio già salvato resta com'è finché non tocchi la figura
 	let muscles = $state<Muscle[]>(existing?.muscles ?? [])
+	let muscleMode = $state<'primary' | 'secondary'>('primary')
+	// come si misura una serie (assente nel documento = peso e ripetizioni) e l'attrezzo (solo per i personalizzati)
+	let measure = $state<MeasureChoice>(existing?.measure ?? BASE_MEASURE)
+	let equipment = $state<'' | Equipment>(existing?.equipment ?? '')
 	let view = $state<'' | View>(existing?.view ?? '')
 	let hidden = $state(existing?.hidden ?? false)
 	// creato a mano di proposito: non gli si ricorda di collegarlo al catalogo
@@ -77,6 +89,7 @@
 			name = startName.trim() || d.name; group = d.group; step = d.step; notes = d.notes
 			barWeight = toUnit(d.barWeight)
 			plateLoaded = d.plateLoaded
+			measure = e.measure ?? BASE_MEASURE
 		}
 	}
 
@@ -103,9 +116,15 @@
 		offset = Math.max(-1, Math.min(1, drag.off + PhotoFraming.normalizedDelta(pts, aspect, 200)))
 	}
 
-	function toggleMuscle(m: Muscle) {
-		muscles = muscles.includes(m) ? muscles.filter((x) => x !== m) : [...muscles, m]
+	function tapMuscle(m: Muscle) {
+		muscles = muscleMode === 'primary' ? withPrimary(muscles, m) : withSecondary(muscles, m)
 	}
+	const muscleName = (m: Muscle) => t(MUSCLE_INFO[m].it)
+	// con delle serie o dei massimali, cambiare il tipo di misura cambia come si leggono: lo si dice, e prima di salvare si chiede
+	const measureNow = $derived(measure === BASE_MEASURE ? undefined : measure)
+	const measureChanged = $derived(!!existing && measureNow !== existing.measure)
+	const hasData = $derived(!!existing && (existing.sets.length > 0 || existing.records.length > 0))
+	const measureWarning = t('Cambiando il tipo di misura, i record di questo esercizio vengono ricalcolati con il nuovo tipo. Le serie già fatte restano come sono: nessuna viene cancellata né modificata.')
 	function flipView() {
 		view = (view || 'front') === 'front' ? 'back' : 'front'
 	}
@@ -118,16 +137,26 @@
 	const valid = $derived(name.trim().length > 0)
 	function save() {
 		if (!valid) return
+		if (measureChanged && hasData && !confirm(measureWarning)) return
 		const uuid = saveExercise(id, {
 			name: name.trim(), muscleGroup: group, notes, incrementStep: step, isArchived: archived, glyph, photo,
 			photoOffset: Math.round(offset * 1000) / 1000, isUnilateral: limbs === 'one', limbs, restSeconds: rest,
 			catalog, hidden, custom: !catalog && own, muscles, view,
 			barWeight: round2(fromUnit(Math.max(0, barWeight))),
 			weightDisplay, plateLoaded, perSide,
+			// il tipo di misura c'è sempre (anche assente = peso e ripetizioni): chi lo sceglie qui lo decide. L'attrezzo solo se non è del catalogo
+			measure: measureNow, ...(!catalog && equipment ? { equipment } : {}),
 		})
 		if (!id) setSetting('machineTipsSeen', true) // ha creato un macchinario: i suggerimenti hanno fatto il loro
 		onsaved?.(uuid)
 		onclose()
+	}
+	async function dup() {
+		if (!id) return
+		const copy = await duplicateExercise(id, (n) => t('{0} (copia)', n))
+		if (!copy) return
+		onclose()
+		go(`macchinari/${copy}`)
 	}
 	function del() {
 		if (!id || !confirm(t('Eliminare questo macchinario? I suoi massimali vanno persi; le serie restano negli allenamenti.'))) return
@@ -182,13 +211,42 @@
 			<span class="sec-title" style="margin:0 4px 6px">{t('Muscoli')}</span>
 			{#if catalog}
 				<p class="muted small" style="margin:0 4px 8px">{t('Sono quelli dell\'attrezzo del catalogo.')}</p>
-				<div style="max-width:200px"><MuscleFigure muscles={linked?.muscles ?? []} view={linked?.view ?? ''} /></div>
+				<div style="max-width:200px"><MuscleFigure muscles={linked?.muscles ?? []} view={linked?.view ?? ''} split /></div>
 			{:else}
-				<p class="muted small" style="margin:0 4px 8px">{t('Tocca i muscoli che lavorano sulla figura.')}</p>
-				<div style="max-width:220px"><MuscleFigure {muscles} view={view || 'front'} zoom={false} ontap={toggleMuscle} /></div>
+				<div class="seg" role="group" aria-label={t('Muscoli')} style="margin-bottom:var(--s-s)">
+					<button class:on={muscleMode === 'primary'} aria-pressed={muscleMode === 'primary'} onclick={() => (muscleMode = 'primary')}>{t('Principale')}</button>
+					<button class:on={muscleMode === 'secondary'} aria-pressed={muscleMode === 'secondary'} onclick={() => (muscleMode = 'secondary')}>{t('Secondari')}</button>
+				</div>
+				<p class="muted small" style="margin:0 4px 8px">{muscleMode === 'primary' ? t('Tocca il muscolo che lavora di più: uno solo.') : t('Tocca gli altri muscoli che lavorano.')}</p>
+				<div style="max-width:220px"><MuscleFigure {muscles} view={view || 'front'} zoom={false} split ontap={tapMuscle} /></div>
+				<p class="small" style="margin:var(--s-s) 4px 0"><b>{t('Principale')}:</b> {muscles[0] ? muscleName(muscles[0]) : t('nessuno')}<br /><b>{t('Secondari')}:</b> {muscles.length > 1 ? muscles.slice(1).map(muscleName).join(', ') : t('nessuno')}</p>
 				<button class="chip" style="margin:8px 4px 0" onclick={flipView}>{(view || 'front') === 'front' ? t('Vedi di schiena') : t('Vedi di fronte')}</button>
 			{/if}
 		</div>
+{/snippet}
+
+{#snippet measureField()}
+		<div class="field">
+			<span class="sec-title" style="margin:0 4px 6px">{t('Tipo di misura')}</span>
+			<div class="card list" role="radiogroup" aria-label={t('Tipo di misura')}>
+				{#each MEASURE_CHOICES as c (c)}
+					<button class="item" role="radio" aria-checked={measure === c} onclick={() => (measure = c)}>
+						<div class="grow"><b>{MEASURE_INFO[c].name}</b><div class="small muted">{MEASURE_INFO[c].example}</div></div>
+						{#if measure === c}<span style="color:var(--accent)"><Icon name="check" size={20} /></span>{/if}
+					</button>
+				{/each}
+			</div>
+			{#if measureChanged && hasData}<div class="banner warn" style="margin:var(--s-s) 0 0" role="status">{measureWarning}</div>{/if}
+		</div>
+{/snippet}
+
+{#snippet equipmentField()}
+		<label class="field"><span>{t('Attrezzo')}</span>
+			<select class="select" bind:value={equipment}>
+				<option value="">{t('Non indicato')}</option>
+				{#each EQUIPMENT as e}<option value={e}>{EQUIPMENT_NAMES[e]}</option>{/each}
+			</select>
+		</label>
 {/snippet}
 
 {#snippet glyphField()}
@@ -228,6 +286,8 @@
 {/snippet}
 
 {#snippet moreFields()}
+		{#if !catalog}{@render equipmentField()}{/if}
+
 		<div class="field">
 			<span class="sec-title" style="margin:0 4px 6px">{t('Peso della sbarra')}</span>
 			<Stepper compact bind:value={barWeight} step={unit() === 'kg' ? 1 : 2.5} min={0} max={unit() === 'kg' ? 60 : 135} unit={unit()} />
@@ -293,13 +353,15 @@
 
 {#snippet archiveFields()}
 		{#if id}
+			<button class="btn block" onclick={dup}><Icon name="plus" size={18} />{t('Duplica esercizio')}</button>
+			<p class="muted small" style="margin:calc(var(--s-xs) * -1) 4px 0">{t('Una copia con le stesse impostazioni, senza serie, massimali né storia.')}</p>
 			<label class="row between card"><span>{t('Archiviato')}</span><input class="toggle" type="checkbox" bind:checked={archived} /></label>
 			<button class="btn danger block" onclick={del}><Icon name="trash" size={18} />{t('Elimina macchinario')}</button>
 		{/if}
 {/snippet}
 
 {#if picking}
-	<CatalogPicker title={picking === 'new' ? t('Nuovo macchinario') : t('Collega al catalogo')} custom={picking === 'new'} group={picking === 'link' || chosenOnce ? group : null} wizard={picking === 'new'} onpick={chosen} onclose={() => { if (picking === 'new') onclose(); picking = null }} />
+	<CatalogPicker {stats} title={picking === 'new' ? t('Nuovo macchinario') : t('Collega al catalogo')} custom={picking === 'new'} group={picking === 'link' || chosenOnce ? group : null} wizard={picking === 'new'} onpick={chosen} onclose={() => { if (picking === 'new') onclose(); picking = null }} />
 {:else if !id}
 <!-- Creazione passo per passo: 1-2 sono il catalogo (gruppo, lista), questo è il 3; il salvataggio è lo stesso `save()` -->
 <Sheet title={t('Nuovo macchinario')} {onclose}>
@@ -311,10 +373,11 @@
 		</div>
 		{@render nameField()}
 		{#if !catalog}{@render musclesField()}{/if}
+		{@render measureField()}
 		<div class="stack" data-tour="tip-step">
 			{@render stepField()}
 			<details class="more">
-				<summary><span class="grow"><b>{t('Altro')}</b><span class="muted small">{t('Sbarra, dischi, foto, recupero, note')}</span></span><Icon name="right" size={18} /></summary>
+				<summary><span class="grow"><b>{t('Altro')}</b><span class="muted small">{t('Attrezzo, sbarra, dischi, foto, recupero, note')}</span></span><Icon name="right" size={18} /></summary>
 				<div class="stack" style="margin-top:14px">
 					{#if catalog}{@render musclesField()}{/if}
 					{@render imageField()}
@@ -337,6 +400,7 @@
 		{@render imageField()}
 		{@render musclesField()}
 		{@render glyphField()}
+		{@render measureField()}
 		{@render groupField()}
 		{@render stepField()}
 		{@render moreFields()}

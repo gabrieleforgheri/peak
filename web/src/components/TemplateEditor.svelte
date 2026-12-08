@@ -160,7 +160,7 @@
 </Sheet>
 
 {#if allIcons}<IconPicker current={icon} onpick={(i) => (icon = i)} onclose={() => (allIcons = false)} />{/if}
-{#if picking}<ExercisePicker focus={new Set()} onclose={() => (picking = false)} onpick={(ex) => { if (!rows.some((x) => x.exercise === ex.uuid)) rows = [...rows, { exercise: ex.uuid, sets: null, repsMin: null, repsMax: null, weight: null }] }} />{/if}
+{#if picking}<ExercisePicker focus={new Set()} stats={false} onclose={() => (picking = false)} onpick={(ex) => { if (!rows.some((x) => x.exercise === ex.uuid)) rows = [...rows, { exercise: ex.uuid, sets: null, repsMin: null, repsMax: null, weight: null }] }} />{/if}
 {#if muscleDetailFor}<MuscleDetailSheet ex={muscleDetailFor} onclose={() => (muscleDetailFor = null)} />{/if}
 
 <style>

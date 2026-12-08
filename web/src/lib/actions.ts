@@ -9,6 +9,8 @@ import { activeProgram } from './derive.ts'
 import { batch, getModel, put, remove, rows } from './store.svelte.ts'
 import { norm, type CatalogEntry } from '@common/catalog.ts'
 import { catalogDefaults, loadCatalog } from './catalog.ts'
+import { programDayItems, type Program, type ProgramDay } from '@common/programs.ts'
+import { lang } from './i18n.ts'
 import type { Ex, Tpl, Wk } from './types.ts'
 
 const docOf = <K extends Kind>(kind: K, uuid: string): DocDataMap[K] | undefined => {
@@ -216,10 +218,32 @@ export function saveExercise(id: string | null, d: Omit<ExerciseDoc, 'createdAt'
 	const uuid = id ?? newUuid()
 	const prev = docOf('exercise', uuid)
 	const top = getModel().exercises.reduce((m, e) => Math.max(m, e.sortIndex), -1)
-	// il tipo di misura non si sceglie ancora da qui: si tiene quello che c'è
 	// il timer spento si tiene finché da qui non si sceglie un recupero preciso
-	put('exercise', uuid, { ...d, ...(d.measure === undefined && prev?.measure ? { measure: prev.measure } : {}), ...(d.restOff === undefined && prev?.restOff && !(d.restSeconds > 0) ? { restOff: true as const } : {}), createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 })
+	// il tipo di misura: chi lo passa (anche `undefined` = peso e ripetizioni) lo decide, chi non lo nomina tiene quello che c'è.
+	// Cambiarlo non tocca le serie: i massimali si ricalcolano da soli (deriveRecords).
+	const next = { ...d, ...(!('measure' in d) && prev?.measure ? { measure: prev.measure } : {}), ...(d.restOff === undefined && prev?.restOff && !(d.restSeconds > 0) ? { restOff: true as const } : {}), createdAt: d.createdAt ?? prev?.createdAt ?? now(), sortIndex: d.sortIndex ?? prev?.sortIndex ?? top + 1 }
+	if (next.measure === undefined) delete next.measure // il valore di base non si scrive
+	put('exercise', uuid, next)
 	return uuid
+}
+
+/**
+ * Una copia di un esercizio: stesse impostazioni (misura, attrezzo, muscoli, sbarra, recupero, foto, note…), nessuna serie, nessun
+ * massimale, nessuna storia. Una voce del catalogo diventa un personalizzato che porta con sé figura, icona, attrezzo e come si fa:
+ * così la copia non finisce due volte nelle classifiche e non confonde chi cerca l'esercizio per id del catalogo.
+ */
+export async function duplicateExercise(id: string, copyName: (name: string) => string): Promise<string | null> {
+	const src = getModel().exById.get(id)
+	const raw = docOf('exercise', id)
+	if (!src || !raw) return null
+	const entry = raw.catalog ? (await loadCatalog()).find((c) => c.id === raw.catalog) : undefined
+	const { sortIndex: _s, createdAt: _c, equipment: _e, ...rest } = raw
+	const equipment = entry?.equipment ?? raw.equipment
+	return saveExercise(null, {
+		...rest, name: copyName(src.name).slice(0, 80), isArchived: false, catalog: '', custom: true,
+		glyph: raw.glyph || entry?.glyph || '', muscles: entry ? entry.muscles : raw.muscles, view: entry ? entry.view : raw.view,
+		limbs: src.limbs, isUnilateral: src.limbs === 'one', ...(equipment ? { equipment } : {}),
+	})
 }
 
 /** Un macchinario preso dal catalogo, con i valori che gli dà l'aggiunta guidata. `sortIndex` va dato dentro un batch(), dove il modello non è ancora aggiornato. */
@@ -228,8 +252,43 @@ export function addCatalogExercise(entry: CatalogEntry, sortIndex?: number): str
 	return saveExercise(null, {
 		name: d.name, muscleGroup: d.group, notes: d.notes, incrementStep: d.step, isArchived: false, glyph: '', photo: '', photoOffset: 0, isUnilateral: d.limbs === 'one', restSeconds: 0,
 		limbs: d.limbs, catalog: entry.id, hidden: false, custom: false, muscles: [], view: '', barWeight: d.barWeight, weightDisplay: 'absolute', plateLoaded: d.plateLoaded, perSide: false,
+		// il tipo di misura di partenza della voce (plank a tempo, corsa a distanza…): solo per l'esercizio nuovo, mai per uno che esiste
+		...(entry.measure ? { measure: entry.measure } : {}),
 		...(sortIndex === undefined ? {} : { sortIndex }),
 	})
+}
+
+// ---- programmi pronti (6.4) ----------------------------------------------------------------------------------------
+
+/**
+ * Salva un programma pronto fra i tuoi: tutto (una scheda nuova, in uso, con un giorno per ogni giorno del programma) oppure
+ * solo il giorno `only` (un giorno nella scheda in uso). Gli esercizi sono i tuoi con lo stesso id del catalogo, quelli che
+ * mancano si creano dal catalogo (con la misura della voce); le serie previste hanno id nuovi e nessun peso.
+ */
+export async function savePreset(p: Program, only?: number): Promise<{ program: string | null; days: string[] }> {
+	const catalog = await loadCatalog()
+	const m = getModel()
+	const byCatalog = new Map<string, string>()
+	for (const e of [...m.exercises].reverse()) if (e.catalog && !e.isArchived) byCatalog.set(e.catalog, e.uuid) // il primo in elenco vince
+	let top = m.exercises.reduce((n, e) => Math.max(n, e.sortIndex), -1)
+	const dayTop = m.templates.reduce((n, x) => Math.max(n, x.sortIndex), -1)
+	const chosen = only === undefined ? p.days : [p.days[only]].filter((d): d is ProgramDay => !!d)
+	const loc = lang === 'en' ? 'en' : 'it'
+	const out: { program: string | null; days: string[] } = { program: null, days: [] }
+	batch(() => {
+		for (const d of chosen) for (const it of d.items) {
+			const entry = byCatalog.has(it.catalog) ? undefined : catalog.find((c) => c.id === it.catalog)
+			if (entry) byCatalog.set(entry.id, addCatalogExercise(entry, ++top))
+		}
+		const where = only === undefined ? (out.program = saveProgram(null, p[loc].name, false)) : (activeProgram(m)?.uuid ?? '')
+		if (only === undefined) setActiveProgram(where)
+		chosen.forEach((d, i) => {
+			// una voce che non è nel catalogo (non succede: lo controlla programs.test.ts) si salta
+			const items = programDayItems({ ...d, items: d.items.filter((it) => byCatalog.has(it.catalog)) }, (c) => byCatalog.get(c)!, loc, newUuid)
+			out.days.push(saveTemplate(null, d[loc], items, false, d.icon, { program: where, weekday: -1, sortIndex: dayTop + 1 + i }))
+		})
+	})
+	return out
 }
 
 export function patchExercise(id: string, patch: Partial<ExerciseDoc>) {

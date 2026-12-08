@@ -4,8 +4,8 @@
 
 import { createHash } from 'node:crypto'
 import {
-  CATALOG_ID_RE, cleanFocus, isoSec, LENGTH_FIELDS, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
-  type DocDataMap, type ExerciseDoc, type Kind, type LengthField, type LiveDoc, type MeasurementDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
+  CATALOG_ID_RE, cleanFocus, EQUIPMENT, isoSec, LENGTH_FIELDS, MAX_ITEMS, MAX_ROWS, newUuid, normUuid, parseDoc, parseIso, split, MUSCLE_GROUPS, ROW_TYPES, SET_TYPES,
+  type DocDataMap, type Equipment, type ExerciseDoc, type Kind, type LengthField, type LiveDoc, type MeasurementDoc, type MuscleGroup, type PlanRow, type RowType, type SetType, type TemplateItem, isTemplateIcon, cleanMuscles } from '../common/docs.ts'
 import { deriveRecords, type RecManual, type RecSet } from '../common/records.ts'
 import { EPSILON, LIMBS, MEASURES, type Limbs, type Measure } from '../common/domain.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -32,7 +32,9 @@ export interface ExerciseDTO {
   /** La figura dei muscoli: solo per i macchinari personalizzati; assenti nei backup vecchi. */
   muscles?: string[]; view?: string; barWeight?: number; weightDisplay?: string; plateLoaded?: boolean; perSide?: boolean; limbs?: string
   /** Come si misura una serie; assente = peso x ripetizioni. */
-  measure?: string; records: RecordDTO[]
+  measure?: string
+  /** L'attrezzo di un esercizio personalizzato; assente = non detto. */
+  equipment?: string; records: RecordDTO[]
   /** Timer di recupero spento per questo macchinario; assente = acceso. */
   restOff?: boolean
 }
@@ -126,6 +128,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
       if (e.limbs) dto.limbs = e.limbs
       if (e.measure) dto.measure = e.measure
       if (e.restOff) dto.restOff = true
+      if (e.equipment) dto.equipment = e.equipment
       return dto
     })
 
@@ -232,6 +235,7 @@ export function parseBackup(raw: unknown): ParseResult {
       weightDisplay: typeof e.weightDisplay === 'string' ? e.weightDisplay : undefined,
       plateLoaded: e.plateLoaded === true ? true : undefined, perSide: e.perSide === true ? true : undefined,
       limbs: typeof e.limbs === 'string' ? e.limbs : undefined, measure: typeof e.measure === 'string' ? e.measure : undefined, restOff: e.restOff === true ? true : undefined,
+      equipment: typeof e.equipment === 'string' ? e.equipment : undefined,
     })
   }
   /** Righe di scheda del file: tollerante, una riga rotta si scarta (non invalida tutto il backup). */
@@ -425,6 +429,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       ...((LIMBS as readonly unknown[]).includes(ex.limbs) ? { limbs: ex.limbs as Limbs } : {}),
       ...((MEASURES as readonly unknown[]).includes(ex.measure) ? { measure: ex.measure as Measure } : {}),
       ...(ex.restOff === true ? { restOff: true as const } : {}),
+      ...(!catalog && (EQUIPMENT as readonly unknown[]).includes(ex.equipment) ? { equipment: ex.equipment as Equipment } : {}),
     })
     let target = ex.uuid
     let isNew = true

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { ANATOMY, MUSCLE_BOX } from './anatomy.ts'
 import { MUSCLES, MUSCLE_INFO, isMuscle, type Muscle } from './muscle-info.ts'
-import { figureFor, muscleViews, viewFor, zoomFor } from './muscles.ts'
+import { figureFor, muscleViews, viewFor, withPrimary, withSecondary, zoomFor } from './muscles.ts'
 import { parseTable, check, TABLE_FILE } from '../scripts/gen-catalog-muscles.ts'
 import { tsSource, swiftSource, viewPieces, SWIFT_FILE, TS_FILE } from '../scripts/gen-anatomy.ts'
 
@@ -55,5 +55,15 @@ test('zoom: il rettangolo contiene i muscoli attivi e ha una misura minima; senz
 test('info: ogni muscolo ha gruppo e nomi in italiano e inglese', () => {
   for (const m of MUSCLES) {
     assert.ok(MUSCLE_INFO[m].it && MUSCLE_INFO[m].en, m)
+  }
+})
+
+test('muscoli di un personalizzato: principale in testa e secondari, dalla fixture', () => {
+  const cases = JSON.parse(readFileSync(new URL('./fixtures/muscles-edit.json', import.meta.url), 'utf8')) as { nome: string; op: 'primary' | 'secondary'; before: Muscle[]; muscle: Muscle; after: Muscle[] }[]
+  assert.ok(cases.length >= 6)
+  for (const c of cases) {
+    const before = [...c.before]
+    assert.deepEqual((c.op === 'primary' ? withPrimary : withSecondary)(before, c.muscle), c.after, c.nome)
+    assert.deepEqual(before, c.before, `${c.nome}: l'argomento non cambia`)
   }
 })
