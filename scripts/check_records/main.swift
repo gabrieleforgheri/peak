@@ -229,4 +229,9 @@ pendingSetting("chiave con uno stato: mai in attesa", false, hasEntry: true)
 pendingSetting("nota, con stato e cambiata", false, known: true, hasEntry: true, isDefault: false)
 print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
 
-exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)
+// Esercizio, statistiche, misure e volume col peso corporeo: scripts/check_records/stats_checks.swift.
+let statisticsFailed = runStatsChecks(exerciseStats: argument(6, "common/fixtures/exercise-stats.json"), strength: argument(7, "common/strength.json"),
+                                      statistics: argument(8, "common/fixtures/statistics.json"), measurements: argument(9, "common/fixtures/measurements.json"),
+                                      volume: argument(10, "common/fixtures/volume.json"))
+
+exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed == 0 ? 0 : 1)
