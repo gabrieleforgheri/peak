@@ -48,6 +48,7 @@ struct WorkoutLiveActivity: Widget {
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
+                        Actions(context: context)
                     }
                 }
             } compactLeading: {
@@ -94,37 +95,72 @@ private struct LockScreenView: View {
     let context: ActivityViewContext<WorkoutActivityAttributes>
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "figure.strengthtraining.traditional")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(liftTint)
-                .frame(width: 44, height: 44)
-                .background(liftTint.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        VStack(spacing: 12) {
+            HStack(spacing: 14) {
+                Image(systemName: "figure.strengthtraining.traditional")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(liftTint)
+                    .frame(width: 44, height: 44)
+                    .background(liftTint.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress") : context.state.exercise)
-                    .font(.system(.headline, design: .rounded))
-                    .lineLimit(1)
-                Text(restEnd(context) == nil
-                     ? "\(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets")) · \(context.state.volume)"
-                     : "\(w(context, "Recupero", "Rest")) · \(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets"))")
-                    .font(.system(.caption, design: .rounded).weight(.medium))
-                    .foregroundStyle(.secondary)
-                if let next = context.state.next {
-                    Text("\(w(context, "Poi", "Next")): \(next)")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress") : context.state.exercise)
+                        .font(.system(.headline, design: .rounded))
+                        .lineLimit(1)
+                    Text(restEnd(context) == nil
+                         ? "\(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets")) · \(context.state.volume)"
+                         : "\(w(context, "Recupero", "Rest")) · \(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets"))")
                         .font(.system(.caption, design: .rounded).weight(.medium))
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    if let next = context.state.next {
+                        Text("\(w(context, "Poi", "Next")): \(next)")
+                            .font(.system(.caption, design: .rounded).weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
                 }
+
+                Spacer()
+
+                timer(context)
+                    .font(.system(.title2, design: .rounded).weight(.bold))
+                    .foregroundStyle(liftTint)
+                    .frame(maxWidth: 90, alignment: .trailing)
             }
-
-            Spacer()
-
-            timer(context)
-                .font(.system(.title2, design: .rounded).weight(.bold))
-                .foregroundStyle(liftTint)
-                .frame(maxWidth: 90, alignment: .trailing)
+            Actions(context: context)
         }
         .padding(16)
+    }
+}
+
+/// I pulsanti (8.1): in recupero −15, +15 e Salta; altrimenti la serie prevista con la spunta. Li esegue l'app (`LiveActivityIntent`).
+private struct Actions: View {
+    let context: ActivityViewContext<WorkoutActivityAttributes>
+
+    var body: some View {
+        if restEnd(context) != nil {
+            HStack {
+                Button(intent: RestIntent(seconds: -15)) { Text(verbatim: "−15 s").frame(maxWidth: .infinity) }
+                Button(intent: RestIntent(seconds: 15)) { Text(verbatim: "+15 s").frame(maxWidth: .infinity) }
+                Button(intent: RestIntent(seconds: 0)) { Text(w(context, "Salta", "Skip")).frame(maxWidth: .infinity) }
+            }
+            .buttonStyle(.bordered)
+            .tint(liftTint)
+            .font(.system(.subheadline, design: .rounded).weight(.semibold))
+        } else if let label = context.state.setLabel, let pending = context.state.pending {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(label).font(.system(.caption, design: .rounded).weight(.medium)).foregroundStyle(.secondary)
+                    Text(pending).font(.system(.headline, design: .rounded))
+                }
+                Spacer()
+                Button(intent: CompleteSetIntent()) {
+                    Label(w(context, "Fatta", "Done"), systemImage: "checkmark")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(liftTint)
+                .foregroundStyle(.black)
+            }
+        }
     }
 }

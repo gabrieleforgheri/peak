@@ -13,6 +13,10 @@ struct WorkoutActivityAttributes: ActivityAttributes {
         var restEnd: Date? = nil
         /// Il prossimo esercizio della lista di oggi, ancora senza serie. `nil` se non c'è.
         var next: String? = nil
+        /// La serie prevista che si può spuntare dalla schermata di blocco (8.1): «Serie 2 di 6» e «80 kg × 8». `nil` = niente da spuntare.
+        /// Opzionali: uno stato senza questi campi (versione vecchia) si legge lo stesso.
+        var setLabel: String? = nil
+        var pending: String? = nil
     }
 
     var startDate: Date

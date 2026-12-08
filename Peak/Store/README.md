@@ -11,7 +11,7 @@ Persistenza, rete e integrazioni di sistema: contenitore SwiftData, backup, sinc
 - `BackupService`, `RestoreMode`, `BackupError`, DTO in `BackupFile`/`*DTO`.
 - `SyncService` (`State`, `SyncStore`), `SyncDocs`, `PeakAPI`, `WireDoc`, `PeakAPIError`, `PeakLogin`, `PeakKeychain`/`PeakCredentials`.
 - `PeakSocial` (`FriendPerson`, `FriendLists`, `LeagueRow`, `SharedMax`, `NewsEvent`…), `PeakFeed` (HEVY 9.1-9.3: `FeedItem`, `FriendWorkout`, `FeedComment`, `FeedNotice`, `Decodable`; date degli allenamenti ISO, dei commenti in ms), `SocialStore` (anche il feed a pagine e il conto delle notifiche), `Insights`.
-- `HealthService` (anche `readProfile`: sesso, anno, altezza e ultimo peso da Salute, chiesti solo dal primo avvio), `WatchBridge` (messaggi da `../WatchShared/`), `WorkoutActivity` (attributi in `../Shared/`), `RestTimer`.
+- `HealthService` (anche `readProfile`: sesso, anno, altezza e ultimo peso da Salute, chiesti solo dal primo avvio), `WatchBridge` (messaggi da `../WatchShared/`), `WorkoutActivity` (attributi in `../Shared/`; `pending(in:)` è la serie prevista che si spunta dalla schermata di blocco: prossima riga dell'ultimo esercizio toccato, poi il primo della lista con righe da fare, solo peso e ripetizioni), `LiveActivityActions` (i pulsanti della Live Activity: recupero e serie spuntata via `RecordService.addSet`, registrati in `PeakApp.init` perché il sistema può svegliare l'app senza vista), `RestTimer`.
 
 ## Invariants
 - Se `AppStore.isFallback` è `true` niente esce dall'app: né backup automatico né sincronizzazione.

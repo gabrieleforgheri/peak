@@ -4,7 +4,8 @@
 Codice compilato sia dall'app iPhone (`Peak`) sia dall'estensione `PeakWidgets`, come da `project.yml`. Oggi contiene solo il tipo degli attributi della Live Activity.
 
 ## Interface
-- `WorkoutActivityAttributes` (`ActivityAttributes`): `startDate`, `english` (l'estensione non ha le traduzioni); `ContentState` (`Codable, Hashable`) con `exercise`, `sets`, `volume`, `restEnd?`, `next?`.
+- `WorkoutActivityAttributes` (`ActivityAttributes`): `startDate`, `english` (l'estensione non ha le traduzioni); `ContentState` (`Codable, Hashable`) con `exercise`, `sets`, `volume`, `restEnd?`, `next?`, `setLabel?` e `pending?` (la serie prevista da spuntare, 8.1).
+- `LiveActivityIntents.swift`: `RestIntent(seconds:)` (−15/+15, 0 = salta) e `CompleteSetIntent`, `LiveActivityIntent` eseguiti nel processo dell'app; chiamano `LiveActions.perform`, impostato da `LiveActivityActions.register` (in `Peak/Store`) all'avvio. Nell'estensione resta `nil`.
 - Usato da [PeakWidgets](../PeakWidgets/README.md) per disegnare l'attività; l'app iPhone la avvia e la aggiorna.
 
 ## Invariants

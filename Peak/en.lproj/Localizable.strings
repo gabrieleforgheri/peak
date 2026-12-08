@@ -1230,3 +1230,6 @@
 "Aggiunge un allenamento già fatto" = "Adds a workout you already did";
 "Aperta" = "Expanded";
 "Chiusa" = "Collapsed";
+"Serie %@ di %@" = "Set %@ of %@";
+"Secondi" = "Seconds";
+"Serie fatta" = "Set done";

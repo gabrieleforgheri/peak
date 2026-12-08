@@ -8,8 +8,11 @@ struct PeakApp: App {
 
     init() {
         Lang.useEnglishNumbers() // prima di tutto: dopo, la lingua dei numeri è già decisa
-        _settings = State(initialValue: AppSettings())
+        let settings = AppSettings()
+        _settings = State(initialValue: settings)
         container = AppStore.sharedContainer()
+        // i pulsanti della Live Activity possono svegliare l'app in secondo piano, senza la vista: si registrano qui
+        LiveActivityActions.register(container: container, settings: settings)
         Diagnostics.shared.start()
     }
 

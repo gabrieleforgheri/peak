@@ -40,7 +40,7 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 5 Misure e foto | fatto | fatto (BodyMeasurement aggiunto a PeakSchemaV1: migrazione provata sul telefono) | fatto |
 | 6 Schede | fatto | fatto (6.1-6.7 solo typecheck) | 6.4 |
 | 7 Fine allenamento | fatto | fatto (7.1-7.5 solo typecheck) | 7.1 dati |
-| 8 Fuori dall'app | — | da fare | — |
+| 8 Fuori dall'app | — | 8.1 fatto (solo typecheck); 8.2-8.4 da fare | — |
 | 9 Amici | fatto | fatto (9.1-9.7 solo typecheck) | 9.1-9.7 API |
 | 10 Allenatore | fatto | fatto (solo typecheck) | — |
 | 11 Primo avvio | fatto | fatto (11.5 solo typecheck; nuovi permessi di lettura di Salute da provare sul telefono) | 11.6 conteggi, 11.7 `/api/author` |

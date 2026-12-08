@@ -11,13 +11,52 @@ enum WorkoutActivity {
     }
 
     private static func state(for workout: Workout, unit: WeightUnit) -> WorkoutActivityAttributes.ContentState {
-        .init(
-            exercise: workout.orderedSets.last?.exercise?.displayName ?? "",
+        let p = pending(in: workout)
+        return .init(
+            exercise: p?.exercise.displayName ?? workout.orderedSets.last?.exercise?.displayName ?? "",
             sets: workout.workingSetCount,
             volume: Fmt.volume(workout.totalVolume, unit: unit),
             restEnd: RestTimer.shared.end,
-            next: next(for: workout)
+            next: next(for: workout),
+            setLabel: p.map { String(format: "Serie %@ di %@".tr, "\($0.index + 1)", "\($0.total)") },
+            pending: p.map { Fmt.setLine(weight: $0.weight, reps: $0.reps, unit: unit) }
         )
+    }
+
+    /// La serie prevista da spuntare dalla schermata di blocco (8.1): la prossima riga dell'ultimo esercizio toccato, se ne ha ancora,
+    /// altrimenti del primo esercizio della lista di oggi con righe da fare. Solo per peso e ripetizioni. Peso: quello della riga, o
+    /// l'ultimo usato su quell'esercizio; ripetizioni: il massimo della riga, o le ultime fatte.
+    struct Pending {
+        let exercise: Exercise
+        let row: PlanRow
+        let index: Int
+        let total: Int
+        let weight: Double
+        let reps: Int
+    }
+
+    static func pending(in workout: Workout) -> Pending? {
+        guard let context = workout.modelContext else { return nil }
+        let sets = workout.setList
+        let plan = workout.plan
+        let last = workout.orderedSets.last?.exercise?.uuid
+        let ordered = plan.filter { $0.exercise == last } + plan.filter { $0.exercise != last }
+        for item in ordered {
+            let rows = item.rows ?? Plan.expandItem(item)
+            let k = sets.filter { $0.exercise?.uuid == item.exercise }.count
+            guard k < rows.count else { continue }
+            let id = item.exercise
+            var descriptor = FetchDescriptor<Exercise>(predicate: #Predicate { $0.uuid == id })
+            descriptor.fetchLimit = 1
+            guard let exercise = try? context.fetch(descriptor).first, exercise.measure == .weightReps else { return nil }
+            let row = rows[k]
+            let previous = exercise.setList.filter { !$0.isWarmup }.max { $0.createdAt < $1.createdAt }
+            let weight = row.weight ?? previous?.weight ?? 0
+            let reps = row.repsMax > 0 ? row.repsMax : row.repsMin > 0 ? row.repsMin : previous?.reps ?? 0
+            guard reps > 0 else { return nil }
+            return Pending(exercise: exercise, row: row, index: k, total: rows.count, weight: weight, reps: reps)
+        }
+        return nil
     }
 
     /// A fine recupero lo stato è «vecchio»: iOS ridisegna da solo (entro un minuto circa), anche con l'app in secondo piano, e si torna alla durata.

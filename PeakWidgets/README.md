@@ -6,6 +6,7 @@ Estensione WidgetKit dell'iPhone (target `PeakWidgets`, `app-extension`; sorgent
 ## Interface
 - `PeakWidgetsBundle` (@main `WidgetBundle`): espone solo `WorkoutLiveActivity`.
 - `WorkoutLiveActivity` (`Widget`): `ActivityConfiguration` su `WorkoutActivityAttributes`, con vista schermata di blocco (`LockScreenView`) e regioni Dynamic Island (espansa, compatta, minimale).
+- `Actions` (8.1): in recupero −15 s, +15 s e Salta (`RestIntent`); altrimenti «Serie 2 di 6», peso per ripetizioni e «Fatta» (`CompleteSetIntent`). Sulla schermata di blocco e nella Dynamic Island espansa.
 - Funzione privata `timer(_:)`: conto alla rovescia fino a `restEnd` durante il recupero, altrimenti durata dalla `startDate`.
 
 ## Invariants
