@@ -71,7 +71,7 @@ struct MonthGridView: View {
     }
 
     private func content(_ day: String, _ list: [String]?) -> some View {
-        let size: CGFloat = compact ? 22 : 36
+        let size: CGFloat = compact ? 20 : 36
         let isToday = day == today
         return VStack(spacing: Theme.Space.xs) {
             Text(verbatim: "\(dayNumber(day))")

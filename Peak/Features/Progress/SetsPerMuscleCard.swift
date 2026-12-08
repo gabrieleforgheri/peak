@@ -66,6 +66,8 @@ struct SetsPerMuscleCard: View {
                                 .accessibilityAddTraits(chosen.contains(x.id) ? .isSelected : [])
                             }
                         }
+                    } else if data == nil {
+                        Color.clear.frame(height: 200)
                     } else {
                         Text("Servono almeno due periodi con serie: prova un intervallo più lungo o raggruppa per settimana.")
                             .font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary)

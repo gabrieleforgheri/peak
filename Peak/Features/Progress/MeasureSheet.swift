@@ -157,6 +157,7 @@ struct MeasureSheet: View {
                 .padding(.horizontal, Theme.Space.l)
                 .padding(.bottom, Theme.Space.xl)
             }
+            .scrollDismissesKeyboard(.interactively)
             .screenBackground(settings.accentColor)
             .navigationTitle(entry == nil ? "Aggiungi misure" : "Modifica misure")
             .navigationBarTitleDisplayMode(.inline)
