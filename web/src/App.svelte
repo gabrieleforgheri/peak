@@ -11,6 +11,8 @@
 	import Maxes from './pages/Maxes.svelte'
 	import ExerciseDetail from './pages/ExerciseDetail.svelte'
 	import Workouts from './pages/Workouts.svelte'
+	import Explore from './pages/Explore.svelte'
+	import ExploreProgram from './pages/ExploreProgram.svelte'
 	import Session from './pages/Session.svelte'
 	import Summary from './pages/Summary.svelte'
 	import Me from './pages/Me.svelte'
@@ -78,6 +80,7 @@
 				{#if route.parts[1]}<ExerciseDetail id={route.parts[1]} />{:else}<Maxes />{/if}
 			{:else if tab === 'allenamento'}
 				{#if route.parts[2] === 'riepilogo'}<Summary id={route.parts[1]} />
+				{:else if route.parts[1] === 'esplora'}{#if route.parts[2]}<ExploreProgram id={route.parts[2]} />{:else}<Explore />{/if}
 				{:else if route.parts[1]}<Session id={route.parts[1]} />
 				{:else}<Workouts />{/if}
 			{:else if tab === 'me'}

@@ -1,6 +1,6 @@
 import type { AnyRecord } from '@common/records.ts'
 import type { Limbs } from '@common/domain.ts'
-import type { ExerciseDoc, GlyphName, MeasurementDoc, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
+import type { CoachSetting, ExerciseDoc, GlyphName, MeasurementDoc, ProgramDoc, SetType, TemplateDoc, WorkoutDoc } from '@common/docs.ts'
 import type { ACCENTS } from '@common/docs.ts'
 import type { Muscle, View } from '@common/muscle-info.ts'
 
@@ -52,6 +52,8 @@ export interface Settings {
 	sex: '' | 'm' | 'f'; birthYear: number
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
+	/** L'allenatore automatico (fase 10): null = mai usato; `excludedExercises` = «non proporre più», id del catalogo. */
+	coach: CoachSetting | null; excludedExercises: string[]
 }
 export interface Model {
 	exercises: Ex[]

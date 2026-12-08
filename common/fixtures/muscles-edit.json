@@ -1,0 +1,10 @@
+[
+ {"nome": "principale: da vuoto", "op": "primary", "before": [], "muscle": "chest", "after": ["chest"]},
+ {"nome": "principale: un altro passa in testa, il vecchio resta secondario", "op": "primary", "before": ["chest", "triceps"], "muscle": "triceps", "after": ["triceps", "chest"]},
+ {"nome": "principale: un muscolo nuovo va davanti a tutti", "op": "primary", "before": ["chest", "triceps"], "muscle": "deltoids", "after": ["deltoids", "chest", "triceps"]},
+ {"nome": "principale: toccare il principale lo toglie, il secondo diventa principale", "op": "primary", "before": ["chest", "triceps"], "muscle": "chest", "after": ["triceps"]},
+ {"nome": "secondari: si aggiunge in coda", "op": "secondary", "before": ["chest"], "muscle": "triceps", "after": ["chest", "triceps"]},
+ {"nome": "secondari: si toglie", "op": "secondary", "before": ["chest", "triceps", "deltoids"], "muscle": "triceps", "after": ["chest", "deltoids"]},
+ {"nome": "secondari: il principale non si toglie da qui", "op": "secondary", "before": ["chest", "triceps"], "muscle": "chest", "after": ["chest", "triceps"]},
+ {"nome": "secondari: senza principale il primo muscolo diventa il principale", "op": "secondary", "before": [], "muscle": "biceps", "after": ["biceps"]}
+]
