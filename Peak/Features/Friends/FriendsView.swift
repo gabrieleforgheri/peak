@@ -418,7 +418,7 @@ struct NewsRow: View {
 }
 
 /// La lettera di benvenuto dell'autore di Peak (11.7), come `WelcomeLetter.svelte`: si chiude con la X (vale su ogni dispositivo,
-/// `welcomeLetterClosed`) e ha il pulsante per aggiungerlo come amico. Senza autore sul server, niente pulsante. Il testo è una bozza.
+/// `welcomeLetterClosed`) e ha il pulsante per aggiungerlo come amico. Senza autore sul server, niente pulsante.
 private struct WelcomeLetterCard: View {
     @Environment(AppSettings.self) private var settings
     @State private var author: (FriendPerson, FriendState)?
@@ -437,10 +437,16 @@ private struct WelcomeLetterCard: View {
                     .foregroundStyle(Theme.textSecondary)
                     .accessibilityLabel("Chiudi la lettera")
                 }
-                Text("Ciao, sono chi ha fatto Peak. L'ho costruita per allenarmi meglio io, e adesso è anche tua: segna le serie, guarda i progressi, invita chi si allena con te.")
+                Text("Peak serve a una cosa: arrivare in palestra sapendo già quanto caricare. Spunta le serie mentre ti alleni: la volta dopo le ritrovi lì, e i record si segnano da soli.")
                     .font(Theme.Text.subhead.weight(.regular)).foregroundStyle(Theme.textSecondary)
-                Text("Se qualcosa non va o ti manca, scrivimelo: leggo tutto.")
+                Text("Con gli amici è meglio: vedete gli allenamenti che scegliete di condividere e vi confrontate sugli stessi esercizi. Peso, misure e foto dei progressi restano solo tuoi.")
                     .font(Theme.Text.subhead.weight(.regular)).foregroundStyle(Theme.textSecondary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Buon allenamento!").font(Theme.Text.subhead.weight(.regular)).foregroundStyle(Theme.textSecondary)
+                    if let person = author?.0 {
+                        Text(verbatim: person.name.isEmpty ? "@" + person.username : person.name).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
+                    }
+                }
                 if case let (person, state)? = author, state != .friends {
                     Button { Task { await add(person) } } label: {
                         Label(label(person, state), systemImage: state == .sent ? "checkmark" : "plus")

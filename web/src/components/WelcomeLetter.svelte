@@ -8,7 +8,6 @@
 	/**
 	 * La lettera di benvenuto dell'autore di Peak in Amici (HEVY 11.7): si chiude con la X (vale su ogni dispositivo, `welcomeLetterClosed`)
 	 * e ha il pulsante per aggiungerlo come amico. L'autore è il primo admin che esiste (`/api/author`); se non c'è, niente pulsante.
-	 * Il testo è una bozza da riscrivere.
 	 */
 	let author = $state<(Person & { status: FriendState }) | null>(null)
 	let busy = $state(false)
@@ -28,8 +27,9 @@
 		<b class="ttl">{t('Benvenuto su Peak')}</b>
 		<button class="icon-btn" onclick={() => setSetting('welcomeLetterClosed', true)} aria-label={t('Chiudi la lettera')}><Icon name="x" size={20} /></button>
 	</div>
-	<p>{t('Ciao, sono chi ha fatto Peak. L\'ho costruita per allenarmi meglio io, e adesso è anche tua: segna le serie, guarda i progressi, invita chi si allena con te.')}</p>
-	<p>{t('Se qualcosa non va o ti manca, scrivimelo: leggo tutto.')}</p>
+	<p>{t('Peak serve a una cosa: arrivare in palestra sapendo già quanto caricare. Spunta le serie mentre ti alleni: la volta dopo le ritrovi lì, e i record si segnano da soli.')}</p>
+	<p>{t('Con gli amici è meglio: vedete gli allenamenti che scegliete di condividere e vi confrontate sugli stessi esercizi. Peso, misure e foto dei progressi restano solo tuoi.')}</p>
+	<p>{t('Buon allenamento!')}{#if author}<br /><b>{author.name || '@' + author.username}</b>{/if}</p>
 	{#if author && author.status !== 'friends'}
 		<button class="btn primary block" onclick={add} disabled={busy || author.status === 'sent'}>
 			<Icon name="plus" size={20} />{author.status === 'sent' ? t('Richiesta inviata') : t('Aggiungi {0} agli amici', author.name || '@' + author.username)}
