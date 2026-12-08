@@ -1188,3 +1188,28 @@
 "Imposta %@" = "Set %@";
 "Documento scartato dal server: %@" = "Document discarded by the server: %@";
 "Primario" = "Primary";
+
+/* HEVY 1.10, 1.11, 1.14, 1.15, 1.17, 1.18 */
+"Allenamento in corso" = "Workout in progress";
+"Torna all'allenamento in corso" = "Back to the workout in progress";
+"Durante l'allenamento" = "During the workout";
+"Finché l'allenamento in corso è a schermo il telefono non si blocca." = "While the workout in progress is on screen the phone does not lock.";
+"Fine del recupero" = "End of rest";
+"Conta nel volume e nelle serie dei grafici. Nei record non conta mai." = "Counts in the volume and sets of the charts. Never in records.";
+"I passi di «Aggiungi riscaldamento». I pesi vanno sulla griglia del macchinario." = "The steps of “Add warm-up”. Weights snap to the machine's grid.";
+"Oltre alla sbarra olimpica: EZ, corta, trap bar. Si scelgono dal tasto «Dischi» sopra la tastiera." = "Besides the Olympic bar: EZ, short, trap bar. Pick them from the “Plates” key above the keyboard.";
+"Come nelle impostazioni (%@)" = "As in settings (%@)";
+"Unità: %@" = "Unit: %@";
+"In pausa" = "Paused";
+"Cambia inizio e durata, o mette in pausa" = "Changes start and duration, or pauses";
+"Metti in pausa" = "Pause";
+"In pausa: la durata è ferma." = "Paused: the duration is stopped.";
+"In pausa la durata si ferma, il resto dell'allenamento resta com'è." = "While paused the duration stops; the rest of the workout stays as it is.";
+"Cambiando la durata si sposta l'inizio." = "Changing the duration moves the start.";
+"Cambiando la durata si sposta la fine." = "Changing the duration moves the end.";
+"Non si può montare: usa %@" = "Can't be loaded: use %@";
+"Mostra i dischi per questo peso" = "Shows the plates for this weight";
+"Impostazioni allenamento" = "Workout settings";
+"peso" = "weight";
+"durata" = "duration";
+"distanza" = "distance";

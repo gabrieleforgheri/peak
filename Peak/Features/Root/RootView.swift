@@ -102,18 +102,22 @@ struct RootView: View {
         @Bindable var nav = nav
         return TabView(selection: $nav.tab) {
             WorkoutsListView()
+                .safeAreaInset(edge: .bottom, spacing: 0) { ActiveWorkoutBar() }
                 .tabItem { Label("Allenamento", systemImage: "figure.strengthtraining.traditional") }
                 .tag(AppNav.Tab.workouts)
 
             MaxesListView()
+                .safeAreaInset(edge: .bottom, spacing: 0) { ActiveWorkoutBar() }
                 .tabItem { Label { Text("Macchinari") } icon: { machinesIcon } }
                 .tag(AppNav.Tab.machines)
 
             MeView()
+                .safeAreaInset(edge: .bottom, spacing: 0) { ActiveWorkoutBar() }
                 .tabItem { Label("Me", systemImage: "person.crop.circle.fill") }
                 .tag(AppNav.Tab.me)
 
             FriendsView()
+                .safeAreaInset(edge: .bottom, spacing: 0) { ActiveWorkoutBar() }
                 .tabItem { Label("Amici", systemImage: "person.2.fill") }
                 .tag(AppNav.Tab.friends)
         }

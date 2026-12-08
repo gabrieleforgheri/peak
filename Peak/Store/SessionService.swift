@@ -215,6 +215,48 @@ enum SessionService {
         return row.id
     }
 
+    /// Il carico di arrivo proposto per il riscaldamento (HEVY 1.10, `warmupTarget` di web/src/lib/live.ts): il peso della prima riga che non è di
+    /// riscaldamento, altrimenti la prima serie di lavoro della volta scorsa, altrimenti il massimale. In kg, totale.
+    static func warmupTarget(_ workout: Workout, _ exercise: Exercise, fromTemplate: Bool, known: [UUID: Exercise]) -> Double? {
+        if let c = ctx(workout, exercise, known: known),
+           let first = c.rows.first(where: { SessionTable.rowType($0) != .warmup }),
+           let w = first.set?.weight ?? first.row?.weight, w > 0 { return w }
+        if let last = previous(workout, exercise, fromTemplate: fromTemplate).first(where: { !$0.set.isWarmup }), last.set.weight > 0 { return last.set.weight }
+        return exercise.bestRecord.map(\.weight).flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    /// Mette le righe di riscaldamento (peso in kg, ripetizioni) in cima alla tabella dell'esercizio; in un allenamento concluso no.
+    /// Dice quante ne ha messe (`insertWarmup` di web/src/lib/live.ts).
+    @discardableResult
+    static func insertWarmup(_ workout: Workout, _ exercise: Exercise, steps: [(weight: Double, reps: Int)], known: [UUID: Exercise]) -> Int {
+        guard workout.isActive, let c = ctx(workout, exercise, known: known) else { return 0 }
+        let base = c.item.rows ?? SessionTable.convertRows(c.item, c.sets.map(sessionSet))
+        let add = steps.prefix(max(0, SessionTable.maxRows - base.count)).map { PlanRow(type: .warmup, weight: $0.weight, repsMin: $0.reps, repsMax: $0.reps) }
+        guard !add.isEmpty else { return 0 }
+        savePlan(c, exercise.uuid, withRows(c.item, add + base))
+        save(workout)
+        return add.count
+    }
+
+    /// Pausa e ripresa dell'allenamento in corso (HEVY 1.14).
+    static func setPaused(_ workout: Workout, _ on: Bool) {
+        guard workout.isActive else { return }
+        workout.setPaused(on)
+        save(workout)
+    }
+
+    /// Inizio e/o durata scritti a mano (HEVY 1.14, `WorkoutTime.editTimes`): la durata di uno in corso sposta l'inizio.
+    static func editTimes(_ workout: Workout, date: Date?, seconds: Int?) {
+        workout.editTimes(date: date, seconds: seconds)
+        save(workout)
+    }
+
+    /// L'unità con cui si mostrano i pesi di un esercizio (HEVY 1.17): nil = quella delle impostazioni. I dati restano in kg.
+    static func setUnit(_ exercise: Exercise, _ unit: WeightUnit?) {
+        exercise.unitRaw = unit?.rawValue
+        if let context = exercise.modelContext, context.hasChanges { try? context.save() }
+    }
+
     /// Toglie la riga (e la serie, se spuntata). Un allenamento concluso non ha righe previste: si cancella solo la serie.
     static func removeRow(_ workout: Workout, _ exercise: Exercise, row rowID: UUID, known: [UUID: Exercise]) {
         guard let c = ctx(workout, exercise, known: known), let t = touch(c, rowID), let target = c.rows.first(where: { $0.id == rowID }) else { return }

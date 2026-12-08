@@ -151,4 +151,17 @@ enum RecordService {
     static func personalRecords(in workout: Workout) -> [WorkoutSet] {
         workout.orderedSets.filter(\.isPersonalRecord)
     }
+
+    /// I record in diretta di una serie appena spuntata (HEVY 1.15, `LiveRecords`): rispetto alle serie valide di prima dello stesso
+    /// esercizio (stessa linea a un braccio, niente riscaldamento né serie escluse, allenamenti che esistono) e ai massimali a mano.
+    /// Si calcola e non si salva.
+    static func liveRecords(for set: WorkoutSet) -> [LiveRecords.Kind] {
+        guard let exercise = set.exercise, !set.isWarmup, !set.excludedFromRecords else { return [] }
+        let sets = exercise.setList.filter {
+            $0.uuid != set.uuid && $0.workout != nil && $0.singleArm == set.singleArm && !$0.isWarmup && !$0.excludedFromRecords
+                && ($0.createdAt < set.createdAt || ($0.createdAt == set.createdAt && $0.order < set.order))
+        }
+        let manual = (exercise.records ?? []).filter { $0.singleArm == set.singleArm && $0.date <= set.createdAt }
+        return LiveRecords.records(exercise.measure, set.perf, prior: sets.map(\.perf) + manual.map(\.perf))
+    }
 }

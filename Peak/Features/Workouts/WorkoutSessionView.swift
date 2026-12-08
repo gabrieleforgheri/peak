@@ -50,6 +50,16 @@ struct WorkoutSessionView: View {
     @FocusState private var focus: SessionDrafts.Key?
     /// L'esercizio verso cui la pagina deve scorrere (nuovo esercizio, o il prossimo di un superset).
     @State private var scrollTarget: UUID?
+    /// Durata e pausa (1.14), impostazioni dalla sessione (1.17), riscaldamento (1.10), dischi dalla tastiera (1.11).
+    @State private var editingTime = false
+    @State private var showingSettings = false
+    @State private var warmupFor: Exercise?
+    private struct PlatesTarget: Identifiable { let exercise: Exercise; let row: UUID; let total: Double; var id: UUID { row } }
+    @State private var platesTarget: PlatesTarget?
+    /// I record in diretta (1.15): le serie col medaglione e la striscia in alto con esercizio e tipi di record.
+    @State private var liveRecordSets: Set<UUID> = []
+    private struct LiveBanner: Equatable { let id = UUID(); let text: String }
+    @State private var liveBanner: LiveBanner?
 
     private var canUseWatch: Bool {
         workout.isActive && settings.watchEnabled && WatchBridge.shared.isWatchAppInstalled
@@ -122,6 +132,7 @@ struct WorkoutSessionView: View {
                                 isCurrent: exercise.persistentModelID == currentExerciseID,
                                 recordSet: recordSet,
                                 recordTick: recordTick,
+                                liveRecords: liveRecordSets,
                                 drafts: drafts,
                                 focus: $focus,
                                 canUseWatch: canUseWatch,
@@ -134,7 +145,9 @@ struct WorkoutSessionView: View {
                                 onSuperset: { supersetFor = exercise },
                                 onRemove: { askRemove(exercise) },
                                 onAddSetSheet: { addSetTarget = exercise },
-                                onStartOnWatch: { WatchBridge.shared.start(exercise, in: workout) }
+                                onStartOnWatch: { WatchBridge.shared.start(exercise, in: workout) },
+                                onWarmup: { warmupFor = exercise },
+                                onUnit: { SessionService.setUnit(exercise, $0) }
                             )
                             .id(item.exercise)
                             .appear(index + 1)
@@ -217,7 +230,8 @@ struct WorkoutSessionView: View {
                 total: total,
                 muscles: workedMuscles(list, known),
                 onFinish: { drafts.flush(); showingFinishConfirm = true },
-                onSummary: { showingSummary = true }
+                onSummary: { showingSummary = true },
+                onDuration: { drafts.flush(); editingTime = true }
             )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -230,6 +244,7 @@ struct WorkoutSessionView: View {
         .onDisappear {
             TourState.shared.inSession = false
             drafts.flush()
+            UIApplication.shared.isIdleTimerDisabled = false
         }
         .onChange(of: scenePhase) { if scenePhase != .active { drafts.flush() } }
         .onChange(of: focus) {
@@ -242,6 +257,14 @@ struct WorkoutSessionView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
+                if let key = focus, key.field == .weight, let exercise = freshKnown()[key.exercise] {
+                    Button {
+                        drafts.flush()
+                        focus = nil
+                        platesTarget = PlatesTarget(exercise: exercise, row: key.row, total: rowWeight(exercise, key.row) ?? 0)
+                    } label: { Label("Dischi", systemImage: "circle.grid.2x1") }
+                    .accessibilityHint("Mostra i dischi per questo peso")
+                }
                 Spacer()
                 Button("Fine") {
                     drafts.flush()
@@ -250,7 +273,26 @@ struct WorkoutSessionView: View {
             }
         }
         .confettiLayer(["record": recordTick])
-        .celebrationToast("Nuovo massimale!", trigger: recordTick)
+        .overlay(alignment: .top) {
+            if let banner = liveBanner {
+                Label(banner.text, systemImage: "medal.fill")
+                    .font(Theme.Text.subhead)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, Theme.Space.l)
+                    .padding(.vertical, Theme.Space.m)
+                    .glassSurface(radius: Theme.Radius.m)
+                    .padding(.horizontal, Theme.Space.l)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .accessibilityAddTraits(.isStaticText)
+                    .task(id: banner.id) {
+                        try? await Task.sleep(for: .seconds(3))
+                        withAnimation(.snappy) { if liveBanner?.id == banner.id { liveBanner = nil } }
+                    }
+            }
+        }
+        .onAppear { applyKeepAwake() }
+        .onChange(of: settings.keepAwake) { applyKeepAwake() }
+        .onChange(of: workout.isActive) { applyKeepAwake() }
         .screenBackground(settings.accentColor)
         .navigationTitle(workout.name.isEmpty ? Fmt.relativeDay(workout.date) : workout.name)
         .navigationBarTitleDisplayMode(.inline)
@@ -258,6 +300,16 @@ struct WorkoutSessionView: View {
             if workout.isActive {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            SessionService.setPaused(workout, !workout.isPaused)
+                        } label: {
+                            Label(workout.isPaused ? "Riprendi" : "Metti in pausa", systemImage: workout.isPaused ? "play" : "pause")
+                        }
+                        Button {
+                            showingSettings = true
+                        } label: {
+                            Label("Impostazioni allenamento", systemImage: "gearshape")
+                        }
                         Button(role: .destructive) {
                             showingDeleteConfirm = true
                         } label: {
@@ -360,6 +412,30 @@ struct WorkoutSessionView: View {
                     }
             }
         }
+        .sheet(isPresented: $editingTime) { WorkoutTimeSheet(workout: workout) }
+        .sheet(isPresented: $showingSettings) {
+            NavigationStack {
+                TrainingSettingsView()
+                    .navigationTitle("Impostazioni")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Chiudi") { showingSettings = false } } }
+            }
+        }
+        .sheet(item: $warmupFor) { exercise in
+            WarmupSheet(
+                exercise: exercise,
+                target: SessionService.warmupTarget(workout, exercise, fromTemplate: settings.previousFrom == "template", known: freshKnown())
+            ) { steps in
+                if SessionService.insertWarmup(workout, exercise, steps: steps, known: freshKnown()) < steps.count { Haptics.warning() }
+                WorkoutActivity.update(for: workout, unit: settings.unit)
+            }
+        }
+        .sheet(item: $platesTarget) { target in
+            PlatesSheet(exercise: target.exercise, total: target.total) { kg in
+                SessionService.edit(workout, target.exercise, row: target.row, [.weight(kg)], known: freshKnown())
+                WorkoutActivity.update(for: workout, unit: settings.unit)
+            }
+        }
         .sheet(isPresented: $showingFocusPicker) {
             FocusPickerSheet(initialName: workout.name, initial: workout.focus, confirmTitle: "Salva") { name, focus in
                 workout.name = name
@@ -371,6 +447,7 @@ struct WorkoutSessionView: View {
             nav.visibleSession = workout.uuid
             WorkoutActivity.start(for: workout, unit: settings.unit)
             knownSets = Set(workout.setList.map(\.uuid))
+            liveRecordSets = Set(workout.setList.filter { !RecordService.liveRecords(for: $0).isEmpty }.map(\.uuid))
             drafts.commit = { key, text in commitDraft(key, text) }
         }
         .onDisappear { if nav.visibleSession == workout.uuid { nav.visibleSession = nil } }
@@ -582,7 +659,39 @@ struct WorkoutSessionView: View {
         let added = sets.filter { !knownSets.contains($0.uuid) }
         knownSets = Set(sets.map(\.uuid))
         guard workout.isActive, !added.isEmpty else { return }
-        if let record = added.first(where: \.isPersonalRecord) { celebrateRecord(record) } else { SoundFX.play(.set) }
+        // la festa solo per un record vero: la prima volta di un esercizio non si festeggia (il record resta nello storico)
+        let live = added.map { (set: $0, kinds: RecordService.liveRecords(for: $0)) }.filter { !$0.kinds.isEmpty }
+        liveRecordSets.formUnion(live.map(\.set.uuid))
+        if let first = live.first {
+            celebrateRecord(first.set)
+            let name = first.set.exercise?.displayName ?? ""
+            withAnimation(.snappy) { liveBanner = LiveBanner(text: "\(name): " + first.kinds.map(Self.recordName).joined(separator: ", ")) }
+        } else {
+            SoundFX.play(.set)
+        }
+    }
+
+    /// Il nome di un tipo di record nella striscia in alto.
+    private static func recordName(_ kind: LiveRecords.Kind) -> String {
+        switch kind {
+        case .weight: return String(localized: "peso")
+        case .oneRm: return String(localized: "1RM stimato")
+        case .volume: return String(localized: "volume della serie")
+        case .reps: return String(localized: "ripetizioni")
+        case .duration: return String(localized: "durata")
+        case .distance: return String(localized: "distanza")
+        }
+    }
+
+    /// Lo schermo resta acceso mentre la sessione in corso è a schermo, se l'impostazione è accesa (1.17).
+    private func applyKeepAwake() {
+        UIApplication.shared.isIdleTimerDisabled = settings.keepAwake && workout.isActive
+    }
+
+    /// Il peso (kg) di una riga: quello della serie fatta, altrimenti quello previsto.
+    private func rowWeight(_ exercise: Exercise, _ row: UUID) -> Double? {
+        guard let c = SessionService.ctx(workout, exercise, known: freshKnown()), let r = c.rows.first(where: { $0.id == row }) else { return nil }
+        return r.set?.weight ?? r.row?.weight
     }
 
     /// La festa del massimale: riga che si accende e badge che rimbalza (nelle righe), coriandoli, toast, suono.

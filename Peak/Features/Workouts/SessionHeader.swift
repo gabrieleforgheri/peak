@@ -12,21 +12,28 @@ struct SessionHeader: View {
     let muscles: [MuscleId]
     let onFinish: () -> Void
     let onSummary: () -> Void
+    /// Tocco sulla durata: inizio, durata, pausa (HEVY 1.14).
+    var onDuration: (() -> Void)?
 
     private var progress: Double { total > 0 ? min(1, Double(done) / Double(total)) : 0 }
 
     var body: some View {
         VStack(spacing: Theme.Space.s) {
             HStack(alignment: .center, spacing: Theme.Space.l) {
-                stat("Durata") {
-                    if workout.isActive {
-                        TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                            Text(Fmt.duration(ctx.date.timeIntervalSince(workout.date)))
+                Button { onDuration?() } label: {
+                    stat(workout.isPaused ? "In pausa" : "Durata") {
+                        if workout.isActive && !workout.isPaused {
+                            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                                Text(Fmt.duration(TimeInterval(workout.seconds(now: ctx.date))))
+                            }
+                        } else {
+                            Text(Fmt.duration(TimeInterval(workout.seconds())))
                         }
-                    } else if let d = workout.duration {
-                        Text(Fmt.duration(d))
                     }
                 }
+                .buttonStyle(.plain)
+                .disabled(onDuration == nil)
+                .accessibilityHint("Cambia inizio e durata, o mette in pausa")
                 stat("Volume") { Text(Fmt.volume(workout.totalVolume, unit: settings.unit)) }
                 stat("Serie") { Text("\(workout.workingSetCount)") }
                 Spacer(minLength: 0)

@@ -5,7 +5,7 @@ Impostazioni raggruppate per categoria (`SettingsCategory`): generali, allenamen
 
 ## Interface
 - `SettingsView`, `SettingsPage`: indice e contenitore di pagina.
-- `GeneralSettingsView` (unità, accento, lingua), `TrainingSettingsView`, `HealthSettingsView`, `WatchSettingsView`, `DataSettingsView` (con `ArchivedExercisesView`), `BackupSettingsView`, `AccountSettingsView`.
+- `GeneralSettingsView` (unità, accento, lingua), `TrainingSettingsView` (anche dalla sessione; con schermo acceso, volumi dei suoni, riscaldamento nelle statistiche, passi del riscaldamento, sbarre su misura), `HealthSettingsView`, `WatchSettingsView`, `DataSettingsView` (con `ArchivedExercisesView`), `BackupSettingsView`, `AccountSettingsView`.
 - `ShareSheet`: wrapper di `UIActivityViewController` per esportare file.
 - Stato letto/scritto su `AppSettings` ([Utils](../../Utils/README.md)); azioni su [Store](../../Store/README.md) (`BackupService`, `SyncService`, `HealthService`).
 

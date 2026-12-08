@@ -5,7 +5,7 @@ Scheda "Allenamento": elenco sessioni e schede, sessione in corso, aggiunta di s
 
 ## Interface
 - `WorkoutsListView` (con `MiniStat`): storico, schede, avvio.
-- `WorkoutSessionView`: sessione attiva (recupero con `RestTimer`, Live Activity, ponte Watch). Ogni card esercizio mostra sotto l'obiettivo un consiglio di carico («Sali a…» / «Resta a…») solo se `progressionEnabled` e la riga della scheda ha `repsMin`/`repsMax` validi: usa quel range, non quello delle impostazioni.
+- `WorkoutSessionView`: sessione attiva (recupero con `RestTimer`, Live Activity, ponte Watch). Tocco sulla durata della testata -> `WorkoutTimeSheet` (inizio, durata, pausa; HEVY 1.14); menu in alto: pausa e «Impostazioni allenamento» (apre `TrainingSettingsView`, 1.17); menu dell'esercizio: «Aggiungi riscaldamento» -> `WarmupSheet` (1.10) e unita' dell'esercizio (1.17); tasto «Dischi» sopra la tastiera di un peso -> `PlatesSheet` (sbarra, dischi, carico piu' vicino; 1.11). Record in diretta (1.15): `RecordService.liveRecords` a ogni serie nuova, striscia in alto e medaglione al posto del numero; la prima volta di un esercizio non si festeggia. Schermo acceso con `keepAwake`. I fogli nuovi stanno in `SessionToolSheets.swift`. Ogni card esercizio mostra sotto l'obiettivo un consiglio di carico («Sali a…» / «Resta a…») solo se `progressionEnabled` e la riga della scheda ha `repsMin`/`repsMax` validi: usa quel range, non quello delle impostazioni.
 - `AddSetSheet` (`Mode`), `ExercisePickerSheet`, `FocusPickerSheet`, `MuscleDetailSheet`.
 - `WorkoutSummaryView`: riepilogo e medaglie dopo la sessione.
 - `TemplateEditorView`, `ProgramEditorView`: `WorkoutTemplate` e `WorkoutProgram`.

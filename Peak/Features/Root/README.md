@@ -7,6 +7,7 @@ Radice dell'app: `TabView` a cinque schede, primo avvio (benvenuto, obiettivo, t
 - `RootView`: tab (`AppNav.Tab`), lancio a freddo; ad ogni avvio esegue backup automatico, `Programs.adoptLoose`, `SyncService.syncNow()`, `Catalog.refresh()`; alla chiusura rifà il backup, al ritorno attivo risincronizza.
 - `WelcomeView`, `GoalPickerView`: primo avvio e obiettivo settimanale.
 - `TourOverlay`, `TourTargetKey`: tutorial a evidenziazione.
+- `ActiveWorkoutBar` (HEVY 1.18): con un allenamento in corso non a schermo, barra sopra le schede (inset in basso di ogni scheda) che riporta alla sessione via `AppNav.resumeActive`.
 - `ConnectFlow` (`@Observable`, `Stage`): macchina a stati del primo collegamento; `ConnectFlowView` e `ConnectSheet` la mostrano.
 - Dipende da [Store](../../Store/README.md) (`SyncService`, `BackupService`, `PeakLogin`) e da tutte le altre schede in [Features](../README.md).
 

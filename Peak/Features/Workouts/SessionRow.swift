@@ -28,6 +28,8 @@ struct SessionRowView: View {
     let ticked: Bool
     /// Cambia a ogni festa di record su questa riga; 0 = nessuna.
     let pulse: Int
+    /// Un record in diretta su questa serie (HEVY 1.15): al posto del numero il medaglione.
+    var medal = false
     let cols: [SessionTable.Field]
     let columns: SessionColumns
     let value: (SessionTable.Field) -> String
@@ -55,10 +57,16 @@ struct SessionRowView: View {
     var body: some View {
         HStack(spacing: Theme.Space.xs) {
             Button(action: onType) {
-                Text(label)
-                    .font(Theme.Text.subhead.monospacedDigit())
-                    .foregroundStyle(SessionMarks.color(type))
-                    .frame(width: columns.number, height: 44)
+                Group {
+                    if medal && ticked {
+                        Image(systemName: "medal.fill").font(Theme.Text.subhead).foregroundStyle(Theme.gold)
+                    } else {
+                        Text(label)
+                            .font(Theme.Text.subhead.monospacedDigit())
+                            .foregroundStyle(SessionMarks.color(type))
+                    }
+                }
+                .frame(width: columns.number, height: 44)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Serie \(label), tipo")

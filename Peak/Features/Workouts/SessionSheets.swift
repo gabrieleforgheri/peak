@@ -4,7 +4,7 @@ import SwiftUI
 // come si scrive il peso. Tutti piccoli, nello stesso stile: titolo, contenuto, «Chiudi».
 
 /// La cornice comune: barra col titolo e «Chiudi», sfondo dell'app.
-private struct SessionSheet<Content: View>: View {
+struct SessionSheet<Content: View>: View {
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -28,7 +28,7 @@ private struct SessionSheet<Content: View>: View {
 }
 
 /// Una riga di scelta: segno, nome e spiegazione, spunta se è quella attuale. Almeno 44 pt di altezza.
-private struct ChoiceRow<Mark: View>: View {
+struct ChoiceRow<Mark: View>: View {
     let name: String
     var text: String?
     let selected: Bool

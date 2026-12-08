@@ -20,6 +20,8 @@ struct ExerciseTableCard: View {
     let isCurrent: Bool
     let recordSet: UUID?
     let recordTick: Int
+    /// Le serie con un record in diretta (HEVY 1.15).
+    var liveRecords: Set<UUID> = []
     let drafts: SessionDrafts
     var focus: FocusState<SessionDrafts.Key?>.Binding
     let canUseWatch: Bool
@@ -36,6 +38,9 @@ struct ExerciseTableCard: View {
     let onRemove: () -> Void
     let onAddSetSheet: () -> Void
     let onStartOnWatch: () -> Void
+    /// «Aggiungi riscaldamento» (HEVY 1.10) e l'unità di questo esercizio (1.17, nil = quella delle impostazioni).
+    var onWarmup: (() -> Void)?
+    var onUnit: ((WeightUnit?) -> Void)?
 
     private enum Sheet: Identifiable {
         case type(UUID), rpe(UUID), details(UUID), notes(SessionService.NoteLevel), rest, weightMode, muscles
@@ -199,10 +204,20 @@ struct ExerciseTableCard: View {
             Menu {
                 Button { onDetail() } label: { Label("Vedi macchinario", systemImage: "info.circle") }
                 if active {
+                    if let onWarmup, Warmup.has(exercise.measure) {
+                        Button { onWarmup() } label: { Label("Aggiungi riscaldamento", systemImage: "flame") }
+                    }
                     Button { onSuperset() } label: { Label(item.superset == nil ? "Aggiungi a superset" : "Superset", systemImage: "rectangle.stack") }
                     Button { onReorder() } label: { Label("Riordina", systemImage: "arrow.up.arrow.down") }
                     Button { onReplace() } label: { Label("Sostituisci", systemImage: "arrow.left.arrow.right") }
                     Button(role: .destructive) { onRemove() } label: { Label("Togli dalla lista", systemImage: "trash") }
+                }
+                if let onUnit, Warmup.has(exercise.measure) || exercise.measure == .assisted {
+                    Picker(selection: Binding(get: { exercise.unitRaw.flatMap(WeightUnit.init(rawValue:)) }, set: { onUnit($0) })) {
+                        Text("Come nelle impostazioni (\(settings.unit.symbol))").tag(WeightUnit?.none)
+                        ForEach(WeightUnit.allCases) { u in Text(u.symbol).tag(WeightUnit?.some(u)) }
+                    } label: { Label("Unità: \(unit.symbol)", systemImage: "scalemass") }
+                    .pickerStyle(.menu)
                 }
             } label: {
                 Image(systemName: "ellipsis").font(Theme.Text.headline).foregroundStyle(Theme.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -322,7 +337,7 @@ struct ExerciseTableCard: View {
                 let eff = SessionTable.effectiveValues(measure, tickRow(r, types[i]), prev: ref(prev[i]), hint: hint)
                 SessionRowView(
                     exerciseID: exercise.uuid, rowID: r.id, label: labels[i], type: types[i], ticked: r.set != nil,
-                    pulse: r.set?.uuid == recordSet ? recordTick : 0, cols: cols, columns: columns,
+                    pulse: r.set?.uuid == recordSet ? recordTick : 0, medal: r.set.map { liveRecords.contains($0.uuid) } ?? false, cols: cols, columns: columns,
                     value: { own(r, $0) },
                     placeholder: { f in
                         switch f {
