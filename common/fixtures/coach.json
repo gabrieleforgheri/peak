@@ -3326,6 +3326,199 @@
       }
     }
   ],
+  "alternatives": [
+    {
+      "name": "panca con bilanciere, tutta la palestra",
+      "exercise": {
+        "id": "bench-press-barbell",
+        "muscles": [
+          "chest",
+          "triceps"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ]
+      },
+      "expected": [
+        "chest-press-machine",
+        "bench-press-dumbbell",
+        "bench-press-smith",
+        "push-up"
+      ]
+    },
+    {
+      "name": "panca con bilanciere, solo manubri",
+      "exercise": {
+        "id": "bench-press-barbell",
+        "muscles": [
+          "chest",
+          "triceps"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "dumbbell"
+        ]
+      },
+      "expected": [
+        "bench-press-dumbbell",
+        "push-up",
+        "push-up-incline",
+        "decline-bench-press-dumbbell"
+      ]
+    },
+    {
+      "name": "panca con bilanciere, uno escluso, uno già nel giorno, uno tuo",
+      "exercise": {
+        "id": "bench-press-barbell",
+        "muscles": [
+          "chest",
+          "triceps"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ],
+        "excluded": [
+          "bench-press-dumbbell"
+        ],
+        "inDay": [
+          "chest-press-machine",
+          "bench-press-barbell"
+        ],
+        "owned": [
+          "push-up"
+        ]
+      },
+      "expected": [
+        "push-up",
+        "bench-press-smith",
+        "cable-chest-press",
+        "push-up-incline"
+      ]
+    },
+    {
+      "name": "esercizio personalizzato (senza id): solo i muscoli",
+      "exercise": {
+        "id": "",
+        "muscles": [
+          "chest",
+          "triceps"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ]
+      },
+      "expected": [
+        "chest-press-machine",
+        "bench-press-barbell",
+        "bench-press-dumbbell",
+        "incline-bench-press-barbell"
+      ]
+    },
+    {
+      "name": "lat machine: stessa famiglia, poi i composti di schiena",
+      "exercise": {
+        "id": "lat-pulldown",
+        "muscles": [
+          "upperBack"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "barbell",
+          "dumbbell",
+          "kettlebell",
+          "machine",
+          "cable",
+          "smith",
+          "plates",
+          "bodyweight",
+          "band",
+          "cardio",
+          "other"
+        ]
+      },
+      "expected": [
+        "lat-pulldown-close-grip",
+        "straight-arm-pulldown",
+        "pull-up",
+        "chin-up"
+      ]
+    },
+    {
+      "name": "leg curl da seduto: solo isolamenti dei femorali",
+      "exercise": {
+        "id": "seated-leg-curl",
+        "muscles": [
+          "hamstring"
+        ]
+      },
+      "context": {
+        "equipment": [
+          "machine",
+          "cable"
+        ]
+      },
+      "expected": [
+        "lying-leg-curl",
+        "standing-leg-curl",
+        "nordic-curl",
+        "glute-ham-raise"
+      ]
+    },
+    {
+      "name": "senza filtro di attrezzi",
+      "exercise": {
+        "id": "dumbbell-curl",
+        "muscles": [
+          "biceps"
+        ]
+      },
+      "context": {},
+      "expected": [
+        "alternating-dumbbell-curl",
+        "preacher-curl-dumbbell",
+        "incline-dumbbell-curl",
+        "barbell-curl"
+      ]
+    }
+  ],
   "loadStatus": [
     {
       "name": "nessuna sessione",

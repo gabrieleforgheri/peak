@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import {
   equipmentAllows, generateProgram, isCompoundMovement, MAX_WEEKLY_SETS, movementOf, splitFor, TARGET_SETS,
   type CoachAnswers, type DayKind, type GeneratedProgram,
+  alternatives, type AlternativesContext,
   loadStatus, type LoadStatus,
 } from './coach.ts'
 import type { CatalogEntry } from './catalog.ts'
@@ -51,6 +52,7 @@ const compactProgram = (p: GeneratedProgram) => ({
 
 interface Fx {
   generate: { name: string; answers: CoachAnswers; owned: string[]; expected: ReturnType<typeof compactProgram> }[]
+  alternatives: { name: string; exercise: { id: string; muscles: string[] }; context: AlternativesContext; expected: string[] }[]
   loadStatus: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number]; expected: LoadStatus }[]
 }
 
@@ -69,6 +71,16 @@ const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateT
 ]
 const build = (c: (typeof GENERATE)[number]): GeneratedProgram => generateProgram(c.answers, CATALOG, c.owned)
 
+const ALTERNATIVES: { name: string; exercise: { id: string; muscles: string[] }; context: AlternativesContext }[] = [
+  { name: 'panca con bilanciere, tutta la palestra', exercise: { id: 'bench-press-barbell', muscles: ['chest', 'triceps'] }, context: { equipment: GYM } },
+  { name: 'panca con bilanciere, solo manubri', exercise: { id: 'bench-press-barbell', muscles: ['chest', 'triceps'] }, context: { equipment: ['dumbbell'] } },
+  { name: 'panca con bilanciere, uno escluso, uno già nel giorno, uno tuo', exercise: { id: 'bench-press-barbell', muscles: ['chest', 'triceps'] }, context: { equipment: GYM, excluded: ['bench-press-dumbbell'], inDay: ['chest-press-machine', 'bench-press-barbell'], owned: ['push-up'] } },
+  { name: 'esercizio personalizzato (senza id): solo i muscoli', exercise: { id: '', muscles: ['chest', 'triceps'] }, context: { equipment: GYM } },
+  { name: 'lat machine: stessa famiglia, poi i composti di schiena', exercise: { id: 'lat-pulldown', muscles: ['upperBack'] }, context: { equipment: GYM } },
+  { name: 'leg curl da seduto: solo isolamenti dei femorali', exercise: { id: 'seated-leg-curl', muscles: ['hamstring'] }, context: { equipment: ['machine', 'cable'] } },
+  { name: 'senza filtro di attrezzi', exercise: { id: 'dumbbell-curl', muscles: ['biceps'] }, context: {} },
+]
+
 const LOAD: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number] }[] = [
   { name: 'nessuna sessione', history: [] },
   { name: 'una sola sessione, anche in cima alle ripetizioni', history: [[{ weight: 60, reps: 12 }, { weight: 60, reps: 12 }]] },
@@ -82,6 +94,7 @@ const LOAD: { name: string; history: { weight: number; reps: number }[][]; range
 const writeFixture = (): void => {
   const fx: Fx = {
     generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
+    alternatives: ALTERNATIVES.map((c) => ({ ...c, expected: alternatives(c.exercise, CATALOG, c.context).map((e) => e.id) })),
     loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
@@ -245,5 +258,28 @@ test('loadStatus: in apprendimento, sale o resta (il carico resta nextLoad)', ()
   assert.equal(fx.loadStatus.length, LOAD.length)
   for (const c of fx.loadStatus) assert.equal(loadStatus(c.history, c.range), c.expected, c.name)
   assert.deepEqual(fx.loadStatus.map((c) => c.expected), ['learning', 'learning', 'up', 'hold', 'up', 'up', 'hold'])
+})
+
+// ---- 10.3 ------------------------------------------------------------------------------------------------------------------------
+
+test('alternatives: fino a quattro, stesso muscolo principale e movimento simile, senza esclusi né già nel giorno, ordine stabile', () => {
+  assert.equal(fx.alternatives.length, ALTERNATIVES.length)
+  for (const c of fx.alternatives) {
+    const list = alternatives(c.exercise, CATALOG, c.context)
+    assert.deepEqual(list.map((e) => e.id), c.expected, c.name)
+    assert.deepEqual(alternatives(c.exercise, CATALOG, c.context).map((e) => e.id), c.expected, 'stabile')
+    assert.ok(list.length <= 4 && list.length > 0, c.name)
+    for (const e of list) {
+      assert.equal(e.muscles[0], c.exercise.muscles[0], `${c.name}: ${e.id}`)
+      assert.ok(!(c.context.excluded ?? []).includes(e.id) && !(c.context.inDay ?? []).includes(e.id) && e.id !== c.exercise.id, `${c.name}: ${e.id}`)
+      if (c.context.equipment) assert.ok(equipmentAllows(c.context.equipment, e), `${c.name}: ${e.id}`)
+    }
+  }
+  const bench = fx.alternatives[0]!.expected
+  assert.ok(movementOf(bench[0]!) === movementOf('bench-press-barbell'), 'prima la stessa famiglia')
+  assert.deepEqual(fx.alternatives[6]!.expected.length, 4)
+  assert.deepEqual(alternatives({ id: 'x', muscles: [] }, CATALOG), [])
+  // «tuo» viene prima, a parità di famiglia
+  assert.ok(fx.alternatives[2]!.expected.includes('push-up') && !fx.alternatives[2]!.expected.includes('bench-press-dumbbell'))
 })
 

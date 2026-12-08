@@ -468,3 +468,45 @@ export function loadStatus(history: readonly (readonly { weight: number; reps: n
   if (history.length < 2) return 'learning'
   return nextLoad([...history[history.length - 1]!], 1, range)?.up ? 'up' : 'hold'
 }
+
+// ---- 10.3 sostituzioni ---------------------------------------------------------------------------------------------------------
+
+export interface AlternativesContext {
+  /** Gli attrezzi che hai; assente = nessun filtro. */
+  equipment?: readonly Equipment[]
+  /** Gli id da non proporre più. */
+  excluded?: readonly string[]
+  /** Gli id già nel giorno (compreso quello che si sostituisce). */
+  inDay?: readonly string[]
+  /** Gli id che hai già come esercizi: a parità vengono prima. */
+  owned?: readonly string[]
+}
+
+/**
+ * Fino a quattro sostituti dello stesso muscolo principale e di movimento simile: prima la stessa famiglia, poi altre dello stesso tipo
+ * (composto con composto, isolamento con isolamento). A parità: ciò che hai già, lo stesso attrezzo, l'ordine del catalogo. Ordine stabile.
+ * `exercise`: la voce del catalogo (o i muscoli di un esercizio personalizzato, con `id` vuoto); `measure` e `equipment` si leggono dal catalogo.
+ */
+export function alternatives(
+  exercise: { id: string; muscles: readonly string[]; equipment?: Equipment }, catalog: readonly CatalogEntry[], context: AlternativesContext = {},
+): CatalogEntry[] {
+  const primary = exercise.muscles[0]
+  if (!primary) return []
+  const self = catalog.find((e) => e.id === exercise.id)
+  const family = exercise.id ? movementOf(exercise.id) : ''
+  const compound = exercise.id ? isCompoundMovement(exercise.id) : exercise.muscles.length > 1
+  const eq = self?.equipment ?? exercise.equipment
+  const skip = new Set([...(context.excluded ?? []), ...(context.inDay ?? []), exercise.id])
+  const have = new Set(context.owned ?? [])
+  const timed = isTimed(self?.measure), distance = self?.measure === 'weightDistance'
+  const scored = catalog.flatMap((e, i) => {
+    if (e.muscles[0] !== primary || skip.has(e.id) || (e.equipment === 'cardio') !== (self?.equipment === 'cardio')) return []
+    if (context.equipment && !equipmentAllows(context.equipment, e)) return []
+    if (isTimed(e.measure) !== timed || (e.measure === 'weightDistance') !== distance) return []
+    const same = family !== '' && movementOf(e.id) === family
+    if (!same && isCompoundMovement(e.id) !== compound) return []
+    return [{ e, key: [same ? 0 : 1, have.has(e.id) ? 0 : 1, NICHE.test(e.id) ? 1 : 0, eq !== undefined && e.equipment === eq ? 0 : 1, i] }]
+  })
+  scored.sort((a, b) => { for (let i = 0; i < 5; i++) if (a.key[i] !== b.key[i]) return a.key[i]! - b.key[i]!; return 0 })
+  return scored.slice(0, 4).map((x) => x.e)
+}
