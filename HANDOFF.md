@@ -15,10 +15,11 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 | 8 Fuori dall'app | — | da fare | — |
 | 9 Amici | fatto | da fare | 9.1-9.7 API |
 | 10 Allenatore | fatto | da fare | — |
+| 11 Primo avvio | fatto | da fare (11.1-11.8, 11.4 solo iPhone) | 11.6 conteggi, 11.7 `/api/autore` |
 
 - Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
 - Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.
-- **Come si lavora dall'8 dicembre**: niente subagenti, un lavoro alla volta (CLAUDE.md). I quattro lavori degli agenti fermati a meta' sono salvati come commit «WIP» sui rami `worktree-agent-*` (worktree in `.claude/worktrees/`), da finire in ordine: (1) web fine allenamento e storico: FATTO e unito; (2) web amici 9.1-9.7: FATTO e unito; (3) iPhone 1.10-1.18 + formato 3: FATTO e unito; (4) primo avvio fase 11 web (`worktree-agent-a88054fcbc77d508b`). Poi: (5) backend tutto in inglese (file, rotte, link, messaggi; alias per i client installati). Gemelle Swift da scrivere: `planChanges`/`updatedTemplateItems` (plan.json) e `liftComparison` (lift.json).
+- **Come si lavora dall'8 dicembre**: niente subagenti, un lavoro alla volta (CLAUDE.md). I quattro lavori degli agenti fermati a meta' sono salvati come commit «WIP» sui rami `worktree-agent-*` (worktree in `.claude/worktrees/`), da finire in ordine: (1) web fine allenamento e storico: FATTO e unito; (2) web amici 9.1-9.7: FATTO e unito; (3) iPhone 1.10-1.18 + formato 3: FATTO e unito; (4) primo avvio fase 11 web: FATTO e unito (iPhone da fare, con 11.4 Salute). Poi: (5) backend tutto in inglese (file, rotte, link, messaggi; alias per i client installati). Gemelle Swift da scrivere: `planChanges`/`updatedTemplateItems` (plan.json) e `liftComparison` (lift.json).
 - Non salvati nel checkout principale (della sessione precedente, non toccati): `README.md` modificato e i README nuovi delle cartelle `Peak/`, `PeakWatch/`, `scripts/` ecc.
 - Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
 

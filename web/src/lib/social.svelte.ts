@@ -80,6 +80,8 @@ export const removeFriend = async (id: number) => { await json(`/api/amici/${id}
 export const createInvite = () => json<{ codice: string; scade: number }>('/api/inviti', { method: 'POST' })
 export const useInvite = (code: string) => json<{ amico: Person }>(`/api/inviti/${encodeURIComponent(code)}`, { method: 'POST' })
 export const getLeague = async () => (await json<{ righe: LeagueRow[] }>('/api/lega'))?.righe ?? null
+/** L'autore di Peak e lo stato della vostra amicizia, per la lettera di benvenuto (11.7); null se non c'è. */
+export const getAuthor = async () => (await json<{ autore: (Person & { stato: FriendState }) | null }>('/api/autore'))?.autore ?? null
 export const getProfile = (id: number) => json<Profile>(`/api/amici/${id}`)
 export const getBoard = async (catalog: string, days = 0) => (await json<{ righe: BoardRowW[] }>(`/api/classifica/${encodeURIComponent(catalog)}?periodo=${days}`))?.righe ?? null
 export const getBoards = async (days = 0) => (await json<{ esercizi: BoardItem[] }>(`/api/classifiche?periodo=${days}`))?.esercizi ?? null

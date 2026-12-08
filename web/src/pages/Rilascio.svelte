@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
+	import { HEARD_FROM, type HeardFrom } from '@common/onboarding.ts'
 	import { t, tn } from '../lib/i18n.ts'
 	import { call } from '../lib/sync.ts'
 	import { toast } from '../lib/toast.svelte.ts'
@@ -22,8 +23,12 @@
 	let commit = $state('')
 	let confirming = $state(false)
 
+	// «Come ci hai conosciuto?» (11.6): solo i conteggi per risposta, mai chi l'ha data
+	let heard = $state<{ risposte: Record<string, number>; utenti: number } | null>(null)
+	const HEARD_NAMES: Record<HeardFrom, string> = { friend: t('Da un amico'), social: t('Dai social'), video: t('Da un video'), web: t('Cercando sul web'), altstore: t('Da AltStore'), other: t('Altro') }
 	async function load() {
 		try { const r = await call('/api/rilascio'); if (r.ok) st = await r.json() } catch { /* offline: resta l'ultimo stato */ }
+		try { const r = await call('/api/rilascio/conosciuti'); if (r.ok) heard = await r.json() } catch { /* come sopra */ }
 	}
 	/** Una POST: la risposta è lo stato nuovo. */
 	async function send(path: string, body: unknown = {}): Promise<boolean> {
@@ -76,6 +81,15 @@
 				<div class="small muted">{t('Ultima ora: {0} errori del server, {1} dell\'app', x.errori5xx, x.erroriClient)}{x.riavvii ? ' · ' + tn(x.riavvii, '1 riavvio', '{0} riavvii') : ''}</div>
 			</div>
 		{/each}
+
+		{#if heard}
+			{@const answered = HEARD_FROM.reduce((n, id) => n + (heard!.risposte[id] ?? 0), 0)}
+			<div class="sec-title">{t('Come ci hanno conosciuto')}</div>
+			<div class="card list">
+				{#each HEARD_FROM as id}<div class="item"><span class="grow">{HEARD_NAMES[id]}</span><b class="num">{heard.risposte[id] ?? 0}</b></div>{/each}
+				<div class="item"><span class="grow muted">{t('Senza risposta')}</span><b class="num muted">{Math.max(0, heard.utenti - answered)}</b></div>
+			</div>
+		{/if}
 
 		<div class="sec-title">{t('Chi prova la versione nuova')}</div>
 		<div class="card stack">

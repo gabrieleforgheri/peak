@@ -3,7 +3,7 @@
 	import { quintOut } from 'svelte/easing'
 	import { MUSCLE_GROUPS, type MuscleGroup } from '@common/docs.ts'
 	import type { CatalogEntry } from '@common/catalog.ts'
-	import { SUGGESTED_MACHINES, SUGGESTED_PRESELECTED } from '@common/onboarding.ts'
+	import { HEARD_FROM, SUGGESTED_MACHINES, SUGGESTED_PRESELECTED, type HeardFrom } from '@common/onboarding.ts'
 	import { createStarterPlan, deleteExercise, setSetting, undoStarterPlan } from '../lib/actions.ts'
 	import { entryName, loadCatalog } from '../lib/catalog.ts'
 	import { reduced } from '../lib/fx.ts'
@@ -11,20 +11,31 @@
 	import { t, tn } from '../lib/i18n.ts'
 	import { play, playDay } from '../lib/sound.ts'
 	import { getModel } from '../lib/store.svelte.ts'
+	import { createInvite, inviteLink } from '../lib/social.svelte.ts'
+	import { toast } from '../lib/toast.svelte.ts'
+	import CoachQuestions from './CoachQuestions.svelte'
 	import ExerciseEditor from '../components/ExerciseEditor.svelte'
+	import ProfilePage from '../components/ProfilePage.svelte'
 	import Icon from '../components/Icon.svelte'
 	import SummitDraw from '../components/SummitDraw.svelte'
 	import TemplateIconView from '../components/TemplateIcon.svelte'
 	import Thumb from '../components/Thumb.svelte'
 
 	/**
-	 * Il primo avvio di un account vuoto, a tutto schermo e senza scorciatoie: benvenuto, quanti giorni, quali gruppi, quali
-	 * macchinari, scheda pronta. I dati si creano entrando nell'ultima schermata (e si tolgono se torni indietro); finisce con `onfinish`.
+	 * Il primo avvio di un account vuoto, a tutto schermo (HEVY fase 11): benvenuto, tre pagine di presentazione, unità, chi sei (ogni dato
+	 * si salta), come ci hai conosciuto, poi «da solo» (quanti giorni, quali gruppi, quali macchinari, scheda pronta: i dati si creano entrando
+	 * nella schermata della scheda e si tolgono se torni indietro) o «guidato» (le domande dell'allenatore, 10.1), trova amici, sei pronto.
+	 * Finisce con `onfinish`.
 	 */
 	let { onfinish }: { onfinish: () => void } = $props()
 
-	const LAST = 4
-	let step = $state(0)
+	type Step = 'welcome' | 'intro' | 'units' | 'sex' | 'birth' | 'height' | 'weight' | 'heard' | 'path' | 'days' | 'groups' | 'machines' | 'plan' | 'friends' | 'ready'
+	/** null = non ancora scelto; false = da solo; true = guidato (la scheda l'ha fatta l'allenatore). */
+	let guided = $state<boolean | null>(null)
+	let coaching = $state(false)
+	const flow = $derived<Step[]>(['welcome', 'intro', 'units', 'sex', 'birth', 'height', 'weight', 'heard', 'path', ...(guided === false ? (['days', 'groups', 'machines', 'plan'] as Step[]) : []), 'friends', 'ready'])
+	let step = $state<Step>('welcome')
+	const idx = $derived(flow.indexOf(step))
 	let dir = 1 // 1 = avanti, -1 = indietro: da che parte scorre lo schermo
 	let heroSeen = $state(false) // la montagna si disegna una volta sola; tornando al benvenuto è già finita
 
@@ -52,11 +63,47 @@
 	// il tasto della schermata nuova sta dove era quello di prima: un doppio tocco non deve saltarla
 	let movedAt = 0
 	const settled = () => Date.now() - movedAt > 400
-	function go(to: number) { dir = to > step ? 1 : -1; step = to; movedAt = Date.now() }
+	function go(to: Step) { dir = flow.indexOf(to) > idx ? 1 : -1; step = to; movedAt = Date.now() }
+	const next = () => go(flow[idx + 1]!)
 	function back() {
 		clearTimeout(timer)
-		if (step === LAST && plan) { undoStarterPlan(plan); plan = null }
-		go(step - 1)
+		if (step === 'plan' && plan) { undoStarterPlan(plan); plan = null }
+		go(flow[idx - 1]!)
+	}
+
+	// 11.1 la presentazione: tre pagine che scorrono, con i puntini; «Salta» porta alle unità
+	const SLIDES = [
+		{ title: () => t('Registra ogni serie'), sub: () => t('Peso, ripetizioni e recupero, con i numeri della volta scorsa accanto.') },
+		{ title: () => t('Guarda i tuoi progressi'), sub: () => t('Record, grafici e il calendario di ogni allenamento.') },
+		{ title: () => t('Allenati con gli amici'), sub: () => t('Vedete gli allenamenti l\'uno dell\'altro e fate la classifica.') },
+	]
+	let slide = $state(0)
+	let slides: HTMLDivElement | undefined = $state()
+	const toSlide = (i: number) => slides?.scrollTo({ left: i * slides.clientWidth, behavior: reduced() ? 'instant' : 'smooth' })
+	const onSlides = () => { if (slides) slide = Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth)) }
+
+	// 11.6 come ci hai conosciuto
+	const HEARD_NAMES: Record<HeardFrom, () => string> = {
+		friend: () => t('Da un amico'), social: () => t('Dai social'), video: () => t('Da un video'), web: () => t('Cercando sul web'), altstore: () => t('Da AltStore'), other: () => t('Altro'),
+	}
+	function heard(id: HeardFrom) { setSetting('heardFrom', id); next() }
+
+	// 11.5 da solo o guidato
+	function solo() { guided = false; dir = 1; step = 'days'; movedAt = Date.now() }
+
+	// 11.7 trova amici: il link d'invito di sempre
+	let invite = $state<string | null>(null)
+	let inviting = $state(false)
+	async function makeInvite() {
+		if (inviting) return
+		inviting = true
+		const r = await createInvite()
+		inviting = false
+		if (!r) return void toast(t('Serve la connessione.'))
+		invite = inviteLink(r.codice)
+		try { await navigator.share({ title: 'Peak', text: t('Aggiungimi su Peak:'), url: invite }) } catch (e) {
+			if ((e as Error).name !== 'AbortError') { try { await navigator.clipboard.writeText(invite); toast(t('Link copiato.')) } catch { /* resta scritto qui sotto */ } }
+		}
 	}
 
 	// 2. i giorni: si tocca un numero e dopo un attimo si va avanti
@@ -65,7 +112,7 @@
 		setSetting('weeklyGoal', n)
 		playDay(n - 1)
 		clearTimeout(timer)
-		timer = setTimeout(() => go(2), 250)
+		timer = setTimeout(() => go('groups'), 250)
 	}
 
 	// 3. i gruppi
@@ -79,7 +126,7 @@
 		const n = new Set(on)
 		for (const g of picked) if (!seeded.has(g)) { seeded.add(g); SUGGESTED_MACHINES[g].slice(0, SUGGESTED_PRESELECTED).forEach((id) => n.add(id)) }
 		on = n
-		go(3)
+		go('machines')
 	}
 
 	// 4. i macchinari
@@ -108,7 +155,7 @@
 		plan = createStarterPlan(t('La mia scheda'), days)
 		made = days.map((d) => ({ group: d.group, name: d.name, count: d.machines.length }))
 		play('goal')
-		go(LAST)
+		go('plan')
 	}
 
 	// il cambio di schermo: scorre di poco e sfuma (350 ms); con «riduci movimento» solo una dissolvenza breve
@@ -124,17 +171,20 @@
 	const focusTitle = (node: HTMLElement) => { node.focus({ preventScroll: true }) }
 </script>
 
+{#if coaching}
+	<CoachQuestions onback={() => (coaching = false)} ondone={() => { coaching = false; guided = true; dir = 1; step = 'friends'; movedAt = Date.now() }} />
+{:else}
 <main class="ob" aria-label="Peak">
-	<header class="ob-head ob-col" class:hide={step === 0}>
+	<header class="ob-head ob-col" class:hide={step === 'welcome'}>
 		<button class="ob-back" onclick={back} aria-label={t('Indietro')}><Icon name="left" size={26} /></button>
-		<div class="ob-prog" role="progressbar" aria-label={t('Passo {0} di {1}', step, LAST)} aria-valuemin="0" aria-valuemax={LAST} aria-valuenow={step} style="--p:{step / LAST}"><i></i></div>
-		<span class="end"></span>
+		<div class="ob-prog" role="progressbar" aria-label={t('Passo {0} di {1}', idx, flow.length - 1)} aria-valuemin="0" aria-valuemax={flow.length - 1} aria-valuenow={idx} style="--p:{idx / (flow.length - 1)}"><i></i></div>
+		{#if step === 'intro'}<button class="ob-skip" onclick={next}>{t('Salta')}</button>{:else}<span class="end"></span>{/if}
 	</header>
 
 	<div class="ob-stage">
 		{#key step}
 			<div class="ob-pane" in:paneIn out:paneOut onoutrostart={(e) => ((e.currentTarget as HTMLElement).inert = true)}>
-				{#if step === 0}
+				{#if step === 'welcome'}
 					<div class="ob-body">
 						<div class="ob-col hero ob-mid ob-split">
 							<div class="art"><SummitDraw still={heroSeen} /></div>
@@ -144,9 +194,68 @@
 							</div>
 						</div>
 					</div>
-					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta cta" class:late={!heroSeen} onclick={() => { heroSeen = true; go(1) }}>{t('Iniziamo')}</button></div></div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta cta" class:late={!heroSeen} onclick={() => { heroSeen = true; go('intro') }}>{t('Iniziamo')}</button></div></div>
 
-				{:else if step === 1}
+				{:else if step === 'intro'}
+					<div class="ob-body">
+						<div class="slides" bind:this={slides} onscroll={onSlides}>
+							{#each SLIDES as sl, i}
+								<section class="slide" aria-label={t('Pagina {0} di {1}', i + 1, SLIDES.length)}>
+									<div class="ob-col ob-mid">
+										<svg class="draw" viewBox="0 0 200 140" aria-hidden="true">
+											{#if i === 0}
+												{#each [0, 1, 2] as r}
+													<rect x="24" y={18 + r * 38} width="152" height="28" rx="8" class="soft" />
+													<path d={`M 40 ${32 + r * 38} h 60`} class="line" />
+													<circle cx="156" cy={32 + r * 38} r="9" class={r < 2 ? 'fill' : 'line'} />
+													{#if r < 2}<path d={`M 151 ${32 + r * 38} l 4 4 l 7 -8`} class="tick" />{/if}
+												{/each}
+											{:else if i === 1}
+												{#each [34, 52, 46, 74, 92] as h, k}<rect x={30 + k * 30} y={124 - h} width="18" height={h} rx="5" class={k === 4 ? 'fill' : 'soft'} />{/each}
+												<path d="M 39 84 L 69 66 L 99 74 L 129 44 L 159 22" class="line" />
+											{:else}
+												<circle cx="80" cy="56" r="22" class="soft" /><circle cx="122" cy="56" r="22" class="soft" />
+												<path d="M 48 120 a 32 26 0 0 1 64 0 M 90 120 a 32 26 0 0 1 64 0" class="line" />
+												<path d="M 101 30 c -6 -8 -18 -2 -12 8 l 12 10 l 12 -10 c 6 -10 -6 -16 -12 -8 z" class="fill" />
+											{/if}
+										</svg>
+										<h1 class="ob-title" tabindex="-1">{sl.title()}</h1>
+										<p class="ob-sub">{sl.sub()}</p>
+									</div>
+								</section>
+							{/each}
+						</div>
+						<div class="dots" aria-hidden="true">{#each SLIDES as _, i}<i class:on={slide === i}></i>{/each}</div>
+					</div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => (slide < SLIDES.length - 1 ? toSlide(slide + 1) : settled() && next())}>{t('Continua')}</button></div></div>
+
+				{:else if step === 'units' || step === 'sex' || step === 'birth' || step === 'height' || step === 'weight'}
+					<ProfilePage page={step} onnext={next} />
+
+				{:else if step === 'heard'}
+					<div class="ob-body">
+						<div class="ob-col ob-mid">
+							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Come ci hai conosciuto?')}</h1>
+							<p class="ob-sub">{t('Facoltativo. Ci aiuta a capire come arriva la gente.')}</p>
+							<div class="list">
+								{#each HEARD_FROM as id}<button class="opt" class:on={getModel().settings.heardFrom === id} onclick={() => heard(id)}>{HEARD_NAMES[id]()}</button>{/each}
+							</div>
+						</div>
+					</div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn block ob-cta" onclick={next}>{t('Salta')}</button></div></div>
+
+				{:else if step === 'path'}
+					<div class="ob-body">
+						<div class="ob-col ob-mid">
+							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Come vuoi cominciare?')}</h1>
+							<div class="list">
+								<button class="opt big" onclick={() => settled() && solo()}><b>{t('Costruisco da solo')}</b><span class="small muted">{t('Scegli i giorni, i gruppi e i macchinari: la scheda la componi tu.')}</span></button>
+								<button class="opt big" onclick={() => settled() && (coaching = true)}><b>{t('Voglio essere guidato')}</b><span class="small muted">{t('Qualche domanda e l\'allenatore prepara una scheda su misura.')}</span></button>
+							</div>
+						</div>
+					</div>
+
+				{:else if step === 'days'}
 					<div class="ob-body">
 						<div class="ob-col ob-mid">
 							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Quante volte ti alleni?')}</h1>
@@ -159,7 +268,7 @@
 						</div>
 					</div>
 
-				{:else if step === 2}
+				{:else if step === 'groups'}
 					<div class="ob-body">
 						<div class="ob-col ob-mid">
 							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Cosa alleni?')}</h1>
@@ -177,7 +286,7 @@
 					</div>
 					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" disabled={groups.size === 0} onclick={() => settled() && toMachines()}>{t('Continua')}</button></div></div>
 
-				{:else if step === 3}
+				{:else if step === 'machines'}
 					<div class="ob-body">
 						<div class="ob-col">
 							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('I tuoi macchinari')}</h1>
@@ -215,7 +324,7 @@
 					</div>
 					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" disabled={total === 0} onclick={() => settled() && toReady()}>{t('Continua')}</button></div></div>
 
-				{:else}
+				{:else if step === 'plan'}
 					<div class="ob-body">
 						<div class="ob-col ob-mid">
 							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Tutto pronto')}</h1>
@@ -230,12 +339,38 @@
 							</div>
 						</div>
 					</div>
-					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => settled() && onfinish()}>{t('Fai il giro')}</button></div></div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => settled() && next()}>{t('Continua')}</button></div></div>
+
+				{:else if step === 'friends'}
+					<div class="ob-body">
+						<div class="ob-col ob-mid">
+							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Trova amici')}</h1>
+							<p class="ob-sub">{t('Manda il link a chi si allena con te: aprendolo diventate amici.')}</p>
+							{#if invite}<input class="input link" readonly value={invite} aria-label={t('Link')} onfocus={(e) => e.currentTarget.select()} />{/if}
+						</div>
+					</div>
+					<div class="ob-foot"><div class="ob-col">
+						<button class="btn primary block ob-cta" onclick={makeInvite} disabled={inviting}><Icon name="upload" size={20} />{t('Invita un amico')}</button>
+						<button class="btn block" onclick={() => settled() && next()}>{invite ? t('Continua') : t('Più tardi')}</button>
+					</div></div>
+
+				{:else}
+					<div class="ob-body">
+						<div class="ob-col ob-mid hero ob-split">
+							<div class="art"><SummitDraw still /></div>
+							<div class="words">
+								<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Sei pronto')}</h1>
+								<p class="ob-sub">{t('La tua scheda è nella scheda Allenamento. Buon allenamento.')}</p>
+							</div>
+						</div>
+					</div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => settled() && onfinish()}>{t('Entra')}</button></div></div>
 				{/if}
 			</div>
 		{/key}
 	</div>
 </main>
+{/if}
 
 {#if searching}<ExerciseEditor onclose={() => (searching = false)} onsaved={added} />{/if}
 
@@ -294,6 +429,28 @@
 	.skel { background: linear-gradient(100deg, var(--card) 30%, var(--card-strong) 50%, var(--card) 70%) 0 0 / 200% 100%; border-color: transparent; animation: shimmer 1.2s linear infinite; }
 	@keyframes shimmer { to { background-position: -200% 0; } }
 	.find { margin-top: 22px; }
+
+	/* presentazione: tre pagine che scorrono */
+	.slides { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+	.slides::-webkit-scrollbar { display: none; }
+	.slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; flex-direction: column; padding-inline: var(--s-s); text-align: center; }
+	.draw { width: 100%; max-width: 280px; margin: 0 auto var(--s-xl); display: block; }
+	.draw .soft { fill: rgba(var(--accent-rgb), 0.14); }
+	.draw .fill { fill: var(--accent); }
+	.draw .line { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+	.draw .tick { fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+	.dots { display: flex; justify-content: center; gap: var(--s-s); padding-top: var(--s-m); }
+	.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--stroke-strong); transition: background var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
+	.dots i.on { background: var(--accent); transform: scale(1.25); }
+
+	/* come ci hai conosciuto, da solo o guidato */
+	.list { display: flex; flex-direction: column; gap: var(--s-s); margin-top: var(--s-xl); }
+	.opt { min-height: 52px; padding: var(--s-m) var(--s-l); border-radius: var(--r-s); border: 2px solid var(--stroke); background: var(--card); color: var(--text); text-align: left; font-weight: 700; display: flex; flex-direction: column; gap: var(--s-xs); }
+	.opt.on { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.1); }
+	.opt.big { min-height: 88px; justify-content: center; }
+	.opt.big b { font-size: var(--fs-headline); }
+	.opt.big span { font-weight: 400; }
+	.link { margin-top: var(--s-xl); }
 
 	/* scheda pronta: i giorni si compongono uno dopo l'altro */
 	.days { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }

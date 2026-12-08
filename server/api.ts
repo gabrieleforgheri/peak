@@ -18,7 +18,7 @@ const MAX_IMPORT_BODY = 32_000_000
 const MAX_PHOTO = 1_000_000
 const MAX_PHOTOS_PER_USER = 500
 
-export function createApi(store: Store, auth: Auth, push: Push, commit: () => string, baseUrl = '') {
+export function createApi(store: Store, auth: Auth, push: Push, commit: () => string, baseUrl = '', autori: readonly string[] = []) {
   const social = createSocialApi(store, push, baseUrl)
   /** Gestisce /api/*. Restituisce false se il percorso non è suo. */
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
@@ -36,6 +36,13 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
 
     if (path === '/api/io' && method === 'GET') {
       sendJson(res, 200, { sub: user.sub, nome: user.name || user.username, username: user.username, vapid: push.publicKey })
+      return true
+    }
+
+    // l'autore di Peak (il primo username di `PEAK_ADMIN` che esiste) e il vostro stato di amicizia: per la lettera di benvenuto (11.7)
+    if (path === '/api/autore' && method === 'GET') {
+      const autore = autori.flatMap((a) => store.searchUsers(user.id, a).filter((p) => p.username.toLowerCase() === a))[0]
+      sendJson(res, 200, { autore: autore ? { ...autore, stato: store.friendState(user.id, autore.id) } : null })
       return true
     }
 

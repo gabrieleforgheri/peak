@@ -128,6 +128,22 @@ test('/api/rilascio: solo per gli admin, e solo same-origin con il cookie', asyn
   assert.equal((await call('/api/rilascio', { h: { authorization: `Bearer ${bearer.anna}` } })).status, 200, 'Bearer dell\'admin')
 })
 
+test('/api/rilascio/conosciuti: i conteggi di «come ci hai conosciuto» solo per l\'admin, mai chi ha risposto', async () => {
+  const id = (n: string) => (store.userBySub(`sub-${n}`) as { id: number }).id
+  store.setSetting(id('anna'), 'heardFrom', 'friend')
+  store.setSetting(id('bob'), 'heardFrom', 'friend')
+  store.setSetting(id('carl'), 'heardFrom', '') // non risposto: non conta
+  assert.equal((await call('/api/rilascio/conosciuti')).status, 404, 'senza sessione')
+  assert.equal((await call('/api/rilascio/conosciuti', { h: asUser('bob') })).status, 404, 'non admin')
+  assert.equal((await call('/api/rilascio/conosciuti', { h: { authorization: `Bearer ${bearer.bob}` } })).status, 404, 'non admin, Bearer')
+  assert.equal((await call('/api/rilascio/conosciuti', { h: { cookie: `peak=${cookie.anna}` } })).status, 404, 'cookie senza same-origin')
+  const ok = await call('/api/rilascio/conosciuti', { h: asUser('anna') })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(await ok.json(), { risposte: { friend: 2 }, utenti: 3 })
+  // anche il corpo di /api/rilascio non porta le risposte
+  assert.ok(!JSON.stringify(await (await call('/api/rilascio', { h: asUser('anna') })).json()).includes('friend'))
+})
+
 test('il portale per yG passa sempre dall\'attiva, anche se la nuova ha utenti', async () => {
   assert.ok(s.portal === null, 'senza YG_PORTAL_TOKEN il portale non esiste')
   const x = creaSmistatore({

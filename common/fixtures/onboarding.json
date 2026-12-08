@@ -1,0 +1,28 @@
+{
+ "note": "Fase 11. Altezza sempre in cm interi; piedi e pollici si ricavano (pollici interi). Profilo: sesso '' e anno 0 = non detti, altezza 0 = non detta; un quarto per dato.",
+ "heardFrom": ["friend", "social", "video", "web", "altstore", "other"],
+ "height": { "min": 50, "max": 260 },
+ "heights": [
+  { "cm": 150, "ft": 4, "inch": 11 },
+  { "cm": 160, "ft": 5, "inch": 3 },
+  { "cm": 170, "ft": 5, "inch": 7 },
+  { "cm": 175, "ft": 5, "inch": 9 },
+  { "cm": 180, "ft": 5, "inch": 11 },
+  { "cm": 183, "ft": 6, "inch": 0 },
+  { "cm": 190, "ft": 6, "inch": 3 },
+  { "cm": 201, "ft": 6, "inch": 7 }
+ ],
+ "ftInToCm": [
+  { "ft": 5, "inch": 0, "cm": 152 },
+  { "ft": 5, "inch": 11, "cm": 180 },
+  { "ft": 6, "inch": 0, "cm": 183 },
+  { "ft": 6, "inch": 4, "cm": 193 }
+ ],
+ "profile": [
+  { "name": "vuoto", "sex": "", "birthYear": 0, "height": 0, "hasWeight": false, "missing": ["sex", "birthYear", "height", "weight"], "percent": 0 },
+  { "name": "solo il sesso", "sex": "m", "birthYear": 0, "height": 0, "hasWeight": false, "missing": ["birthYear", "height", "weight"], "percent": 25 },
+  { "name": "manca il peso", "sex": "f", "birthYear": 1994, "height": 168, "hasWeight": false, "missing": ["weight"], "percent": 75 },
+  { "name": "manca l'altezza", "sex": "m", "birthYear": 1990, "height": 0, "hasWeight": true, "missing": ["height"], "percent": 75 },
+  { "name": "completo", "sex": "f", "birthYear": 2001, "height": 170, "hasWeight": true, "missing": [], "percent": 100 }
+ ]
+}

@@ -19,7 +19,7 @@ before(async () => {
   dir = mkdtempSync(join(tmpdir(), 'peak-social-'))
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist/index.html'), '<!doctype html><title>Peak</title>')
-  app = createApp({ dataDir: join(dir, 'data'), staticDir: join(dir, 'dist'), env: { BASE_URL: 'http://x.test' } as never })
+  app = createApp({ dataDir: join(dir, 'data'), staticDir: join(dir, 'dist'), env: { BASE_URL: 'http://x.test', PEAK_ADMIN: ' Boss , altro ' } as never })
   await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
 })
@@ -258,6 +258,32 @@ test('sesso e anno di nascita (livello di forza) non arrivano mai agli amici: pr
     const body = await (await call(path, uma.h)).text()
     assert.ok(!/sex|birthYear|1987/.test(body), `${path} non deve contenere sesso o anno di nascita`)
   }
+})
+
+test('altezza, «come ci hai conosciuto» e lettera chiusa non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {
+  const ugo = login('ugo'), val = login('val')
+  befriend(ugo, val)
+  await train(val, 44, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 5, 2)
+  await train(ugo, 45, { name: 'Panca', catalog: 'bench-press-barbell' }, 90, 5, 2)
+  const t = Date.now()
+  const settings = [['height', 213], ['heardFrom', 'altstore'], ['welcomeLetterClosed', true]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
+  assert.deepEqual(((await (await call('/api/sync', val.h, { body: { docs: settings, formato: 3 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
+  for (const path of [`/api/amici/${val.user.id}`, `/api/amici/${val.user.id}/profilo`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell', `/api/amici/${val.user.id}/confronto`, '/api/feed']) {
+    const body = await (await call(path, ugo.h)).text()
+    assert.ok(!/height|heardFrom|altstore|welcomeLetter|213/.test(body), `${path} non deve contenere altezza, risposta o lettera`)
+  }
+})
+
+test('/api/autore: il primo username di PEAK_ADMIN che esiste, col vostro stato; mai l\'autore con se stesso; senza sessione 401', async () => {
+  const lia = login('lia')
+  assert.equal((await fetch(base + '/api/autore')).status, 401)
+  assert.deepEqual(await (await call('/api/autore', lia.h)).json(), { autore: null }, 'l\'autore non e\' ancora iscritto')
+  const boss = login('boss')
+  const nome = (await (await call('/api/autore', lia.h)).json()) as { autore: { id: number; username: string; name: string; stato: string } }
+  assert.deepEqual(nome.autore, { id: boss.user.id, username: 'boss', name: 'BOSS', stato: 'nessuno' })
+  assert.equal(((await (await call('/api/amici', lia.h, { body: { id: boss.user.id } })).json()) as { stato: string }).stato, 'inviata')
+  assert.equal(((await (await call('/api/autore', lia.h)).json()) as { autore: { stato: string } }).autore.stato, 'inviata')
+  assert.deepEqual(await (await call('/api/autore', boss.h)).json(), { autore: null }, 'l\'autore non vede se stesso')
 })
 
 test('l\'allenatore (coach) e gli esercizi esclusi non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {

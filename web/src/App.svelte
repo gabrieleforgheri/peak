@@ -10,6 +10,7 @@
 	import ActiveBar from './components/ActiveBar.svelte'
 	import Icon from './components/Icon.svelte'
 	import Onboarding from './pages/Onboarding.svelte'
+	import ProfileSetup from './pages/ProfileSetup.svelte'
 	import Maxes from './pages/Maxes.svelte'
 	import ExerciseDetail from './pages/ExerciseDetail.svelte'
 	import Workouts from './pages/Workouts.svelte'
@@ -114,6 +115,7 @@
 					{:else}<Statistics />{/if}
 				{:else if route.parts[1] === 'calendario'}<Calendar />
 				{:else if route.parts[1] === 'misure'}<Measurements />
+				{:else if route.parts[1] === 'profilo'}<ProfileSetup />
 				{:else}<Me />{/if}
 			{:else if tab === 'amici'}
 				{#if route.parts[1] === 'notifiche'}<Notifications />

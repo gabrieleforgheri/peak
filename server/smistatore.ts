@@ -16,6 +16,7 @@ import {
   RILASCIO_INIZIALE, SLOTS, altro, nuovoDi, parseRilascio, parseUtenti, percentualeOk, slotPer, vaAlNuovo,
   type Persona, type Rilascio, type Slot,
 } from './instrada.ts'
+import { HEARD_FROM } from '../common/onboarding.ts'
 import { DEVICE_USER_SQL, SESSION_USER_SQL, hash } from './store.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
@@ -189,7 +190,7 @@ export function creaSmistatore(o: Opzioni) {
   saluteTimer.unref()
 
   // ---- chi è l'utente (sola lettura sul database) ----
-  let ro: { db: DatabaseSync; sessione: StatementSync; dispositivo: StatementSync; utenti: StatementSync } | null = null
+  let ro: { db: DatabaseSync; sessione: StatementSync; dispositivo: StatementSync; utenti: StatementSync; conosciuti: StatementSync } | null = null
   const apriRo = () => {
     if (ro) return ro
     const p = join(o.dataDir, 'peak.db')
@@ -197,7 +198,9 @@ export function creaSmistatore(o: Opzioni) {
     try {
       const db = new DatabaseSync(p, { readOnly: true })
       db.exec('PRAGMA busy_timeout = 2000')
-      ro = { db, sessione: db.prepare(SESSION_USER_SQL), dispositivo: db.prepare(DEVICE_USER_SQL), utenti: db.prepare("SELECT id, username FROM users WHERE username != ''") }
+      ro = { db, sessione: db.prepare(SESSION_USER_SQL), dispositivo: db.prepare(DEVICE_USER_SQL), utenti: db.prepare("SELECT id, username FROM users WHERE username != ''"),
+        // «Come ci hai conosciuto?» (11.6): la risposta di ognuno sta nell'impostazione `heardFrom`; qui solo i conteggi, mai chi l'ha data
+        conosciuti: db.prepare("SELECT json_extract(data, '$.value') AS v, COUNT(*) AS n FROM docs WHERE kind = 'setting' AND uuid = 'heardFrom' AND deleted = 0 GROUP BY v") }
     } catch { ro = null }
     return ro
   }
@@ -275,6 +278,19 @@ export function creaSmistatore(o: Opzioni) {
     return { attivo: rilascio.attivo, nuovo: nuovoDi(rilascio), utenti: rilascio.utenti, percentuale: rilascio.percentuale, occupato, slot, origin }
   }
 
+  /** Quante persone hanno risposto a «Come ci hai conosciuto?», per risposta (solo gli id noti), e quante persone ci sono in tutto. */
+  function conosciutiJson() {
+    let risposte: Record<string, number> = {}, utenti = 0
+    try {
+      const r = apriRo()
+      if (r) {
+        utenti = r.utenti.all().length
+        risposte = Object.fromEntries((r.conosciuti.all() as { v: unknown; n: number }[]).filter((x) => (HEARD_FROM as readonly unknown[]).includes(x.v)).map((x) => [x.v as string, Number(x.n)]))
+      }
+    } catch { /* database non pronto: conteggi vuoti */ }
+    return { risposte, utenti }
+  }
+
   async function controlla(): Promise<Info & { controllatoAt: number }> {
     await git(o.root, 'fetch', 'origin')
     const [commit, soggetto] = (await git(o.root, 'log', '-1', '--format=%h%x00%s', 'origin/main')).split('\0')
@@ -297,6 +313,7 @@ export function creaSmistatore(o: Opzioni) {
     if (!persona || !admins.has(persona.username.toLowerCase()) || (viaCookie && req.headers['sec-fetch-site'] !== 'same-origin')) return nonTrovato(res)
     const metodo = req.method ?? 'GET'
     if (path === '/api/rilascio' && metodo === 'GET') return sendJson(res, 200, statoJson())
+    if (path === '/api/rilascio/conosciuti' && metodo === 'GET') return sendJson(res, 200, conosciutiJson())
     if (metodo !== 'POST') throw new HttpError(405, 'metodo')
 
     const ora = Date.now()

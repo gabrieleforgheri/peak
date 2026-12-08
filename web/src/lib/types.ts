@@ -50,6 +50,8 @@ export interface Settings {
 	plateCalculatorEnabled: boolean; availablePlates: number[]; tutorialDone: boolean; tourSeen: number; machineTipsSeen: boolean; weeklyGoal: number; language: '' | 'it' | 'en'; activeProgram: string; weekStart: 'mon' | 'sun' | 'sat'
 	/** Solo per il livello di forza: private, mai agli amici. '' e 0 = non detti. */
 	sex: '' | 'm' | 'f'; birthYear: number
+	/** Primo avvio (fase 11): altezza in cm (0 = non detta), «come ci hai conosciuto» ('' = non risposto), lettera di benvenuto chiusa. Privati. */
+	height: number; heardFrom: string; welcomeLetterClosed: boolean
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
 	warmupSteps: { percent: number; reps: number }[]

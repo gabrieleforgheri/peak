@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { profilePercent } from '@common/onboarding.ts'
 	import { onMount } from 'svelte'
 	import { medalTotals, type MedalId } from '@common/medals.ts'
 	import { weekStart, weeklyGoal, weeklyStreak, type StatWorkout } from '@common/stats.ts'
@@ -62,6 +63,8 @@
 		{ id: 'me/misure', icon: 'ruler', label: () => t('Misure') },
 		{ id: 'me/calendario', icon: 'calendar', label: () => t('Calendario') },
 	]
+	// «Completa il profilo» (11.8): finché manca qualcosa di sesso, anno, altezza, peso
+	const profile = $derived(profilePercent({ sex: m.settings.sex, birthYear: m.settings.birthYear, height: m.settings.height, hasWeight: m.bodyweights.length > 0 }))
 </script>
 
 <main class="screen page" use:stagger>
@@ -77,6 +80,14 @@
 	<div class="row friends span">
 		<button class="btn block grow" onclick={() => go('amici')}><Icon name="users" size={18} />{friendCount ? tn(friendCount, '1 amico', '{0} amici') : t('Aggiungi amici')}</button>
 	</div>
+
+	{#if profile < 100}
+		<button class="card profile span" onclick={() => go('me/profilo')}>
+			<div class="grow"><b>{t('Profilo completo al {0}%', profile)}</b><div class="small muted">{t('Sesso, anno di nascita, altezza e peso: restano privati.')}</div>
+				<div class="hbar" style="margin-top:var(--s-s)"><div style="width:{profile}%;background:var(--accent)"></div></div></div>
+			<Icon name="right" size={20} />
+		</button>
+	{/if}
 
 	<div class="blk">
 		<div class="sec-title">{t('Panoramica')}</div>
@@ -169,6 +180,7 @@
 {#if choosing}<GoalPicker current={goal} suggested={weeklyGoal(stat)} onclose={() => (choosing = false)} />{/if}
 
 <style>
+	.profile { display: flex; align-items: center; gap: var(--s-m); padding: var(--s-m) var(--s-l); text-align: left; color: inherit; width: 100%; }
 	.head { display: flex; align-items: center; gap: var(--s-m); }
 	.head h1 { margin: 0; font-size: 26px; }
 	.av { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 800; color: var(--on-accent); background: linear-gradient(135deg, var(--accent), rgba(var(--accent-rgb), .55)); box-shadow: 0 6px 18px rgba(var(--accent-rgb), .35); flex: none; }

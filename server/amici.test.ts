@@ -151,7 +151,7 @@ const sha = (c: string) => c.repeat(64)
 const jpeg = (n: number) => Buffer.from([0xff, 0xd8, 0xff, 0xdb, n, 2, 3, 4])
 const shaOf = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 /** Valori (e nomi di campo) che un amico non deve mai ricevere, in nessuna risposta. */
-const FORBIDDEN = ['SENTINEL', '83.37', '1987', '17.77', '8.75', '143.21', '4321.5', '"rpe"', '"today"', '"rest"', '"restSeconds"', '"kcal"', '"hr"', '"sex"', '"birthYear"', '"bodyFat"', '"createdAt"', '"notes"', '"superset"', '"paused"']
+const FORBIDDEN = ['SENTINEL', '83.37', '1987', '17.77', '8.75', '143.21', '4321.5', '"rpe"', '"today"', '"rest"', '"restSeconds"', '"kcal"', '"hr"', '"sex"', '"birthYear"', '"height"', '"heardFrom"', 'altstore', '"bodyFat"', '"createdAt"', '"notes"', '"superset"', '"paused"']
 let worldCache: ReturnType<typeof buildWorld> | null = null
 const world = () => (worldCache ??= buildWorld())
 
@@ -170,6 +170,8 @@ function buildWorld() {
     { kind: 'bodyweight', uuid: U(60), data: { date: iso(NOW - 2 * DAY), weight: 83.37, fromHealth: false } },
     { kind: 'setting', uuid: 'sex', data: { value: 'f' } },
     { kind: 'setting', uuid: 'birthYear', data: { value: 1987 } },
+    { kind: 'setting', uuid: 'height', data: { value: 213 } },
+    { kind: 'setting', uuid: 'heardFrom', data: { value: 'altstore' } },
     { kind: 'measurement', uuid: U(70), data: { date: iso(NOW - DAY), bodyFat: 17.77, note: 'SENTINEL_MEAS', photo: PROG } },
     { kind: 'template', uuid: U(80), data: { name: 'Push', items: [{ exercise: U(1), sets: 3, repsMin: 5, repsMax: 8, weight: 70, note: 'SENTINEL_PLAN', rest: 77, superset: 3, today: 'SENTINEL_TODAY' }], sortIndex: 0, createdAt: iso(NOW - 50 * DAY), hidden: false, icon: '', program: '', weekday: -1 } },
   ])

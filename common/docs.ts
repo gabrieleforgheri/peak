@@ -3,6 +3,7 @@
 
 import { isMuscle, type Muscle, type View } from './muscle-info.ts'
 import { DEFAULT_WARMUP_STEPS, LIMBS, MAX_WARMUP_STEPS, MEASURES, type Limbs, type Measure, type Unit } from './domain.ts'
+import { HEARD_FROM, HEIGHT_MAX, HEIGHT_MIN } from './onboarding.ts'
 import { PROGRAM_GOALS, PROGRAM_LEVELS, type ProgramGoal, type ProgramLevel } from './programs.ts'
 
 export const MUSCLE_GROUPS = ['petto', 'schiena', 'gambe', 'spalle', 'braccia', 'core'] as const
@@ -244,6 +245,12 @@ export const SETTING_DEFAULTS = {
   /** Solo per il livello di forza (fase 2.6): sesso ('' = non detto) e anno di nascita (0 = non detto). Privati: non escono mai verso gli amici. */
   sex: '',
   birthYear: 0,
+  /** L'altezza in cm (11.3); 0 = non detta. Privata come `sex` e `birthYear`. Mai nei dati degli amici. */
+  height: 0,
+  /** «Come ci hai conosciuto?» (11.6): uno degli id di `HEARD_FROM` in `onboarding.ts`; '' = non risposto. Lo vede solo l'admin, in numeri. */
+  heardFrom: '',
+  /** La lettera di benvenuto in Amici (11.7) l'hai chiusa (su un dispositivo qualsiasi). */
+  welcomeLetterClosed: false,
   /** Le foto dei progressi vanno anche sull'account (di base restano sul dispositivo). */
   photosOnAccount: false,
   /** Unità delle lunghezze mostrate; i dati restano in cm. */
@@ -293,7 +300,7 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'unit': return v === 'kg' || v === 'lb' ? v : undefined
     case 'lengthUnit': return v === 'cm' || v === 'in' ? v : undefined
     case 'accent': return (ACCENTS as readonly unknown[]).includes(v) ? v : undefined
-    case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount':
+    case 'restTimerEnabled': case 'progressionEnabled': case 'plateCalculatorEnabled': case 'tutorialDone': case 'machineTipsSeen': case 'photosOnAccount': case 'welcomeLetterClosed':
     case 'rpeEnabled': case 'supersetScroll': case 'keepAwake': case 'warmupInStats':
       return typeof v === 'boolean' ? v : undefined
     case 'defaultVisibility': return v === '' || v === 'me' || v === 'friends' ? v : undefined
@@ -311,6 +318,8 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'weeklyGoal': return int(v, 0, 7) ?? undefined
     case 'sex': return v === '' || v === 'm' || v === 'f' ? v : undefined
     case 'birthYear': return v === 0 || int(v, 1900, 2025) !== null ? v : undefined
+    case 'height': return v === 0 || int(v, HEIGHT_MIN, HEIGHT_MAX) !== null ? v : undefined
+    case 'heardFrom': return v === '' || (HEARD_FROM as readonly unknown[]).includes(v) ? v : undefined
     case 'coach': return v === null ? null : cleanCoach(v)
     case 'excludedExercises':
       if (!Array.isArray(v) || v.length > 300 || !v.every((id) => typeof id === 'string' && id.length <= 80 && CATALOG_ID_RE.test(id))) return undefined

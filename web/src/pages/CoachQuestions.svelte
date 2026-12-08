@@ -22,9 +22,10 @@
 
 	/**
 	 * Le domande dell'allenatore (10.1), una per schermata come il primo avvio, e in fondo l'anteprima della scheda. `redo`: si riparte dalle
-	 * risposte salvate (Rifai le domande). Le risposte vivono qui, quindi tornando indietro dall'anteprima restano.
+	 * risposte salvate (Rifai le domande). Le risposte vivono qui, quindi tornando indietro dall'anteprima restano. Nel primo avvio (11.5)
+	 * `onback` e `ondone` sostituiscono la navigazione: indietro dalla prima domanda e dopo il salvataggio.
 	 */
-	let { redo = false }: { redo?: boolean } = $props()
+	let { redo = false, onback, ondone }: { redo?: boolean; onback?: () => void; ondone?: () => void } = $props()
 
 	const m = getModel()
 	const PREVIEW = 6
@@ -43,7 +44,7 @@
 	let movedAt = 0
 	const settled = () => Date.now() - movedAt > 400
 	function to(n: number) { dir = n > step ? 1 : -1; step = n; movedAt = Date.now() }
-	const prev = () => (step === 0 ? goBack('allenamento/allenatore') : to(step - 1))
+	const prev = () => (step === 0 ? (onback ? onback() : goBack('allenamento/allenatore')) : to(step - 1))
 
 	const same = (a: readonly Equipment[], b: readonly Equipment[]) => a.length === b.length && a.every((x) => b.includes(x))
 	const toggleEquipment = (e: Equipment) => { d.equipment = d.equipment.includes(e) ? d.equipment.filter((x) => x !== e) : [...d.equipment, e] }
@@ -56,7 +57,8 @@
 		try {
 			await saveCoachProgram(preview, settingOf(d, m.settings.coach?.deload ?? false))
 			toast(t('Programma salvato e in uso.'), 2600, 'check')
-			go('allenamento/allenatore', true)
+			if (ondone) ondone()
+			else go('allenamento/allenatore', true)
 		} finally { saving = false }
 	}
 

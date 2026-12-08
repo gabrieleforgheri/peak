@@ -11,6 +11,7 @@
 	import CommentsSheet from '../components/CommentsSheet.svelte'
 	import FeedCard from '../components/FeedCard.svelte'
 	import FriendsList from '../components/FriendsList.svelte'
+	import WelcomeLetter from '../components/WelcomeLetter.svelte'
 	import Icon from '../components/Icon.svelte'
 	import Podium from '../components/Podium.svelte'
 
@@ -71,6 +72,7 @@
 
 	{#if view === 'feed'}
 		<div class="blk span feedcol">
+			{#if !m.settings.welcomeLetterClosed}<WelcomeLetter />{/if}
 			{#if F.feed === null}
 				<div class="empty">{#if feedReady}{F.offline ? t('Serve la connessione.') : t('Non riesco a caricare gli allenamenti.')}{:else}…{/if}</div>
 			{:else if !F.feed.length}
