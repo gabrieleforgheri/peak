@@ -20,12 +20,17 @@ enum Warmup {
         var percentLabel: String { "\(Int((percent * 100).rounded()))%" }
     }
 
-    /// 40% × 10 → 60% × 6 → 80% × 3.
-    static let ramp: [(percent: Double, reps: Int)] = [
-        (0.40, 10),
-        (0.60, 6),
-        (0.80, 3)
-    ]
+    /// Un passo come lo scrive l'utente (impostazione `warmupSteps`): percentuale 0...100 del carico di arrivo (0 = la sbarra vuota) e ripetizioni.
+    /// Gemello di `WarmupSetting` in common/domain.ts.
+    struct Setting: Equatable, Hashable {
+        var percent: Int
+        var reps: Int
+    }
+
+    static let maxSteps = 8
+
+    /// 40% × 10 → 60% × 6 → 80% × 3: i passi di sempre.
+    static let defaultSteps: [Setting] = [Setting(percent: 40, reps: 10), Setting(percent: 60, reps: 6), Setting(percent: 80, reps: 3)]
 
     /// Il peso della griglia `anchor − n·step` più vicino a `weight`, mai sotto zero:
     /// se il più vicino fosse ≤ 0 si prende il più piccolo positivo della griglia.
@@ -40,19 +45,29 @@ enum Warmup {
         return (candidate * 100).rounded() / 100
     }
 
-    /// La rampa completa, in percentuale del carico di riferimento (il massimale
-    /// vero del macchinario). Vuota se non c'è ancora niente su cui calcolarla.
-    static func plan(base: Double?, step: Double) -> [Step] {
+    /// La rampa completa, in percentuale del carico di riferimento (il massimale vero del macchinario) o di arrivo. Vuota se non c'è ancora
+    /// niente su cui calcolarla. Con una sbarra (`bar` > 0) non si scende sotto la sbarra e lo 0 % è la sbarra vuota. Gemello di
+    /// `warmupPlan` in common/domain.ts (fixture warmup.json). `steps` assente = i passi di sempre.
+    static func plan(base: Double?, step: Double, steps: [Setting] = defaultSteps, bar: Double = 0) -> [Step] {
         guard let base, base > 0 else { return [] }
         // Con basi piccole e passi grandi i pesi si ripetono o arrivano al carico vero: quelli non servono come riscaldamento.
-        var steps: [Step] = []
-        for entry in ramp {
-            let weight = nearest(base * entry.percent, anchor: base, step: step)
-            if weight < base && !steps.contains(where: { $0.weight == weight }) {
-                steps.append(Step(percent: entry.percent, reps: entry.reps, weight: weight))
+        var out: [Step] = []
+        for entry in steps {
+            var weight = entry.percent > 0 ? nearest(base * Double(entry.percent) / 100, anchor: base, step: step) : bar
+            if bar > 0 && weight < bar { weight = bar }
+            if weight > 0 && weight < base && !out.contains(where: { $0.weight == weight }) {
+                out.append(Step(percent: Double(entry.percent) / 100, reps: entry.reps, weight: weight))
             }
         }
-        return steps
+        return out
+    }
+
+    /// Il riscaldamento ha senso dove il peso è il carico: peso x ripetizioni e zavorra. Per gli altri tipi di misura non si propone.
+    static func has(_ measure: Measure) -> Bool { measure == .weightReps || measure == .weighted }
+
+    /// Come `plan`, ma vuoto per i tipi di misura senza riscaldamento (`warmupPlanFor`).
+    static func plan(for measure: Measure, base: Double?, step: Double, steps: [Setting] = defaultSteps, bar: Double = 0) -> [Step] {
+        has(measure) ? plan(base: base, step: step, steps: steps, bar: bar) : []
     }
 }
 

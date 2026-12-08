@@ -25,7 +25,8 @@ enum SyncDocs {
         "unit", "accent", "restTimerEnabled", "restSeconds", "warmupRestPercent", "progressionEnabled", "repRangeMin",
         "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram",
         "rpeEnabled", "previousFrom", "supersetScroll", // fase 1
-        "weekStart", "sex", "birthYear", "photosOnAccount", "lengthUnit"
+        "weekStart", "sex", "birthYear", "photosOnAccount", "lengthUnit",
+        "warmupSteps", "bars", "keepAwake", "warmupInStats", "timerVolume", "checkVolume", "recordVolume" // 1.10, 1.11, 1.17
     ]
 
     private static func settingValue(_ name: String, _ settings: AppSettings) -> Any {
@@ -55,6 +56,13 @@ enum SyncDocs {
         case "birthYear": return settings.birthYear
         case "photosOnAccount": return settings.photosOnAccount
         case "lengthUnit": return settings.lengthUnit.rawValue
+        case "warmupSteps": return settings.warmupSteps.map { ["percent": $0.percent, "reps": $0.reps] }
+        case "bars": return settings.bars.map { ["id": $0.id, "name": $0.name, "weight": $0.weight] as [String: Any] }
+        case "keepAwake": return settings.keepAwake
+        case "warmupInStats": return settings.warmupInStats
+        case "timerVolume": return settings.timerVolume
+        case "checkVolume": return settings.checkVolume
+        case "recordVolume": return settings.recordVolume
         default: return NSNull()
         }
     }
@@ -87,6 +95,13 @@ enum SyncDocs {
         case "birthYear": return D.birthYear
         case "photosOnAccount": return D.photosOnAccount
         case "lengthUnit": return D.lengthUnit.rawValue
+        case "warmupSteps": return D.warmupSteps.map { ["percent": $0.percent, "reps": $0.reps] }
+        case "bars": return D.bars.map { ["id": $0.id, "name": $0.name, "weight": $0.weight] as [String: Any] }
+        case "keepAwake": return D.keepAwake
+        case "warmupInStats": return D.warmupInStats
+        case "timerVolume": return D.timerVolume
+        case "checkVolume": return D.checkVolume
+        case "recordVolume": return D.recordVolume
         default: return NSNull()
         }
     }
@@ -129,6 +144,32 @@ enum SyncDocs {
         case "availablePlates":
             guard let list = value as? [NSNumber] else { return false }
             settings.availablePlates = list.map(\.doubleValue)
+        case "keepAwake": guard let v = value as? Bool else { return false }; settings.keepAwake = v
+        case "warmupInStats": guard let v = value as? Bool else { return false }; settings.warmupInStats = v
+        case "timerVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.timerVolume = Int(v)
+        case "checkVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.checkVolume = Int(v)
+        case "recordVolume": guard let v = number(0, 100), v == v.rounded() else { return false }; settings.recordVolume = Int(v)
+        case "warmupSteps":
+            // come `cleanSetting`: al massimo 8 passi, percentuale 0...100 e ripetizioni 1...50, interi; altrimenti si scarta tutto
+            guard let list = value as? [[String: Any]], list.count <= Warmup.maxSteps else { return false }
+            var steps: [Warmup.Setting] = []
+            for d in list {
+                guard let p = (d["percent"] as? NSNumber)?.doubleValue, let r = (d["reps"] as? NSNumber)?.doubleValue,
+                      p == p.rounded(), r == r.rounded(), (0...100).contains(p), (1...50).contains(r) else { return false }
+                steps.append(Warmup.Setting(percent: Int(p), reps: Int(r)))
+            }
+            settings.warmupSteps = steps
+        case "bars":
+            // come `cleanSetting`: al massimo 12, id unici, nome 1...30 non vuoto, peso 0...200
+            guard let list = value as? [[String: Any]], list.count <= AppSettings.maxBars else { return false }
+            var bars: [AppSettings.CustomBar] = []
+            for d in list {
+                guard let id = d["id"] as? String, (1...64).contains(id.count), let name = d["name"] as? String, name.count <= 30,
+                      !name.trimmingCharacters(in: .whitespaces).isEmpty, let w = (d["weight"] as? NSNumber)?.doubleValue, (0...200).contains(w),
+                      !bars.contains(where: { $0.id == id }) else { return false }
+                bars.append(.init(id: id, name: name, weight: w))
+            }
+            settings.bars = bars
         default: return false
         }
         return true
@@ -183,6 +224,9 @@ enum SyncDocs {
             if let measure = exercise.measure.stored { out[key("exercise", exercise.uuid)]?["measure"] = measure }
             // fase 1: solo se acceso «timer spento» (assente = acceso)
             if exercise.restOff == true { out[key("exercise", exercise.uuid)]?["restOff"] = true }
+            // formato 3: l'unità solo di questo esercizio e l'attrezzo (solo per i personalizzati), assenti = di base
+            if let unit = exercise.unitRaw, WeightUnit(rawValue: unit) != nil { out[key("exercise", exercise.uuid)]?["unit"] = unit }
+            if let equipment = exercise.equipmentRaw, exercise.catalogID.isEmpty, Equipment.all.contains(equipment) { out[key("exercise", exercise.uuid)]?["equipment"] = equipment }
             // solo i massimali inseriti a mano: gli altri si ricalcolano dalle serie
             for record in exercise.recordList where !record.isEstimated {
                 out[key("record", record.uuid)] = [
@@ -206,6 +250,11 @@ enum SyncDocs {
                 "template": workout.templateRaw,
                 "plan": TemplateItems.json(workout.plan)
             ]
+            // formato 3: tutti assenti quando hanno il valore di base (nessuna pausa, nessuna foto, solo tu)
+            if let paused = workout.paused, paused > 0 { out[key("workout", workout.uuid)]?["paused"] = min(WorkoutTime.maxPaused, paused) }
+            if let at = workout.pausedAt { out[key("workout", workout.uuid)]?["pausedAt"] = PeakDates.string(at) }
+            if !workout.photoShas.isEmpty { out[key("workout", workout.uuid)]?["photos"] = workout.photoShas }
+            if workout.visibilityRaw == "friends" { out[key("workout", workout.uuid)]?["visibility"] = "friends" }
             for set in workout.setList {
                 out[key("set", set.uuid)] = [
                     "workout": workout.uuid.uuidString,
@@ -284,6 +333,13 @@ enum SyncDocs {
     /// Hash del contenuto (sha256 di `bytes`): lo stesso contenuto dà sempre lo stesso hash.
     nonisolated static func hash(_ data: [String: Any]) -> String { PeakAPI.sha256(bytes(data)) }
 
+    /// Gli sha256 validi di un elenco di foto (64 cifre esadecimali minuscole, senza doppioni, al massimo 3), come `parseDoc`.
+    nonisolated static func validPhotos(_ list: [String]) -> [String] {
+        var out: [String] = []
+        for p in list where p.count == 64 && p.allSatisfy({ "0123456789abcdef".contains($0) }) && !out.contains(p) { out.append(p) }
+        return Array(out.prefix(3))
+    }
+
     // MARK: - Prima sincronizzazione dopo l'aggiornamento
 
     /// Il documento del server porta dei campi della fase 0 (tipo, durata e distanza di una serie, tipo di esercizio, serie
@@ -292,8 +348,8 @@ enum SyncDocs {
         guard !doc.deleted, let d = doc.data else { return false }
         switch doc.kind {
         case "set": return d["type"] != nil || d["seconds"] != nil || d["distance"] != nil
-        case "exercise": return d["measure"] != nil || d["restOff"] != nil
-        case "workout": return TemplateItems.hasNewFields(d["plan"])
+        case "exercise": return d["measure"] != nil || d["restOff"] != nil || d["unit"] != nil || d["equipment"] != nil
+        case "workout": return TemplateItems.hasNewFields(d["plan"]) || d["paused"] != nil || d["pausedAt"] != nil || d["photos"] != nil || d["visibility"] != nil
         case "template": return TemplateItems.hasNewFields(d["items"])
         default: return false
         }
@@ -318,6 +374,8 @@ enum SyncDocs {
                 if let e = exercises[uuid] {
                     if e.measureRaw == nil { e.measure = Measure(raw: d["measure"] as? String) }
                     if e.restOff == nil, d["restOff"] as? Bool == true { e.restOff = true }
+                    if e.unitRaw == nil, let u = d["unit"] as? String, WeightUnit(rawValue: u) != nil { e.unitRaw = u }
+                    if e.equipmentRaw == nil, let q = d["equipment"] as? String, e.catalogID.isEmpty, Equipment.all.contains(q) { e.equipmentRaw = q }
                 }
             case "set":
                 guard let s = sets[uuid] else { break }
@@ -328,6 +386,10 @@ enum SyncDocs {
                 if let w = workouts[uuid] {
                     let merged = Plan.fillingNewFields(w.plan, from: TemplateItems.parse(d["plan"]))
                     if merged != w.plan { w.plan = merged }
+                    if w.paused == nil, let p = (d["paused"] as? NSNumber)?.intValue, p > 0 { w.paused = min(WorkoutTime.maxPaused, p) }
+                    if w.pausedAt == nil, let t = (d["pausedAt"] as? String).flatMap(PeakDates.date) { w.pausedAt = t }
+                    if w.photosRaw == nil, let list = d["photos"] as? [String] { w.photoShas = validPhotos(list) }
+                    if w.visibilityRaw == nil, d["visibility"] as? String == "friends" { w.visibilityRaw = "friends" }
                 }
             case "template":
                 if let t = templates[uuid] {
@@ -442,6 +504,9 @@ enum SyncDocs {
                 // un documento senza `measure` vuol dire peso x ripetizioni (il server di prima della fase 0 non lo conosce, ma si rilascia per primo)
                 exercise.measure = Measure(raw: text(d, "measure"))
                 exercise.restOff = d["restOff"] as? Bool == true ? true : nil
+                // formato 3: assenti = di base (un client che dichiara il formato 3 li manda sempre quando valgono)
+                exercise.unitRaw = text(d, "unit").flatMap { WeightUnit(rawValue: $0) != nil ? $0 : nil }
+                exercise.equipmentRaw = text(d, "equipment").flatMap { Equipment.all.contains($0) && exercise.catalogID.isEmpty ? $0 : nil }
                 let sha = text(d, "photo") ?? ""
                 if sha.isEmpty { exercise.photo = nil }
                 else if let bytes = photos[sha] { exercise.photo = bytes }
@@ -463,6 +528,12 @@ enum SyncDocs {
                 workout.focusRaw = text(d, "focus") ?? ""
                 workout.templateRaw = text(d, "template") ?? ""
                 workout.plan = TemplateItems.parse(d["plan"])
+                // formato 3: assenti = di base (nessuna pausa, nessuna foto, solo tu)
+                workout.paused = integer(d, "paused").flatMap { $0 > 0 ? min(WorkoutTime.maxPaused, $0) : nil }
+                workout.pausedAt = date(d, "pausedAt")
+                workout.photoShas = validPhotos(d["photos"] as? [String] ?? [])
+                workout.visibilityRaw = text(d, "visibility") == "friends" ? "friends" : nil
+                for sha in workout.photoShas { if let bytes = photos[sha] { ProgressPhotos.write(bytes) } }
                 result.upserted.insert(key)
 
             case "template":

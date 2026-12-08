@@ -51,6 +51,10 @@ final class Exercise {
     var measureRaw: String?
     /// Timer spento per questo esercizio (HEVY 1.9). nil = acceso, il valore di base: non si scrive nulla. `restSeconds` 0 continua a voler dire «quello generale».
     var restOff: Bool?
+    /// Unità solo per questo esercizio (HEVY 1.17): "kg" o "lb". nil = quella generale, il valore di base: non si scrive nulla. I pesi restano in kg.
+    var unitRaw: String?
+    /// L'attrezzo di un esercizio personalizzato (formato 3, vedi `Equipment`). nil = non detto. Per ora solo andata e ritorno con il server e il backup.
+    var equipmentRaw: String?
 
     @Relationship(deleteRule: .cascade, inverse: \MaxRecord.exercise)
     var records: [MaxRecord]? = []
@@ -79,6 +83,9 @@ final class Exercise {
         get { Measure(raw: measureRaw) }
         set { measureRaw = newValue.stored }
     }
+
+    /// L'unità con cui si mostrano i pesi di questo esercizio: la sua, altrimenti `general` (quella delle impostazioni).
+    func unit(_ general: WeightUnit) -> WeightUnit { unitRaw.flatMap(WeightUnit.init(rawValue:)) ?? general }
 
     var muscleGroup: MuscleGroup {
         get { MuscleGroup(rawValue: muscleGroupRaw) ?? .petto }
@@ -216,4 +223,9 @@ extension Exercise {
         ex.plateLoaded = Plates.guessPlateLoaded(glyph: entry.machineGlyph, name: entry.name)
         return ex
     }
+}
+
+/// Gli attrezzi che un esercizio personalizzato può dichiarare: stessa lista di `EQUIPMENT` in common/docs.ts.
+enum Equipment {
+    static let all = ["barbell", "dumbbell", "kettlebell", "machine", "cable", "smith", "plates", "bodyweight", "band", "cardio", "other"]
 }

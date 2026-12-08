@@ -156,12 +156,17 @@ enum Statistics {
         }
     }
 
-    static func digest(_ w: WorkoutIn, _ lk: Lookup, calendar: Calendar = .current) -> Digest {
+    /// `warmupCounts` (impostazione `warmupInStats`): il riscaldamento entra nel volume, nelle ripetizioni e nel numero di serie (per muscolo,
+    /// per gruppo e per esercizio) dei grafici. Mai nel «miglior valore»: i record, le medaglie, la serie di settimane e le classifiche non
+    /// passano da qui. Il volume del riscaldamento è peso x ripetizioni; `volume` dato da chi chiama è solo quello delle serie vere.
+    /// Fixture condivisa con `digestWorkout` di statistics.ts: fixtures/warmup-stats.json.
+    static func digest(_ w: WorkoutIn, _ lk: Lookup, calendar: Calendar = .current, warmupCounts: Bool = false) -> Digest {
         let working = w.sets.filter { !$0.isWarmup }
-        let muscles = MuscleSets.count(working.compactMap { s in s.exercise.map { (muscles: lk.musclesOf($0), isWarmup: false) } })
+        let counted = warmupCounts ? w.sets : working
+        let muscles = MuscleSets.count(counted.compactMap { s in s.exercise.map { (muscles: lk.musclesOf($0), isWarmup: false) } })
         var groups: [String: Double] = [:]
         var exercises: [String: Digest.ExerciseDay] = [:]
-        for s in working {
+        for s in counted {
             guard let ex = s.exercise else { continue }
             let ms = lk.musclesOf(ex)
             var seen = Swift.Set<String>()
@@ -171,14 +176,18 @@ enum Statistics {
             } else if let g = lk.groupOf(ex) {
                 groups[g, default: 0] += 1
             }
+            if s.isWarmup { continue }
             var e = exercises[ex] ?? .init(sets: 0, best: 0)
             e.sets += 1
             e.best = max(e.best, jsRound2(progressMetric(lk.measureOf(ex), weight: s.weight, reps: s.reps, seconds: s.seconds, distance: s.distance)))
             exercises[ex] = e
         }
-        let volume = w.volume ?? working.reduce(0) { $0 + $1.weight * Double($1.reps) }
+        // il riscaldamento di un esercizio fatto conta nelle sue serie; un esercizio con solo riscaldamento non compare
+        if warmupCounts { for s in w.sets where s.isWarmup { if let ex = s.exercise, exercises[ex] != nil { exercises[ex]!.sets += 1 } } }
+        let warmupVolume = warmupCounts ? w.sets.reduce(0) { $0 + ($1.isWarmup ? $1.weight * Double($1.reps) : 0) } : 0
+        let volume = (w.volume ?? working.reduce(0) { $0 + $1.weight * Double($1.reps) }) + warmupVolume
         return Digest(id: w.id, date: (w.date.timeIntervalSince1970 * 1000).rounded(), day: dayKey(w.date, calendar: calendar), seconds: max(0, w.seconds), volume: volume,
-                      reps: working.reduce(0) { $0 + $1.reps }, sets: working.count, muscles: muscles, groups: groups, exercises: exercises)
+                      reps: counted.reduce(0) { $0 + $1.reps }, sets: counted.count, muscles: muscles, groups: groups, exercises: exercises)
     }
 
     // MARK: 3.1 attività per settimana

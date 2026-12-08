@@ -24,7 +24,10 @@ final class WorkoutFinisher {
     /// Non fa niente se è già concluso (un doppio comando non chiude due volte).
     func finish(_ workout: Workout, context: ModelContext, settings: AppSettings) {
         guard workout.isActive else { return }
-        workout.endedAt = Date()
+        // terminare in pausa chiude la pausa (il tempo passato entra nel totale), poi la fine
+        let now = Date()
+        workout.setPaused(false, now: now)
+        workout.endedAt = now
         try? context.save()
         RestTimer.shared.stop()
         WorkoutActivity.end()

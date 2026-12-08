@@ -20,6 +20,16 @@ final class Workout {
     /// (sostituisci, togli, sposta, aggiungi). JSON di `[TemplateItem]`, vuoto = nessuna riga.
     var planRaw: String = ""
 
+    /// Secondi di pausa già chiusi (HEVY 1.14). nil = nessuna pausa, il valore di base: non si scrive nulla.
+    var paused: Int?
+    /// Da quando è in pausa, solo finché lo è. nil = non in pausa.
+    var pausedAt: Date?
+    /// Le foto dell'allenamento (HEVY 7.x, nate nel formato 3): gli sha256 separati da virgola. Per ora solo andata e ritorno con il server
+    /// e il backup, senza interfaccia. nil = nessuna.
+    var photosRaw: String?
+    /// Chi lo vede oltre a te: "friends", o nil = solo tu (il valore di base). Per ora solo andata e ritorno, senza interfaccia.
+    var visibilityRaw: String?
+
     @Relationship(deleteRule: .cascade, inverse: \WorkoutSet.workout)
     var sets: [WorkoutSet]? = []
 
@@ -88,8 +98,37 @@ final class Workout {
         orderedSets.filter { $0.exercise?.persistentModelID == exercise.persistentModelID }
     }
 
+    /// Gli sha256 delle foto dell'allenamento (al massimo 3, come `MAX_WORKOUT_PHOTOS`).
+    var photoShas: [String] {
+        get { (photosRaw ?? "").split(separator: ",").map(String.init) }
+        set { photosRaw = newValue.isEmpty ? nil : newValue.prefix(3).joined(separator: ",") }
+    }
+
+    /// La durata in secondi: l'UNICA funzione (`WorkoutTime.seconds`, gemella di `workoutSeconds` in common/stats.ts). Di un
+    /// allenamento in corso dipende da `now`; in pausa il tempo si ferma a quando è partita la pausa.
+    func seconds(now: Date = Date()) -> Int {
+        WorkoutTime.seconds(date: date, endedAt: endedAt, paused: paused ?? 0, pausedAt: pausedAt, now: now)
+    }
+
+    /// Solo per un allenamento concluso (nil finché è in corso).
     var duration: TimeInterval? {
-        guard let endedAt else { return nil }
-        return endedAt.timeIntervalSince(date)
+        endedAt == nil ? nil : TimeInterval(seconds())
+    }
+
+    var isPaused: Bool { pausedAt != nil }
+
+    /// Mette in pausa o riprende (la ripresa somma il tempo passato al totale delle pause).
+    func setPaused(_ on: Bool, now: Date = Date()) {
+        let state = WorkoutTime.Pause(paused: paused ?? 0, pausedAt: pausedAt)
+        let next = on ? WorkoutTime.startPause(state, now: now) : WorkoutTime.endPause(state, now: now)
+        paused = next.paused > 0 ? next.paused : nil
+        pausedAt = next.pausedAt
+    }
+
+    /// Cambia a mano l'inizio e/o la durata (`WorkoutTime.editTimes`).
+    func editTimes(date newDate: Date? = nil, seconds newSeconds: Int? = nil, now: Date = Date()) {
+        let r = WorkoutTime.editTimes(date: date, endedAt: endedAt, paused: paused ?? 0, pausedAt: pausedAt, newDate: newDate, newSeconds: newSeconds, now: now)
+        date = r.date
+        endedAt = r.endedAt
     }
 }

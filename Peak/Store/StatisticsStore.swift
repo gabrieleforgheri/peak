@@ -64,12 +64,14 @@ final class StatisticsStore {
             groupOf: { info[$0]?.group },
             groupOfMuscle: { MuscleId(rawValue: $0)?.group.rawValue },
             measureOf: { info[$0]?.measure ?? .weightReps })
+        // `warmupInStats` sta in UserDefaults (`AppSettings`): qui si legge senza passare dal main actor
+        let warmupCounts = UserDefaults.standard.object(forKey: AppSettings.warmupInStatsKey) as? Bool ?? AppSettings.Defaults.warmupInStats
         return workouts.map { w in
             let sets = w.setList.map { Statistics.SetIn(exercise: $0.exercise?.uuid.uuidString, weight: $0.weight, reps: $0.reps, isWarmup: $0.isWarmup, seconds: $0.seconds, distance: $0.distance) }
             // il volume è quello con il peso corporeo del giorno (`Workout.totalVolume`), calcolato qui con le stesse pesate
             let volume = BodyVolume.sessionVolume(date: w.date, sets: sets.map { .init(exercise: $0.exercise, weight: $0.weight, reps: $0.reps, isWarmup: $0.isWarmup) },
                                                   measureOf: { info[$0]?.measure ?? .weightReps }, weighIns: weighIns)
-            return Statistics.digest(.init(id: w.uuid.uuidString, date: w.date, seconds: Int((w.duration ?? 0).rounded()), volume: volume, sets: sets), lookup)
+            return Statistics.digest(.init(id: w.uuid.uuidString, date: w.date, seconds: Int((w.duration ?? 0).rounded()), volume: volume, sets: sets), lookup, warmupCounts: warmupCounts)
         }
     }
 }

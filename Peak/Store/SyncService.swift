@@ -409,6 +409,19 @@ final class SyncService {
                 continue
             }
         }
+        // Foto di un allenamento (formato 3, ancora senza interfaccia): si tengono come quelle dei progressi, perché il backup le riscriva
+        // intere. Un allenamento non le crea da qui, quindi sono sempre già sull'account.
+        for doc in docs where doc.kind == "workout" && !doc.deleted {
+            for digest in SyncDocs.validPhotos(doc.data?["photos"] as? [String] ?? []) {
+                store.uploadedPhotos.insert(digest)
+                guard !ProgressPhotos.has(digest), out[digest] == nil else { continue }
+                do {
+                    out[digest] = try await api.photo(sha: digest)
+                } catch PeakAPIError.server(404) {
+                    continue
+                }
+            }
+        }
         return out
     }
 

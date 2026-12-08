@@ -30,6 +30,11 @@ enum BackupError: LocalizedError {
 /// Con la firma gratuita l'app va rilanciata da Xcode ogni 7 giorni: i dati sopravvivono
 /// finché l'app non viene disinstallata. Il backup automatico in `Documents` (visibile
 /// nell'app File grazie a `UIFileSharingEnabled`) è la rete di sicurezza.
+private extension Array {
+    /// Un elenco vuoto non si scrive nel backup: assente = di base.
+    var nilIfEmpty: [Element]? { isEmpty ? nil : self }
+}
+
 enum BackupService {
 
     static let autoBackupFilename = "backup-latest.json"
@@ -122,6 +127,8 @@ enum BackupService {
                     limbs: exercise.limbsRaw,
                     measure: exercise.measure.stored,
                     restOff: exercise.restOff == true ? true : nil,
+                    unit: exercise.unitRaw,
+                    equipment: exercise.equipmentRaw,
                     records: exercise.recordList.map { record in
                         MaxRecordDTO(
                             uuid: record.uuid,
@@ -147,6 +154,11 @@ enum BackupService {
                     name: workout.name,
                     template: workout.templateUUID,
                     plan: workout.plan.isEmpty ? nil : dtos(workout.plan),
+                    // le foto che questo iPhone ha (le scarica la sincronizzazione): le altre restano sull'account
+                    photos: workout.photoShas.compactMap { ProgressPhotos.data($0)?.base64EncodedString() }.nilIfEmpty,
+                    visibility: workout.visibilityRaw,
+                    paused: workout.paused,
+                    pausedAt: workout.pausedAt,
                     sets: workout.orderedSets.map { set in
                         WorkoutSetDTO(
                             uuid: set.uuid,
@@ -325,6 +337,8 @@ enum BackupService {
             exercise.limbsRaw = dto.limbs.flatMap { Limbs(rawValue: $0) }?.rawValue
             exercise.measure = Measure(raw: dto.measure)
             exercise.restOff = dto.restOff == true ? true : nil
+            exercise.unitRaw = dto.unit.flatMap { WeightUnit(rawValue: $0) != nil ? $0 : nil }
+            exercise.equipmentRaw = dto.equipment.flatMap { Equipment.all.contains($0) && exercise.catalogID.isEmpty ? $0 : nil }
             context.insert(exercise)
             exercisesByUUID[dto.uuid] = exercise
             addMissingRecords(from: dto, to: exercise, context: context)
@@ -343,6 +357,10 @@ enum BackupService {
             workout.name = dto.name ?? ""
             workout.templateRaw = dto.template?.uuidString ?? ""
             workout.plan = (dto.plan ?? []).map(\.item).filter { exercisesByUUID[$0.exercise] != nil }
+            workout.paused = dto.paused.flatMap { $0 > 0 ? min(WorkoutTime.maxPaused, $0) : nil }
+            workout.pausedAt = dto.pausedAt
+            workout.visibilityRaw = dto.visibility == "friends" ? "friends" : nil
+            workout.photoShas = (dto.photos ?? []).prefix(3).compactMap { Data(base64Encoded: $0) }.compactMap { ProgressPhotos.write($0) }
             context.insert(workout)
 
             for setDTO in dto.sets {
@@ -426,7 +444,8 @@ enum BackupService {
         try context.save()
         if mode == .replace {
             // le foto di prima, che nessuna voce richiama più, vanno via: «sostituisci» riparte dal file
-            ProgressPhotos.prune(keeping: Set(try context.fetch(FetchDescriptor<BodyMeasurement>()).map(\.photoSha)))
+            let kept = try context.fetch(FetchDescriptor<BodyMeasurement>()).map(\.photoSha) + context.fetch(FetchDescriptor<Workout>()).flatMap(\.photoShas)
+            ProgressPhotos.prune(keeping: Set(kept))
         }
         // I record "da allenamento" non si importano: si ricalcolano dalle serie (RecordService).
         RecordService.recomputeAll(context: context)

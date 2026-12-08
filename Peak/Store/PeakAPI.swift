@@ -59,10 +59,12 @@ struct PeakAPI {
 
     static let base = URL(string: "https://peak.yrb4g.com")!
 
-    /// Il formato dei documenti che questa versione scrive. Con `formato` >= 2 il server sa che un campo della fase 0
-    /// assente (tipo di serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset) vuol dire
-    /// «valore di base» e lo cancella; senza, lo conserva. Vedi `SyncService.refreshBeforePush`.
-    static let formato = 2
+    /// Il formato dei documenti che questa versione scrive: 3, cioè `SyncDocs` e il backup leggono e scrivono OGNI campo nato fino a lì
+    /// (formato 2: tipo di serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset; formato 3: `paused` e
+    /// `pausedAt`, `photos` e `visibility` dell'allenamento, `unit` e `equipment` dell'esercizio). Con `formato` >= N il server sa che un
+    /// campo di quel formato assente vuol dire «valore di base» e lo cancella; senza, lo conserva. Stessa regola di `FIELD_FORMATO` in
+    /// common/docs.ts: si alza solo insieme a loro. Vedi `SyncService.refreshBeforePush`.
+    static let formato = 3
 
     let token: String
 

@@ -103,7 +103,27 @@ final class AppSettings {
         static let birthYear = 0
         static let photosOnAccount = false
         static let lengthUnit = Measurements.LengthUnit.cm
+        // HEVY 1.10, 1.11, 1.17
+        static let warmupSteps = Warmup.defaultSteps
+        static let bars: [CustomBar] = []
+        static let keepAwake = false
+        static let warmupInStats = false
+        static let timerVolume = 100
+        static let checkVolume = 80
+        static let recordVolume = 80
     }
+
+    /// Una sbarra su misura (EZ, corta, trap bar…) per il calcolatore dischi: peso in kg. Come `bars` in common/docs.ts (al massimo 12, nome fino a 30).
+    struct CustomBar: Codable, Equatable, Identifiable {
+        var id: String
+        var name: String
+        var weight: Double
+    }
+
+    static let maxBars = 12
+
+    /// La chiave di `warmupInStats` in UserDefaults: la legge anche `StatisticsStore`, che lavora fuori dal main actor.
+    nonisolated static let warmupInStatsKey = "settings.warmupInStats"
 
     private enum Key {
         static let unit = "settings.unit"
@@ -138,6 +158,12 @@ final class AppSettings {
         static let birthYear = "settings.birthYear"
         static let photosOnAccount = "settings.photosOnAccount"
         static let lengthUnit = "settings.lengthUnit"
+        static let warmupSteps = "settings.warmupSteps"
+        static let bars = "settings.bars"
+        static let keepAwake = "settings.keepAwake"
+        static let timerVolume = "settings.timerVolume"
+        static let checkVolume = "settings.checkVolume"
+        static let recordVolume = "settings.recordVolume"
     }
 
     private let defaults: UserDefaults
@@ -314,6 +340,43 @@ final class AppSettings {
         didSet { defaults.set(lengthUnit.rawValue, forKey: Key.lengthUnit) }
     }
 
+    /// I passi del riscaldamento inserito in un colpo (HEVY 1.10), al massimo 8. Segue l'account.
+    var warmupSteps: [Warmup.Setting] {
+        didSet { defaults.set(warmupSteps.map { ["percent": $0.percent, "reps": $0.reps] }, forKey: Key.warmupSteps) }
+    }
+
+    /// Le sbarre su misura per il calcolatore dischi (HEVY 1.11), al massimo 12. Segue l'account.
+    var bars: [CustomBar] {
+        didSet { defaults.set(try? JSONEncoder().encode(bars), forKey: Key.bars) }
+    }
+
+    /// Lo schermo resta acceso mentre la sessione è a schermo (HEVY 1.17). Segue l'account.
+    var keepAwake: Bool {
+        didSet { defaults.set(keepAwake, forKey: Key.keepAwake) }
+    }
+
+    /// Il riscaldamento conta nel volume e nelle serie dei grafici, mai nei record (HEVY 1.17). Segue l'account.
+    var warmupInStats: Bool {
+        didSet {
+            defaults.set(warmupInStats, forKey: Self.warmupInStatsKey)
+            if oldValue != warmupInStats { Task { @MainActor in StatisticsStore.shared.refresh() } }
+        }
+    }
+
+    /// Volumi 0...100 del bip del recupero, del suono di spunta e di quello del record (`SoundGain`). Seguono l'account.
+    var timerVolume: Int {
+        didSet { defaults.set(timerVolume, forKey: Key.timerVolume) }
+    }
+    var checkVolume: Int {
+        didSet { defaults.set(checkVolume, forKey: Key.checkVolume) }
+    }
+    var recordVolume: Int {
+        didSet { defaults.set(recordVolume, forKey: Key.recordVolume) }
+    }
+
+    /// L'unità con cui si mostrano i pesi di un esercizio: la sua, altrimenti quella generale.
+    func unit(for exercise: Exercise?) -> WeightUnit { exercise?.unit(unit) ?? unit }
+
     var lastBackupDate: Date? {
         didSet { defaults.set(lastBackupDate, forKey: Key.lastBackup) }
     }
@@ -352,6 +415,14 @@ final class AppSettings {
         self.birthYear = defaults.object(forKey: Key.birthYear) as? Int ?? Defaults.birthYear
         self.photosOnAccount = defaults.object(forKey: Key.photosOnAccount) as? Bool ?? Defaults.photosOnAccount
         self.lengthUnit = Measurements.LengthUnit(rawValue: defaults.string(forKey: Key.lengthUnit) ?? "") ?? Defaults.lengthUnit
+        self.warmupSteps = (defaults.array(forKey: Key.warmupSteps) as? [[String: Int]])
+            .map { $0.compactMap { d in d["percent"].flatMap { p in d["reps"].map { Warmup.Setting(percent: p, reps: $0) } } } } ?? Defaults.warmupSteps
+        self.bars = (defaults.data(forKey: Key.bars).flatMap { try? JSONDecoder().decode([CustomBar].self, from: $0) }) ?? Defaults.bars
+        self.keepAwake = defaults.object(forKey: Key.keepAwake) as? Bool ?? Defaults.keepAwake
+        self.warmupInStats = defaults.object(forKey: Self.warmupInStatsKey) as? Bool ?? Defaults.warmupInStats
+        self.timerVolume = defaults.object(forKey: Key.timerVolume) as? Int ?? Defaults.timerVolume
+        self.checkVolume = defaults.object(forKey: Key.checkVolume) as? Int ?? Defaults.checkVolume
+        self.recordVolume = defaults.object(forKey: Key.recordVolume) as? Int ?? Defaults.recordVolume
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)

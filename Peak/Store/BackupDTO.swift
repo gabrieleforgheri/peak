@@ -96,6 +96,10 @@ struct ExerciseDTO: Codable {
     var measure: String?
     /// Opzionale: timer di recupero spento per questo esercizio (fase 1); assente = acceso. Stessa chiave di server/backup.ts.
     var restOff: Bool?
+    /// Opzionali (formato 3): l'unità solo di questo esercizio ("kg" o "lb") e l'attrezzo di un esercizio personalizzato; assenti = di base.
+    /// Stesse chiavi di server/backup.ts.
+    var unit: String?
+    var equipment: String?
     var records: [MaxRecordDTO]
 }
 
@@ -125,6 +129,12 @@ struct WorkoutDTO: Codable {
     /// Opzionali: i backup scritti prima delle schede non li hanno.
     var template: UUID?
     var plan: [TemplateItemDTO]?
+    /// Opzionali (formato 3), assenti = di base. `photos`: fino a 3 JPEG in base64 (come la foto dei macchinari); `visibility`: "friends";
+    /// `paused`: secondi di pausa già chiusi; `pausedAt`: da quando è in pausa. Stesse chiavi di server/backup.ts.
+    var photos: [String]?
+    var visibility: String?
+    var paused: Int?
+    var pausedAt: Date?
     var sets: [WorkoutSetDTO]
 }
 

@@ -238,4 +238,10 @@ let statisticsFailed = runStatsChecks(exerciseStats: argument(7, "common/fixture
                                       statistics: argument(9, "common/fixtures/statistics.json"), measurements: argument(10, "common/fixtures/measurements.json"),
                                       volume: argument(11, "common/fixtures/volume.json"))
 
-exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed == 0 ? 0 : 1)
+// L'allenamento in corso (1.10, 1.11, 1.14, 1.15, 1.17): scripts/check_records/live_checks.swift.
+let live = runLiveChecks(duration: argument(12, "common/fixtures/duration.json"), liveRecords: argument(13, "common/fixtures/live-records.json"),
+                         warmup: argument(14, "common/fixtures/warmup.json"), plates: argument(15, "common/fixtures/plates.json"),
+                         sound: argument(16, "common/fixtures/sound.json"), warmupStats: argument(17, "common/fixtures/warmup-stats.json"))
+print(live.failed == 0 ? "\n\(live.total) controlli dell'allenamento in corso passati." : "\n\(live.failed) controlli dell'allenamento in corso falliti.")
+
+exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed == 0 ? 0 : 1)
