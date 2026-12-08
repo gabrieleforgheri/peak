@@ -136,36 +136,8 @@ struct FriendProfileView: View {
         return (r.sets > 0 ? "\(r.sets)×" : "") + reps
     }
 
-    /// Ogni riga si abbina a un tuo esercizio con la stessa voce del catalogo (o, se personalizzato, lo stesso nome);
-    /// quelli che mancano si creano. Senza pesi.
     private func copy(_ shared: SharedTemplate) {
-        var mineExercises = exercises.filter { !$0.isArchived }
-        var nextIndex = (exercises.map(\.sortIndex).max() ?? 0) + 1
-        var items: [TemplateItem] = []
-        for row in shared.rows {
-            var exercise = row.catalog.isEmpty
-                ? mineExercises.first { $0.catalogID.isEmpty && Catalog.norm($0.name) == Catalog.norm(row.name) }
-                : mineExercises.first { $0.catalogID == row.catalog }
-            if exercise == nil {
-                let entry = Catalog.entry(id: row.catalog)
-                let created = Exercise(name: entry?.name ?? row.name, muscleGroup: entry?.muscleGroup ?? .petto, incrementStep: entry?.step ?? 2.5, notes: entry?.notes ?? "", sortIndex: nextIndex)
-                created.catalogID = entry?.id ?? ""
-                created.setLimbs(created.limbs)
-                created.isCustom = entry == nil
-                context.insert(created)
-                mineExercises.append(created)
-                nextIndex += 1
-                exercise = created
-            }
-            if let exercise, !items.contains(where: { $0.exercise == exercise.uuid }) {
-                items.append(TemplateItem(exercise: exercise.uuid, sets: row.sets, repsMin: row.repsMin, repsMax: row.repsMax, weight: nil))
-            }
-        }
-        let top = ((try? context.fetch(FetchDescriptor<WorkoutTemplate>()))?.map(\.sortIndex).max() ?? -1) + 1
-        let template = WorkoutTemplate(name: shared.name, items: items, sortIndex: top)
-        template.programRaw = Programs.current(context: context, settings: settings).uuid.uuidString
-        context.insert(template)
-        try? context.save()
+        Programs.copyShared(name: shared.name, rows: shared.rows, context: context, settings: settings)
         Haptics.success()
         copiedMessage = "Giorno copiato fra i tuoi."
     }

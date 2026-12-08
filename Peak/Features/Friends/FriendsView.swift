@@ -22,7 +22,12 @@ struct FriendsView: View {
     @State private var searched = ""
     @State private var pick = ""
     @State private var board: [BoardRow]?
-    @State private var path: [FriendPerson] = []
+    @State private var path = NavigationPath()
+    /// L'attività degli amici (come Hevy) o la lega, con ricerca e classifiche.
+    @State private var showingFeed = true
+    @State private var commenting: FeedItem?
+    @State private var loadingMore = false
+    private struct Notices: Hashable {}
 
     private var linkedMine: [Exercise] { exercises.filter { !$0.catalogID.isEmpty && !$0.isArchived && $0.bestRecord != nil } }
     private var current: String { pick.isEmpty ? (linkedMine.first?.catalogID ?? "") : pick }
@@ -34,10 +39,19 @@ struct FriendsView: View {
                     if !social.isAvailable {
                         connectCard.appear(0)
                     } else {
-                        if !settings.welcomeLetterClosed { WelcomeLetterCard().appear(0) }
-                        inviteBlock.appear(0)
-                        requests.appear(1)
-                        if social.friendCount == 0 { emptyState.appear(2) } else { league.appear(2); byExercise.appear(3); news.appear(4) }
+                        Picker("Vista", selection: $showingFeed) {
+                            Text("Attività").tag(true)
+                            Text("Lega").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        if showingFeed {
+                            if !settings.welcomeLetterClosed { WelcomeLetterCard().appear(0) }
+                            feed
+                        } else {
+                            inviteBlock.appear(0)
+                            requests.appear(1)
+                            if social.friendCount == 0 { emptyState.appear(2) } else { league.appear(2); byExercise.appear(3); news.appear(4) }
+                        }
                     }
                 }
                 .padding(.horizontal, Theme.Space.l)
@@ -47,15 +61,90 @@ struct FriendsView: View {
             .navigationTitle("Amici")
             .toolbarTitleDisplayMode(.inlineLarge)
             .navigationDestination(for: FriendPerson.self) { FriendProfileView(person: $0) }
+            .navigationDestination(for: WorkoutRef.self) { FriendWorkoutView(ref: $0) }
+            .navigationDestination(for: Notices.self) { _ in NoticesView { path.append($0) } }
+            .toolbar {
+                if social.isAvailable {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { path.append(Notices()) } label: {
+                            Image(systemName: social.unread > 0 ? "bell.badge" : "bell")
+                        }
+                        .accessibilityLabel(Text(verbatim: social.unread > 0 ? String(format: "Notifiche (%@ nuove)".tr, "\(social.unread)") : "Notifiche".tr))
+                    }
+                }
+            }
+            .sheet(item: $commenting) { CommentsSheet(item: $0) }
             .sheet(isPresented: $showingInvite) { InviteSheet() }
             .sheet(isPresented: $showingConnect) { ConnectSheet() }
         }
         .task { await social.refresh() }
+        .task { await social.refreshFeed() }
         .task(id: current + String(social.friendCount)) {
             board = nil
             guard !current.isEmpty, social.friendCount > 0, let api = sync.peakAPI else { return }
             board = try? await api.board(catalog: current)
         }
+    }
+
+    // MARK: - Attività (9.1)
+
+    @ViewBuilder
+    private var feed: some View {
+        if let items = social.feed {
+            if items.isEmpty {
+                GlassCard {
+                    VStack(spacing: Theme.Space.s) {
+                        Image(systemName: "person.2").font(Theme.Text.title).foregroundStyle(settings.accentColor)
+                        if social.friendCount == 0 {
+                            Text("Allenarsi è più bello insieme").font(Theme.Text.headline)
+                            Text("Invita un amico con il link o il QR, oppure cerca il suo username: qui vedrai i suoi allenamenti.").mutedCaption(Theme.Text.footnote)
+                            Button("Invita un amico") { showingFeed = false }.buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
+                        } else {
+                            Text("Nessun allenamento da vedere").font(Theme.Text.headline)
+                            Text("I tuoi amici non hanno ancora condiviso un allenamento.").mutedCaption(Theme.Text.footnote)
+                        }
+                        if settings.defaultVisibility.isEmpty {
+                            Text("E tu non stai condividendo niente: finché non scegli di mostrare un allenamento agli amici, i tuoi restano privati. Lo scegli alla fine di un allenamento.")
+                                .mutedCaption(Theme.Text.footnote).padding(.top, Theme.Space.s)
+                        }
+                    }
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                }
+                .appear(1)
+            } else {
+                LazyVStack(spacing: Theme.Space.m) {
+                    ForEach(items) { item in
+                        FeedCard(item: item, openPerson: { openPerson(item.owner) }, open: { path.append(WorkoutRef(owner: item.owner.id, uuid: item.uuid)) },
+                                 comment: { commenting = item })
+                    }
+                    if social.feedNext != nil {
+                        Button(loadingMore ? "…" : "Carica altri") { Task { await loadMore() } }
+                            .buttonStyle(SecondaryButtonStyle())
+                            .disabled(loadingMore)
+                            .onAppear { Task { await loadMore() } } // la pagina dopo si chiede quando il fondo si avvicina
+                    } else {
+                        Text("Hai visto tutto.").mutedCaption(Theme.Text.footnote).padding(.top, Theme.Space.s)
+                    }
+                }
+            }
+        } else if social.failed {
+            Text("Non riesco a caricare gli allenamenti.").mutedCaption(Theme.Text.footnote).frame(maxWidth: .infinity).padding(.top, Theme.Space.l)
+        } else {
+            ProgressView().tint(settings.accentColor).frame(maxWidth: .infinity).padding(.top, Theme.Space.xl)
+        }
+    }
+
+    private func loadMore() async {
+        guard !loadingMore else { return }
+        loadingMore = true
+        await social.moreFeed()
+        loadingMore = false
+    }
+
+    /// Un amico apre il suo profilo; tu stesso (dal feed) no.
+    private func openPerson(_ p: FriendPerson) {
+        if let friend = social.friends?.friends.first(where: { $0.id == p.id }) { path.append(friend) }
     }
 
     // MARK: - Collegamento e inviti

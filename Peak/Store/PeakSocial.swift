@@ -3,7 +3,7 @@ import Foundation
 /// Gli amici: tutto passa dal server (ogni percorso controlla l'amicizia e toglie i nascosti). Le risposte sono piccole
 /// e si leggono a mano, come le altre; qui i tipi e le chiamate.
 
-struct FriendPerson: Identifiable, Hashable {
+struct FriendPerson: Identifiable, Hashable, Decodable {
     let id: Int
     let username: String
     let name: String
@@ -39,7 +39,7 @@ struct SharedMax: Identifiable {
     let date: Date
 }
 
-struct SharedRow {
+struct SharedRow: Decodable {
     let catalog: String
     let name: String
     let sets: Int

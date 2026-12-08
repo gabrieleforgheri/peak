@@ -169,6 +169,44 @@ enum Programs {
         place(order: order, context: context)
     }
 
+    // MARK: - Scheda di un amico (come `copyTemplate` in web/src/lib/actions.ts)
+
+    /// Un giorno nella scheda in uso con le righe di un amico. Ogni riga si abbina a un tuo esercizio con la stessa voce del catalogo
+    /// (o, se personalizzato, lo stesso nome); quelli che mancano si creano. Senza pesi.
+    @MainActor
+    static func copyShared(name: String, rows: [SharedRow], context: ModelContext, settings: AppSettings) {
+        let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        var mine = all.filter { !$0.isArchived }.sorted { $0.sortIndex < $1.sortIndex }
+        var nextIndex = (all.map(\.sortIndex).max() ?? 0) + 1
+        var items: [TemplateItem] = []
+        for row in rows {
+            var exercise = row.catalog.isEmpty
+                ? mine.first { $0.catalogID.isEmpty && Catalog.norm($0.name) == Catalog.norm(row.name) }
+                : mine.first { $0.catalogID == row.catalog }
+            if exercise == nil {
+                let created: Exercise
+                if let entry = Catalog.entry(id: row.catalog) {
+                    created = Exercise.fromCatalog(entry, sortIndex: nextIndex, unit: settings.unit, in: context)
+                } else {
+                    created = Exercise(name: row.name, muscleGroup: .petto, incrementStep: 2.5, notes: "", sortIndex: nextIndex)
+                    created.isCustom = true
+                    context.insert(created)
+                }
+                mine.append(created)
+                nextIndex += 1
+                exercise = created
+            }
+            if let exercise, !items.contains(where: { $0.exercise == exercise.uuid }) {
+                items.append(TemplateItem(exercise: exercise.uuid, sets: row.sets, repsMin: row.repsMin, repsMax: row.repsMax, weight: nil))
+            }
+        }
+        let top = (((try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []).map(\.sortIndex).max() ?? -1) + 1
+        let template = WorkoutTemplate(name: name, items: items, sortIndex: top)
+        template.programRaw = current(context: context, settings: settings).uuid.uuidString
+        context.insert(template)
+        try? context.save()
+    }
+
     // MARK: - Programmi pronti (6.4, come `savePreset` in web/src/lib/actions.ts)
 
     /// Salva un programma pronto fra i tuoi: tutto (una scheda nuova, in uso, con un giorno per ogni giorno del programma) oppure solo il
