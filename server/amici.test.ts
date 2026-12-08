@@ -296,3 +296,42 @@ test('profilo: numeri dei soli allenamenti visibili, grafico a 12 settimane; vec
   assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, {})).status, 401)
   assert.equal((await call(`/api/amici/99999/profilo`, w.ben.h)).status, 404)
 })
+
+test('confronto: totali e radar dei due, esercizi in comune con 1RM e differenze; l\'amico solo sui suoi allenamenti visibili', async () => {
+  const w = world()
+  // ben ha una panca (90 x 5) in un allenamento di ieri
+  put(w.ben, [{ kind: 'exercise', uuid: U(1), data: exercise({ name: 'Bench di Ben' }) }])
+  workout(w.ben, 700, 1, [1], {}, { weight: 90, reps: 5 })
+  const r = await call(`/api/amici/${w.ann.user.id}/confronto?periodo=30`, w.ben.h)
+  assert.equal(r.status, 200)
+  const c = await r.json() as any
+  assertClean('confronto', c)
+  assert.equal(c.days, 30)
+  assert.deepEqual([c.with.username, c.with.shared], ['wann', 2])
+  assert.equal(c.me.workouts, 1)
+  assert.equal(c.friend.workouts, 2, 'i due visibili; il privato (ieri, 120 x 3) non conta')
+  assert.equal(c.friend.sets, 4)
+  assert.deepEqual([c.me.groups.petto, c.me.groups.braccia], [1, 0.5], 'una serie di panca: 1 al petto, mezza ai tricipiti')
+  assert.equal(c.friend.volume, 100 * 5 + 100 * 6 + 80 * 8)
+  assert.equal(c.me.volume, 90 * 5)
+  assert.deepEqual(c.exercises.map((e: any) => e.catalog), ['bench-press-barbell'], 'in comune: solo voci del catalogo, visibili a entrambi')
+  const e = c.exercises[0]
+  const epley = (wt: number, reps: number) => wt * (1 + reps / 30)
+  assert.ok(Math.abs(e.me.oneRm - epley(90, 5)) < 1e-9)
+  assert.ok(Math.abs(e.friend.oneRm - epley(100, 6)) < 1e-9, 'il 120 x 3 del privato avrebbe dato 132')
+  assert.ok(Math.abs(e.delta.oneRm - (epley(90, 5) - epley(100, 6))) < 1e-9)
+  const best = (side: any) => side.records.find((x: any) => x.kind === 'best')
+  assert.deepEqual([best(e.me).weight, best(e.friend).weight, e.delta.records.best], [90, 100, -10])
+  assert.ok(!JSON.stringify(e).includes('"set"') && !JSON.stringify(e).includes('"workout"') && !JSON.stringify(e).includes('"date"'), 'niente uuid di serie o date')
+  // il periodo: 7 giorni lascia fuori l'allenamento di venti giorni fa
+  const week = await json(`/api/amici/${w.ann.user.id}/confronto?periodo=7`, w.ben.h)
+  assert.deepEqual([week.friend.workouts, Math.round(week.exercises[0].friend.oneRm)], [1, 120])
+  const all = await json(`/api/amici/${w.ann.user.id}/confronto?periodo=0`, w.ben.h)
+  assert.equal(all.friend.workouts, 2)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto?periodo=5`, w.ben.h)).status, 400)
+  // chi non può guardare, o non ha il proprio: 404 / 401
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.cat.h)).status, 404)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.dan.h)).status, 404)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.ann.h)).status, 404, 'con sé stessi no')
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, {})).status, 401)
+})

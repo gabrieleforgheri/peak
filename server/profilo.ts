@@ -4,12 +4,14 @@
 // common/statistics.ts e common/exercise-stats.ts, le stesse di web e iPhone.
 
 import type { LiveDoc } from '../common/docs.ts'
-import type { ExSet } from '../common/exercise-stats.ts'
-import { digestWorkout, weeklyActivity, type WorkoutDigest } from '../common/statistics.ts'
+import type { Measure } from '../common/domain.ts'
+import { bestOneRm, personalRecords, type ExSet } from '../common/exercise-stats.ts'
+import { comparePeriods, dayKey, digestWorkout, periodRanges, weeklyActivity, type WorkoutDigest } from '../common/statistics.ts'
 import { durationOf, lookupOf, plainVolume, personOf, type Lookup } from './feed.ts'
 import { activityOf } from './social.ts'
 import type { Person, Store } from './store.ts'
 
+export const PERIODS = [7, 30, 90, 365, 0] as const
 
 interface Side { digests: WorkoutDigest[]; lk: Lookup; sets: Map<string, ExSet[]>; exercises: LiveDoc<'exercise'>[]; workouts: number }
 
@@ -63,3 +65,44 @@ export function profileOf(store: Store, me: number, p: Person, now = Date.now())
     muted: mutedBy(store, me).has(p.username.toLowerCase()),
   }
 }
+
+const slimRecords = (sets: ExSet[], measure: Measure | undefined) =>
+  personalRecords(sets, measure).map((r) => ({ kind: r.kind, value: r.value, weight: r.weight, reps: r.reps, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.distance !== undefined ? { distance: r.distance } : {}) }))
+
+export function compareWith(store: Store, me: Person, friend: Person, days: number, now = Date.now()) {
+  const mine = sideOf(store, me.id, true), his = sideOf(store, friend.id, false)
+  const span = days > 0 ? days : 3650
+  const from = periodRanges(span, now).current[0]
+  const inPeriod = (sets: ExSet[]) => sets.filter((s) => dayKey(s.workoutDate) >= from)
+  // esercizi in comune: stessa voce del catalogo e stesso tipo di misura (altrimenti i numeri non si confrontano)
+  const byCatalog = (side: Side) => {
+    const out = new Map<string, { name: string; measure: Measure | undefined; sets: ExSet[] }>()
+    for (const e of side.exercises) {
+      const sets = inPeriod(side.sets.get(e.uuid) ?? [])
+      if (!e.data.catalog || !sets.length || !side.lk.shown.has(e.uuid)) continue
+      const cur = out.get(e.data.catalog)
+      if (cur && cur.measure === e.data.measure) cur.sets.push(...sets)
+      else if (!cur) out.set(e.data.catalog, { name: e.data.name, measure: e.data.measure, sets })
+    }
+    return out
+  }
+  const a = byCatalog(mine), b = byCatalog(his)
+  const exercises = [...a].flatMap(([catalog, x]) => {
+    const y = b.get(catalog)
+    if (!y || x.measure !== y.measure) return []
+    const rx = slimRecords(x.sets, x.measure), ry = slimRecords(y.sets, y.measure)
+    const oneRm = { me: bestOneRm(x.sets, x.measure), friend: bestOneRm(y.sets, y.measure) }
+    return [{
+      catalog, name: x.name, ...(x.measure ? { measure: x.measure } : {}),
+      me: { oneRm: oneRm.me, records: rx }, friend: { oneRm: oneRm.friend, records: ry },
+      delta: { oneRm: oneRm.me - oneRm.friend, records: Object.fromEntries(rx.flatMap((r) => { const o = ry.find((q) => q.kind === r.kind); return o ? [[r.kind, r.value - o.value]] : [] })) },
+      sets: x.sets.length + y.sets.length,
+    }]
+  }).sort((p, q) => q.sets - p.sets || (p.catalog < q.catalog ? -1 : 1)).slice(0, 100).map(({ sets: _s, ...rest }) => rest)
+  return {
+    days, with: { ...personOf(friend), shared: his.workouts },
+    me: comparePeriods(mine.digests, span, now).current, friend: comparePeriods(his.digests, span, now).current,
+    exercises,
+  }
+}
+

@@ -5,7 +5,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normUuid } from '../common/docs.ts'
 import { decodeCursor, feedPage, workoutDetail } from './feed.ts'
-import { profileOf } from './profilo.ts'
+import { compareWith, PERIODS, profileOf } from './profilo.ts'
 import { HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
@@ -68,6 +68,17 @@ export function createSocialApi(store: Store) {
     if (profile && method === 'GET') {
       ownerFor(user, Number(profile[1]))
       sendJson(res, 200, profileOf(store, user.id, store.person(Number(profile[1]))!))
+      return true
+    }
+
+    const compare = /^\/api\/amici\/(\d+)\/confronto$/.exec(path)
+    if (compare && method === 'GET') {
+      const id = Number(compare[1])
+      if (id === user.id) throw notFound()
+      ownerFor(user, id)
+      const days = Number(query.get('periodo') ?? 30)
+      if (!(PERIODS as readonly number[]).includes(days)) throw new HttpError(400, 'periodo')
+      sendJson(res, 200, compareWith(store, store.person(user.id)!, store.person(id)!, days))
       return true
     }
 
