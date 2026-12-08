@@ -74,6 +74,27 @@ enum AccentPalette: String, CaseIterable, Identifiable, Codable {
 @Observable
 final class AppSettings {
 
+    /// I valori di base delle impostazioni che seguono l'account: l'unica fonte, per `init` e per la sincronizzazione
+    /// (`SyncDocs.settingDefault`), che con loro riconosce una chiave nuova ancora intatta. Stesso elenco di `SETTING_DEFAULTS` in common/docs.ts.
+    enum Defaults {
+        static let unit = WeightUnit.kg
+        static let accent = AccentPalette.lime
+        static let restTimerEnabled = true
+        static let restSeconds = 120
+        static let warmupRestPercent = 50
+        static let progressionEnabled = true
+        static let repRangeMin = 8
+        static let repRangeMax = 12
+        static let plateCalculatorEnabled = true
+        static let availablePlates: [Double] = [25, 20, 15, 10, 5, 2.5, 1.25]
+        static let tutorialDone = false
+        static let tourSeen = 1
+        static let machineTipsSeen = false
+        static let weeklyGoal = 0
+        static let language = ""
+        static let activeProgram = ""
+    }
+
     private enum Key {
         static let unit = "settings.unit"
         static let accent = "settings.accent"
@@ -240,30 +261,30 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        self.unit = WeightUnit(rawValue: defaults.string(forKey: Key.unit) ?? "") ?? .kg
-        self.accent = AccentPalette(rawValue: defaults.string(forKey: Key.accent) ?? "") ?? .lime
+        self.unit = WeightUnit(rawValue: defaults.string(forKey: Key.unit) ?? "") ?? Defaults.unit
+        self.accent = AccentPalette(rawValue: defaults.string(forKey: Key.accent) ?? "") ?? Defaults.accent
         self.healthSyncEnabled = defaults.bool(forKey: Key.health)
         self.lastBackupDate = defaults.object(forKey: Key.lastBackup) as? Date
-        self.restTimerEnabled = defaults.object(forKey: Key.restEnabled) as? Bool ?? true
-        self.restSeconds = defaults.object(forKey: Key.restSeconds) as? Int ?? 120
-        self.warmupRestPercent = defaults.object(forKey: Key.warmupRestPercent) as? Int ?? 50
-        self.progressionEnabled = defaults.object(forKey: Key.progression) as? Bool ?? true
-        self.repRangeMin = defaults.object(forKey: Key.repMin) as? Int ?? 8
-        self.repRangeMax = defaults.object(forKey: Key.repMax) as? Int ?? 12
-        self.plateCalculatorEnabled = defaults.object(forKey: Key.plates) as? Bool ?? true
+        self.restTimerEnabled = defaults.object(forKey: Key.restEnabled) as? Bool ?? Defaults.restTimerEnabled
+        self.restSeconds = defaults.object(forKey: Key.restSeconds) as? Int ?? Defaults.restSeconds
+        self.warmupRestPercent = defaults.object(forKey: Key.warmupRestPercent) as? Int ?? Defaults.warmupRestPercent
+        self.progressionEnabled = defaults.object(forKey: Key.progression) as? Bool ?? Defaults.progressionEnabled
+        self.repRangeMin = defaults.object(forKey: Key.repMin) as? Int ?? Defaults.repRangeMin
+        self.repRangeMax = defaults.object(forKey: Key.repMax) as? Int ?? Defaults.repRangeMax
+        self.plateCalculatorEnabled = defaults.object(forKey: Key.plates) as? Bool ?? Defaults.plateCalculatorEnabled
         self.barWeight = defaults.object(forKey: Key.barWeight) as? Double ?? 20
         self.availablePlates = defaults.array(forKey: Key.availablePlates) as? [Double]
-            ?? [25, 20, 15, 10, 5, 2.5, 1.25]
+            ?? Defaults.availablePlates
         self.didSeeWelcome = defaults.bool(forKey: Key.didSeeWelcome)
         self.didLinkCatalog = defaults.bool(forKey: Key.didLinkCatalog)
         self.didFreezeGlyphs = defaults.bool(forKey: Key.didFreezeGlyphs)
         self.tutorialDone = defaults.bool(forKey: Key.tutorialDone)
-        self.tourSeen = defaults.object(forKey: Key.tourSeen) == nil ? 1 : defaults.integer(forKey: Key.tourSeen)
+        self.tourSeen = defaults.object(forKey: Key.tourSeen) == nil ? Defaults.tourSeen : defaults.integer(forKey: Key.tourSeen)
         self.machineTipsSeen = defaults.bool(forKey: Key.machineTipsSeen)
         self.weeklyGoal = defaults.integer(forKey: Key.weeklyGoal)
         _ = Lang.launched // prima di leggerla: allinea la lingua scelta da Impostazioni di iOS
-        self.language = defaults.string(forKey: Key.language) ?? ""
-        self.activeProgram = defaults.string(forKey: Key.activeProgram) ?? ""
+        self.language = defaults.string(forKey: Key.language) ?? Defaults.language
+        self.activeProgram = defaults.string(forKey: Key.activeProgram) ?? Defaults.activeProgram
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)
