@@ -8,7 +8,7 @@ Fatto dopo il giro dell'app Hevy (appunti in `docs/hevy-notes.md`, decisioni in 
 - **Menu Workout / Trainer** nel tab Allenamento (iPhone `WorkoutModeMenu`/`TrainerIntro`, web `Workouts.svelte`).
 - **Animazioni**: solo ricerca, `docs/exercise-animations-research.md` (nessuna fonte libera, animata e completa; scelta aperta).
 
-Provato: il web nel browser (percorso completo del questionario e del menu, nessun errore in console, schermate guardate); iPhone solo typecheck, `check_records` e controlli. «Peak Prova» e' stata rimontata con le regole di prima del questionario: serve `scripts`-copia `phone/build.sh` per averla aggiornata. Da provare sul telefono: il questionario, il menu Trainer, la Live Activity (8.1: il telefono non ha posto per l'app di prova e il Driver insieme, limite di 3 app con l'account gratuito).
+Provato: il web nel browser (percorso completo del questionario e del menu, nessun errore in console, schermate guardate); iPhone solo typecheck, `check_records` e controlli. «Peak Prova» e' stata ricostruita e installata col codice di questa notte (l'avvio e' fallito perche' il telefono era bloccato: apri l'app a mano). Da provare sul telefono: il questionario, il menu Trainer, la Live Activity (8.1: il telefono non ha posto per l'app di prova e il Driver insieme, limite di 3 app con l'account gratuito).
 
 Non provato sul web: la pesata precaricata dall'ultima misura quando i dati arrivano dal server (nel mio ambiente di prova i pesi seminati sul server non comparivano nel modello; con una pesata creata dall'app il modello li ha). Controllare con i dati veri.
 
