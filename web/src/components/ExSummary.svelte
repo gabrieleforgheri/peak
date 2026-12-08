@@ -14,7 +14,7 @@
 	import ExStrength from './ExStrength.svelte'
 	import Icon from './Icon.svelte'
 
-	/** La scheda Riepilogo: a sinistra il massimale (`top`) e cosa fare, a destra andamento, record e ripetizioni. */
+	/** La scheda Riepilogo: a sinistra il massimale (`top`), l'andamento e cosa fare, a destra record e ripetizioni. */
 	let { ex, m, top }: { ex: Ex; m: Model; top: Snippet } = $props()
 
 	// la linea a un braccio è separata: dove il macchinario si fa nei due modi e c'è qualcosa a un braccio, un selettore
@@ -37,6 +37,16 @@
 
 <div class="blk">
 	{@render top()}
+
+	<div style="margin:var(--s-m) 0">
+	{#if hasArm}
+		<div class="seg" role="group" aria-label={t('Linea')} style="margin-bottom:var(--s-s)">
+			<button class:on={!arm} aria-pressed={!arm} onclick={() => (arm = false)}>{sideText(ex.muscleGroup, 'two')}</button>
+			<button class:on={arm} aria-pressed={arm} onclick={() => (arm = true)}>{sideText(ex.muscleGroup, 'one')}</button>
+		</div>
+	{/if}
+	<ExProgress {ex} {sets} />
+	</div>
 
 	<ExStrength {ex} {m} {sets} {manual} />
 
@@ -79,20 +89,6 @@
 </div>
 
 <div class="blk">
-	<div class="lead">
-	{#if hasArm}
-		<div class="seg" role="group" aria-label={t('Linea')} style="margin-bottom:var(--s-s)">
-			<button class:on={!arm} aria-pressed={!arm} onclick={() => (arm = false)}>{sideText(ex.muscleGroup, 'two')}</button>
-			<button class:on={arm} aria-pressed={arm} onclick={() => (arm = true)}>{sideText(ex.muscleGroup, 'one')}</button>
-		</div>
-	{/if}
-	<ExProgress {ex} {sets} />
-	</div>
 	<ExRecords {ex} {sets} {manual} />
 	<ExMaxes {ex} />
 </div>
-
-<style>
-	.lead { margin-top: var(--s-m); }
-	@media (min-width: 900px) { .lead { margin-top: 0; } }
-</style>

@@ -26,7 +26,7 @@
 <div class="card">
 	<div class="row between" style="margin-bottom:var(--s-s)">
 		<div class="sec-title" style="margin:0">{t('Andamento')}</div>
-		<div class="seg" style="width:auto" role="group" aria-label={t('Intervallo')}>
+		<div class="seg" style="width:auto;flex:none;white-space:nowrap" role="group" aria-label={t('Intervallo')}>
 			{#each RANGES as [r, label]}<button class:on={range === r} aria-pressed={range === r} onclick={() => (range = r)}>{label}</button>{/each}
 		</div>
 	</div>

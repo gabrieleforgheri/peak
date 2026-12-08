@@ -50,13 +50,13 @@
 			<button class="icon-btn" onclick={() => (editing = true)} aria-label={t('Modifica')}><Icon name="edit" /></button>
 		</div>
 
-		<div class="seg span" role="tablist" aria-label={ex.name}>
+		<div class="seg span" style="margin-bottom:var(--s-m)" role="tablist" aria-label={ex.name}>
 			{#each TABS as [k, label]}
 				<button role="tab" id="ex-tab-{k}" class:on={tab === k} aria-selected={tab === k} aria-controls="ex-panel" tabindex={tab === k ? 0 : -1} onclick={() => (tab = k)} onkeydown={tabKey}>{label}</button>
 			{/each}
 		</div>
 
-		<!-- il pannello è esso stesso una griglia a due colonne, come la pagina: a sinistra il massimale e cosa fare, a destra andamento e storico -->
+		<!-- il pannello è esso stesso una griglia a due colonne, come la pagina: a sinistra il massimale, l'andamento e cosa fare, a destra record e storico -->
 		<div class="page two span" id="ex-panel" role="tabpanel" aria-labelledby="ex-tab-{tab}">
 			{#if tab === 'riepilogo'}
 				<ExSummary {ex} {m}>

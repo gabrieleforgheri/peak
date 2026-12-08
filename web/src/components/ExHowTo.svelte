@@ -50,7 +50,7 @@
 			<div class="stack" style="gap:var(--s-s);margin-top:var(--s-m)">
 				<div class="row legend"><span class="dot strong" style="background:var(--{MUSCLE_INFO[primary].group})"></span><span class="small"><b>{t('Principale')}</b> · {nameOf(primary)}</span></div>
 				{#if secondary.length}
-					<div class="row legend"><span class="dot weak" style="background:var(--{MUSCLE_INFO[primary].group})"></span><span class="small"><b>{t('Secondari')}</b> · {secondary.map(nameOf).join(', ')}</span></div>
+					<div class="row legend">{#each [...new Set(secondary.map((s) => MUSCLE_INFO[s].group))] as g (g)}<span class="dot weak" style="background:var(--{g})"></span>{/each}<span class="small"><b>{t('Secondari')}</b> · {secondary.map(nameOf).join(', ')}</span></div>
 				{/if}
 			</div>
 		</div>
