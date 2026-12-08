@@ -16,6 +16,9 @@ struct WorkoutsListView: View {
     @State private var newDayProgram: String?
     @State private var reordering = false
     @State private var exploring = false
+    /// La scheda o il giorno di cui creare un link (HEVY 9.7).
+    @State private var sharing: SharingTarget?
+    private struct SharingTarget: Identifiable { let kind: String; let uuid: String; let name: String; var id: String { uuid } }
     @AppStorage("peak.progOpen") private var openRaw = ""
     @Query private var exercises: [Exercise]
     @State private var editingProgram: WorkoutProgram?
@@ -127,6 +130,7 @@ struct WorkoutsListView: View {
                 TemplateEditorView(program: newDayProgram?.isEmpty == false ? newDayProgram : nil)
             }
             .sheet(isPresented: $reordering) { ReorderDaysSheet(programs: programs, templates: templates) }
+            .sheet(item: $sharing) { ShareLinkSheet(kind: $0.kind, uuid: $0.uuid, title: $0.name) }
             .sheet(item: $editingProgram) { ProgramEditorView(program: $0) }
             .sheet(isPresented: $showingNewProgram) { ProgramEditorView() }
         }
@@ -190,6 +194,9 @@ struct WorkoutsListView: View {
                 }
                 Button { newDayProgram = p.uuid.uuidString } label: { Label("Nuovo giorno", systemImage: "plus") }
                 Button { Programs.duplicate(p, context: context) } label: { Label("Duplica scheda", systemImage: "plus.square.on.square") }
+                if SocialStore.shared.isAvailable {
+                    Button { sharing = SharingTarget(kind: "program", uuid: p.uuid.uuidString, name: p.name) } label: { Label("Condividi con un link", systemImage: "link") }
+                }
                 if templates.count > 1 || programs.count > 1 {
                     Button { reordering = true } label: { Label("Riordina i giorni", systemImage: "list.bullet") }
                 }
@@ -237,6 +244,9 @@ struct WorkoutsListView: View {
                 Menu {
                     Button { editingTemplate = d } label: { Label("Modifica", systemImage: "pencil") }
                     Button { Programs.duplicate(d, context: context) } label: { Label("Duplica giorno", systemImage: "plus.square.on.square") }
+                    if SocialStore.shared.isAvailable {
+                        Button { sharing = SharingTarget(kind: "template", uuid: d.uuid.uuidString, name: d.name) } label: { Label("Condividi con un link", systemImage: "link") }
+                    }
                     let others = programs.filter { $0.uuid.uuidString != d.programRaw }
                     if !others.isEmpty {
                         Menu {

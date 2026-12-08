@@ -106,6 +106,35 @@ struct Comparison: Decodable {
     struct Common: Decodable { let catalog: String; let name: String; let measure: String?; let me: Side; let friend: Side; let delta: Delta }
 }
 
+/// Un esercizio con una classifica fra te e i tuoi amici (9.6).
+struct BoardItem: Decodable, Identifiable {
+    var id: String { catalog }
+    let catalog: String
+    let name: String
+    let participants: Int
+    let me: Bool
+}
+
+/// Una riga di classifica; `workout` è l'allenamento del record, se lo vedi.
+struct BoardEntry: Decodable, Identifiable {
+    let id: Int
+    let username: String
+    let you: Bool
+    let oneRm: Double
+    let weight: Double
+    let reps: Int
+    let workout: String?
+}
+
+/// Un link di condivisione di una scheda o di un giorno (9.7).
+struct ShareLinkInfo: Decodable, Identifiable {
+    let id: Int
+    let kind: String
+    let uuid: String
+    let name: String
+    let createdAt: Double
+}
+
 extension PeakAPI {
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
         do { return try JSONDecoder().decode(type, from: data) } catch { throw PeakAPIError.invalidAnswer }
@@ -148,6 +177,32 @@ extension PeakAPI {
     func compare(_ id: Int, days: Int) async throws -> Comparison {
         try decode(Comparison.self, await send("api/friends/\(id)/compare", query: [URLQueryItem(name: "period", value: "\(days)")]))
     }
+
+    func boards(days: Int) async throws -> [BoardItem] {
+        struct Answer: Decodable { let exercises: [BoardItem] }
+        return try decode(Answer.self, await send("api/leaderboards", query: [URLQueryItem(name: "period", value: "\(days)")])).exercises
+    }
+
+    func board(catalog: String, days: Int) async throws -> [BoardEntry] {
+        struct Answer: Decodable { let rows: [BoardEntry] }
+        return try decode(Answer.self, await send("api/leaderboard/\(catalog)", query: [URLQueryItem(name: "period", value: "\(days)")])).rows
+    }
+
+    /// `kind` "template" (un giorno) o "program" (una scheda). Il link in chiaro c'è solo in questa risposta.
+    func createShare(kind: String, uuid: String) async throws -> URL {
+        struct Answer: Decodable { let url: String }
+        let body = try JSONSerialization.data(withJSONObject: ["kind": kind, "uuid": uuid])
+        let url = try decode(Answer.self, await send("api/shares", method: "POST", body: body, contentType: "application/json")).url
+        guard let link = URL(string: url) else { throw PeakAPIError.invalidAnswer }
+        return link
+    }
+
+    func shares() async throws -> [ShareLinkInfo] {
+        struct Answer: Decodable { let shares: [ShareLinkInfo] }
+        return try decode(Answer.self, await send("api/shares")).shares
+    }
+
+    func revokeShare(_ id: Int) async throws { _ = try await send("api/shares/\(id)", method: "DELETE") }
 
     func notices() async throws -> [FeedNotice] {
         struct Answer: Decodable { let unread: [FeedNotice] }

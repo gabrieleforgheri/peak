@@ -332,6 +332,9 @@ struct FriendsView: View {
 
     @ViewBuilder
     private var byExercise: some View {
+        NavigationLink { LeaderboardsView() } label: { Label("Classifiche", systemImage: "trophy") }
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, Theme.Space.s)
         if !linkedMine.isEmpty {
             SectionHeader(title: "Esercizio per esercizio").padding(.top, Theme.Space.s)
             GlassCard {
