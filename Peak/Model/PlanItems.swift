@@ -58,6 +58,8 @@ struct TemplateItem: Codable, Hashable, Identifiable {
     var note: String?
     /// Le righe con lo stesso numero (1...20) sono un superset.
     var superset: Int?
+    /// Una nota solo per questo allenamento: non passa in una scheda né in un allenamento nuovo (`Plan.withoutToday`).
+    var today: String?
 
     var id: UUID { exercise }
 }
@@ -84,6 +86,7 @@ enum TemplateItems {
             if let rest = item.rest { d["rest"] = rest }
             if let note = item.note, !note.isEmpty { d["note"] = note }
             if let superset = item.superset { d["superset"] = superset }
+            if let today = item.today, !today.isEmpty { d["today"] = today }
             return d
         }
     }
@@ -108,6 +111,7 @@ enum TemplateItems {
             item.rest = (d["rest"] as? NSNumber)?.intValue
             if let note = d["note"] as? String, !note.isEmpty { item.note = note }
             item.superset = (d["superset"] as? NSNumber)?.intValue
+            if let today = d["today"] as? String, !today.isEmpty { item.today = today }
             return item
         }
     }
@@ -125,7 +129,7 @@ enum TemplateItems {
     /// Questo documento del server (`items` o `plan`) porta dei campi nuovi? Serve alla prima sincronizzazione dopo
     /// l'aggiornamento (vedi `SyncService.refreshBeforePush`).
     static func hasNewFields(_ value: Any?) -> Bool {
-        (value as? [[String: Any]] ?? []).contains { $0["rows"] != nil || $0["rest"] != nil || $0["note"] != nil || $0["superset"] != nil }
+        (value as? [[String: Any]] ?? []).contains { $0["rows"] != nil || $0["rest"] != nil || $0["note"] != nil || $0["superset"] != nil || $0["today"] != nil }
     }
 }
 
@@ -145,6 +149,14 @@ enum Plan {
     enum Mode { case view, targets, done }
 
     static func blank(_ exercise: UUID) -> TemplateItem { TemplateItem(exercise: exercise) }
+
+    /// La nota di oggi vale solo per l'allenamento in corso: non entra in una scheda né in un allenamento nuovo.
+    static func withoutToday(_ item: TemplateItem) -> TemplateItem {
+        guard item.today != nil else { return item }
+        var copy = item
+        copy.today = nil
+        return copy
+    }
 
     /// Serie di lavoro, ripetizioni min–max e peso più alto (kg) di un esercizio.
     static func item(from sets: [PlanSet], exercise: UUID) -> TemplateItem {
@@ -167,11 +179,12 @@ enum Plan {
         var seen = Set<UUID>()
         for p in plan where !seen.contains(p.exercise) && exists(p.exercise) {
             seen.insert(p.exercise)
-            if mode == .done {
+            switch mode {
+            case .done:
                 let done = item(from: sets, exercise: p.exercise)
-                out.append(done.sets > 0 ? withTargets(p, done) : p)
-            } else {
-                out.append(p)
+                out.append(withoutToday(done.sets > 0 ? withTargets(p, done) : p))
+            case .targets: out.append(withoutToday(p))
+            case .view: out.append(p)
             }
         }
         for s in sets {
@@ -253,9 +266,9 @@ enum Plan {
     /// nuovi, presi da `newId` in ordine. Senza, due allenamenti dalla stessa scheda creerebbero serie con lo stesso uuid.
     static func withNewRowIds(_ items: [TemplateItem], newId: () -> UUID = { UUID() }) -> [TemplateItem] {
         items.map { item in
-            guard let rows = item.rows else { return item }
             var copy = item
-            copy.rows = rows.map { var r = $0; r.id = newId(); return r }
+            copy.today = nil
+            copy.rows = item.rows?.map { var r = $0; r.id = newId(); return r }
             return copy
         }
     }
@@ -274,6 +287,48 @@ enum Plan {
         return copy
     }
 
+    // MARK: - Superset: le righe di fila con lo stesso numero (1...20). Stessi conti di `common/plan.ts`, fixture plan.json.
+
+    /// Un gruppo che resta con una riga sola non è più un superset: gli si toglie il numero.
+    private static func droppingLoneSupersets(_ list: [TemplateItem]) -> [TemplateItem] {
+        var count: [Int: Int] = [:]
+        for i in list { if let n = i.superset { count[n, default: 0] += 1 } }
+        return list.map { i in
+            guard let n = i.superset, count[n, default: 0] <= 1 else { return i }
+            var copy = i
+            copy.superset = nil
+            return copy
+        }
+    }
+
+    /// Mette `exercises` (due o più) nello stesso superset. Il numero è quello del primo di loro che già ne ha uno, altrimenti il più
+    /// piccolo libero; entrano nel gruppo anche gli altri che avevano quel numero. Il gruppo si ricompone di fila, al posto del primo
+    /// dei suoi membri; i gruppi che perdono righe e restano con una sola perdono il numero. Meno di due esercizi in lista: niente.
+    static func joiningSuperset(_ list: [TemplateItem], _ exercises: [UUID]) -> [TemplateItem] {
+        let chosen = list.filter { exercises.contains($0.exercise) }
+        guard chosen.count >= 2 else { return list }
+        let used = Set(list.compactMap(\.superset))
+        guard let n = chosen.compactMap(\.superset).first ?? (1...20).first(where: { !used.contains($0) }) else { return list }
+        func inGroup(_ i: TemplateItem) -> Bool { i.superset == n || exercises.contains(i.exercise) }
+        let group = list.filter(inGroup).map { i -> TemplateItem in var c = i; c.superset = n; return c }
+        let first = list.firstIndex(where: inGroup) ?? 0
+        let rest = list.filter { !inGroup($0) }
+        return droppingLoneSupersets(Array(rest.prefix(first)) + group + Array(rest.dropFirst(first)))
+    }
+
+    /// Toglie l'esercizio dal suo superset: va subito dopo gli altri del gruppo, senza numero; se ne resta uno solo perde il numero anche lui.
+    static func leavingSuperset(_ list: [TemplateItem], _ exercise: UUID) -> [TemplateItem] {
+        guard let i = list.firstIndex(where: { $0.exercise == exercise }), let n = list[i].superset else { return list }
+        var me = list[i]
+        me.superset = nil
+        var rest = list
+        rest.remove(at: i)
+        let last = rest.lastIndex { $0.superset == n }
+        let at = last.map { $0 + 1 } ?? i
+        rest.insert(me, at: at)
+        return droppingLoneSupersets(rest)
+    }
+
     /// Le righe `local` (fatte da un'app che non conosce i campi nuovi, e quindi senza) riprendono da `server` recupero, nota,
     /// superset e serie previste, senza toccare ciò che hanno già. Come sul server (`keepNew` in server/store.ts): le righe si
     /// abbinano per esercizio, l'n-esima con l'n-esima, e le serie previste solo se l'obiettivo è invariato.
@@ -287,6 +342,7 @@ enum Plan {
             if out.rest == nil { out.rest = old.rest }
             if out.note == nil { out.note = old.note }
             if out.superset == nil { out.superset = old.superset }
+            if out.today == nil { out.today = old.today }
             let sameTargets = item.sets == old.sets && item.repsMin == old.repsMin && item.repsMax == old.repsMax && item.weight == old.weight
             if out.rows == nil, sameTargets { out.rows = old.rows }
             return out

@@ -227,6 +227,10 @@ pendingSetting("già cambiata dall'utente: è una scelta, va come ogni modifica"
 pendingSetting("chiave già nota: mai in attesa", false, known: true)
 pendingSetting("chiave con uno stato: mai in attesa", false, hasEntry: true)
 pendingSetting("nota, con stato e cambiata", false, known: true, hasEntry: true, isDefault: false)
+// La tabella delle serie e i superset (scripts/check_records/session.swift): contano insieme ai controlli del piano.
+let sessionResult = try runSessionChecks(sessionPath: argument(6, "common/fixtures/session.json"), planPath: planPath)
+planTotal += sessionResult.total
+planFailed += sessionResult.failed
 print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
 
 exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)

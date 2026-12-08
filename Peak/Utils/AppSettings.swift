@@ -93,6 +93,10 @@ final class AppSettings {
         static let weeklyGoal = 0
         static let language = ""
         static let activeProgram = ""
+        // fase 1 (HEVY 1.6, 1.4, 1.7)
+        static let rpeEnabled = false
+        static let previousFrom = "any"
+        static let supersetScroll = true
     }
 
     private enum Key {
@@ -120,6 +124,9 @@ final class AppSettings {
         static let watchEnabled = "settings.watchEnabled"
         static let soundsEnabled = SoundFX.enabledKey
         static let activeProgram = "settings.activeProgram"
+        static let rpeEnabled = "settings.rpeEnabled"
+        static let previousFrom = "settings.previousFrom"
+        static let supersetScroll = "settings.supersetScroll"
     }
 
     private let defaults: UserDefaults
@@ -164,6 +171,7 @@ final class AppSettings {
     /// Secondi di recupero dopo una serie di `exercise`; 0 = nessun timer.
     /// Dopo il riscaldamento è la percentuale scelta (almeno 5 s). Stessa regola di `restAfter` in common/domain.ts.
     func restDuration(for exercise: Exercise, warmup: Bool) -> Int {
+        if exercise.restOff == true { return 0 }
         let base = exercise.restSeconds > 0 ? exercise.restSeconds : restSeconds
         guard warmup else { return base }
         return warmupRestPercent > 0 ? max(5, Int((Double(base) * Double(warmupRestPercent) / 100).rounded())) : 0
@@ -255,6 +263,21 @@ final class AppSettings {
         didSet { defaults.set(activeProgram, forKey: Key.activeProgram) }
     }
 
+    /// Nell'allenamento in corso: la colonna RPE e il foglio per sceglierlo. Segue l'account.
+    var rpeEnabled: Bool {
+        didSet { defaults.set(rpeEnabled, forKey: Key.rpeEnabled) }
+    }
+
+    /// Da dove viene «precedente»: "any" = l'ultima volta in assoluto, "template" = l'ultima nella stessa scheda. Segue l'account.
+    var previousFrom: String {
+        didSet { defaults.set(previousFrom, forKey: Key.previousFrom) }
+    }
+
+    /// In un superset la pagina scorre da sola all'esercizio dopo. Segue l'account.
+    var supersetScroll: Bool {
+        didSet { defaults.set(supersetScroll, forKey: Key.supersetScroll) }
+    }
+
     var lastBackupDate: Date? {
         didSet { defaults.set(lastBackupDate, forKey: Key.lastBackup) }
     }
@@ -285,6 +308,9 @@ final class AppSettings {
         _ = Lang.launched // prima di leggerla: allinea la lingua scelta da Impostazioni di iOS
         self.language = defaults.string(forKey: Key.language) ?? Defaults.language
         self.activeProgram = defaults.string(forKey: Key.activeProgram) ?? Defaults.activeProgram
+        self.rpeEnabled = defaults.object(forKey: Key.rpeEnabled) as? Bool ?? Defaults.rpeEnabled
+        self.previousFrom = defaults.string(forKey: Key.previousFrom) ?? Defaults.previousFrom
+        self.supersetScroll = defaults.object(forKey: Key.supersetScroll) as? Bool ?? Defaults.supersetScroll
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)

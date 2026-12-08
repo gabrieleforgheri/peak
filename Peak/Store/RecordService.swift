@@ -21,10 +21,20 @@ enum RecordService {
         reps: Int,
         isWarmup: Bool,
         singleArm: Bool = false,
+        uuid: UUID? = nil,
+        type: SetType = .normal,
+        seconds: Int? = nil,
+        distance: Double? = nil,
+        rpe: Double? = nil,
         context: ModelContext
     ) -> Bool {
         let order = (workout.setList.map(\.order).max() ?? -1) + 1
-        let set = WorkoutSet(weight: weight, reps: reps, isWarmup: isWarmup, singleArm: singleArm, order: order)
+        let set = WorkoutSet(weight: weight, reps: reps, rpe: rpe, isWarmup: isWarmup, singleArm: singleArm, order: order)
+        // la spunta di una riga della tabella: la serie ha l'id della riga, così togliendo e rimettendo la spunta resta la stessa
+        if let uuid { set.uuid = uuid }
+        set.type = type
+        set.seconds = seconds
+        set.distance = distance
         // una serie aggiunta a un allenamento già chiuso porta la data di quell'allenamento, non di oggi
         if let ended = workout.endedAt { set.createdAt = ended }
         context.insert(set)

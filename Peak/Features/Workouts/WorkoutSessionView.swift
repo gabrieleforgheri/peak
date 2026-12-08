@@ -1,19 +1,21 @@
 import SwiftUI
 import SwiftData
 
-/// La sessione di allenamento: si aggiungono esercizi e serie, i record scattano da soli.
+/// La sessione di allenamento: la testata fissa, una card con la tabella delle serie per ogni esercizio, la barra del recupero in basso
+/// (HEVY.md 1.1-1.9). Le operazioni sulla tabella stanno in `SessionService`, i record scattano da soli.
 struct WorkoutSessionView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     @Bindable var workout: Workout
     private let nav = AppNav.shared
 
     @Query private var allExercises: [Exercise]
     @Query private var templates: [WorkoutTemplate]
-    /// Scambio di un esercizio ancora senza serie.
+    /// Cambio di un esercizio (le sue serie già fatte si cancellano, dopo conferma).
     @State private var replacing: Exercise?
     @State private var showingSaveTemplate = false
     /// La scheda da cui si è partiti, quando a fine allenamento la lista è diversa: si chiede se aggiornarla.
@@ -23,8 +25,13 @@ struct WorkoutSessionView: View {
     @State private var showingPicker = false
     @State private var showingFocusPicker = false
     @State private var addSetTarget: Exercise?
-    @State private var editingSet: WorkoutSet?
     @State private var viewingExercise: Exercise?
+    @State private var supersetFor: Exercise?
+    @State private var reordering = false
+    /// L'esercizio di una conferma (sostituisci o togli con serie già fatte) e quale delle due.
+    @State private var actionTarget: Exercise?
+    @State private var confirmingReplace = false
+    @State private var confirmingRemove = false
     @State private var showingSummary = false
     @State private var showingFinishConfirm = false
     @State private var healthMessage: String?
@@ -38,17 +45,25 @@ struct WorkoutSessionView: View {
     /// La serie dell'ultimo record e quante feste di record ci sono state (il contatore fa ripartire coriandoli, toast e riga).
     @State private var recordSet: UUID?
     @State private var recordTick = 0
+    /// Quello che si digita nei campi (non si salva a ogni tasto) e il campo che ha il fuoco.
+    @State private var drafts = SessionDrafts()
+    @FocusState private var focus: SessionDrafts.Key?
+    /// L'esercizio verso cui la pagina deve scorrere (nuovo esercizio, o il prossimo di un superset).
+    @State private var scrollTarget: UUID?
 
     private var canUseWatch: Bool {
         workout.isActive && settings.watchEnabled && WatchBridge.shared.isWatchAppInstalled
     }
 
-    private var recordCount: Int {
-        workout.setList.filter(\.isPersonalRecord).count
-    }
-
     private var exerciseByUUID: [UUID: Exercise] {
         Dictionary(allExercises.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// Gli esercizi di adesso, letti dal database: per le azioni che arrivano dopo una scelta o a campo chiuso, quando la copia
+    /// della schermata può non conoscere un esercizio appena creato.
+    private func freshKnown() -> [UUID: Exercise] {
+        let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? allExercises
+        return Dictionary(all.map { ($0.uuid, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// La lista di oggi: il piano (scheda o esercizi aggiunti) e, in coda, gli esercizi con serie che nel piano non ci sono.
@@ -56,141 +71,184 @@ struct WorkoutSessionView: View {
         workout.items(exists: { known[$0] != nil })
     }
 
-    /// Scrive la lista di oggi nel piano (anche gli esercizi fuori piano diventano righe).
-    private func editPlan(_ change: ([TemplateItem]) -> [TemplateItem]) {
-        withAnimation(.snappy) { workout.plan = change(items(exerciseByUUID)) }
-        try? context.save()
-        WorkoutActivity.update(for: workout, unit: settings.unit)
+    /// Tutte le righe nell'ordine in cui si fanno (i superset vanno a giri): serve a sapere dove scorrere e quando far partire il recupero.
+    private func orderItems(_ list: [TemplateItem], _ known: [UUID: Exercise]) -> [SessionTable.OrderItem] {
+        list.compactMap { item in
+            guard let exercise = known[item.exercise] else { return nil }
+            let rows = SessionService.rows(workout, item, exercise).map {
+                SessionTable.OrderRow(id: $0.id, done: $0.set != nil, type: SessionTable.rowType($0))
+            }
+            return SessionTable.OrderItem(exercise: item.exercise, superset: item.superset, rows: rows)
+        }
     }
 
-    /// Toglie l'esercizio dalla lista di oggi; se era quello in corso (e sul Watch), si passa a un altro.
-    private func removeFromPlan(_ exercise: Exercise) {
-        editPlan { Plan.removing($0, exercise.uuid) }
-        if currentExerciseID == exercise.persistentModelID { currentExerciseID = nil }
-        WatchBridge.shared.exerciseRemoved(exercise.uuid)
+    /// I muscoli degli esercizi con almeno una serie fatta.
+    private func workedMuscles(_ list: [TemplateItem], _ known: [UUID: Exercise]) -> [MuscleId] {
+        var out: [MuscleId] = []
+        for item in list {
+            guard let exercise = known[item.exercise], !workout.sets(for: exercise).isEmpty else { continue }
+            for m in exercise.figureMuscles where !out.contains(m) { out.append(m) }
+        }
+        return out
+    }
+
+    private var template: WorkoutTemplate? {
+        workout.templateUUID.flatMap { id in templates.first { $0.uuid == id } }
     }
 
     var body: some View {
         // Una volta sola per ridisegno: il dizionario degli esercizi e la lista di oggi (decodifica il piano e ordina le serie).
         let known = exerciseByUUID
         let list = items(known)
-        ScrollView {
-            VStack(spacing: 14) {
-                header
-                    .appear(0)
+        let order = orderItems(list, known)
+        let done = order.reduce(0) { $0 + $1.rows.filter(\.done).count }
+        let total = order.reduce(0) { $0 + $1.rows.count }
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(spacing: Theme.Space.m) {
+                    infoRow
+                        .appear(0)
 
-                if let restEnd = RestTimer.shared.end {
-                    restCard(until: restEnd)
-                }
-
-                ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
-                    if let exercise = known[item.exercise] {
-                    let sets = workout.sets(for: exercise)
-                    // consiglio di carico sul range della riga della scheda, solo se ha minimo e massimo
-                    let hint = workout.isActive && settings.progressionEnabled && item.repsMin > 0 && item.repsMax >= item.repsMin
-                        ? exercise.progression(range: item.repsMin...item.repsMax, unit: settings.unit) : nil
-                    ExerciseSessionCard(
-                        exercise: exercise,
-                        tourFirst: item.exercise == list.first?.exercise,
-                        goal: Plan.targetLine(
-                            item,
-                            done: sets.filter { !$0.isWarmup }.count,
-                            lastKilograms: nil,
-                            settings: settings
-                        ),
-                        hint: hint,
-                        previousSets: previousWorkingSets(for: exercise),
-                        previousDays: previousDays(for: exercise),
-                        sets: sets,
-                        recordSet: recordSet,
-                        recordTick: recordTick,
-                        onMove: workout.isActive ? { step in editPlan { Plan.moving($0, exercise.uuid, by: step) } } : nil,
-                        onReplace: workout.isActive && sets.isEmpty ? { replacing = exercise } : nil,
-                        onRemove: workout.isActive && sets.isEmpty ? { removeFromPlan(exercise) } : nil,
-                        isCurrent: exercise.persistentModelID == currentExerciseID,
-                        onSelect: { select(exercise) },
-                        onAddSet: { addSetTarget = exercise },
-                        onStartOnWatch: canUseWatch ? { WatchBridge.shared.start(exercise, in: workout) } : nil,
-                        onRepeatLast: { repeatLastSet(for: exercise) },
-                        onEditSet: { editingSet = $0 },
-                        onDeleteSet: { delete($0) },
-                        onDetail: { viewingExercise = exercise }
-                    )
-                    .appear(index + 1)
+                    ForEach(Array(list.enumerated()), id: \.element.id) { index, item in
+                        if let exercise = known[item.exercise] {
+                            ExerciseTableCard(
+                                workout: workout,
+                                exercise: exercise,
+                                item: item,
+                                known: known,
+                                templateItem: template?.items.first { $0.exercise == item.exercise },
+                                hasTemplate: template != nil,
+                                tourFirst: item.exercise == list.first?.exercise,
+                                isCurrent: exercise.persistentModelID == currentExerciseID,
+                                recordSet: recordSet,
+                                recordTick: recordTick,
+                                drafts: drafts,
+                                focus: $focus,
+                                canUseWatch: canUseWatch,
+                                onTicked: { set, isRecord, type in ticked(set, isRecord, type, exercise: exercise, item: item) },
+                                onChanged: { WorkoutActivity.update(for: workout, unit: settings.unit) },
+                                onSelect: { select(exercise) },
+                                onDetail: { viewingExercise = exercise },
+                                onReorder: { reordering = true },
+                                onReplace: { askReplace(exercise) },
+                                onSuperset: { supersetFor = exercise },
+                                onRemove: { askRemove(exercise) },
+                                onAddSetSheet: { addSetTarget = exercise },
+                                onStartOnWatch: { WatchBridge.shared.start(exercise, in: workout) }
+                            )
+                            .id(item.exercise)
+                            .appear(index + 1)
+                        }
                     }
-                }
 
-                // serie il cui macchinario è stato eliminato: contano nei totali, quindi si vedono (e si possono togliere)
-                let orphans = workout.setList.filter { $0.exercise == nil }
-                if !orphans.isEmpty {
-                    GlassCard(padding: 16) {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Esercizio rimosso")
-                                .font(Theme.rounded(15, .bold))
-                                .foregroundStyle(Theme.textSecondary)
-                            ForEach(Array(orphans.enumerated()), id: \.element.uuid) { index, set in
-                                SetRow(index: index, set: set, pulse: 0)
-                                    .contextMenu {
-                                        Button(role: .destructive) {
-                                            delete(set)
-                                        } label: {
-                                            Label("Elimina serie", systemImage: "trash")
+                    // serie il cui macchinario è stato eliminato: contano nei totali, quindi si vedono (e si possono togliere)
+                    let orphans = workout.setList.filter { $0.exercise == nil }
+                    if !orphans.isEmpty {
+                        GlassCard(padding: 16) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("Esercizio rimosso")
+                                    .font(Theme.Text.subhead)
+                                    .foregroundStyle(Theme.textSecondary)
+                                ForEach(Array(orphans.enumerated()), id: \.element.uuid) { index, set in
+                                    SetRow(index: index, set: set, pulse: 0)
+                                        .contextMenu {
+                                            Button(role: .destructive) {
+                                                delete(set)
+                                            } label: {
+                                                Label("Elimina serie", systemImage: "trash")
+                                            }
                                         }
-                                    }
+                                }
                             }
                         }
                     }
-                }
 
-                Button {
-                    showingPicker = true
-                } label: {
-                    Label("Aggiungi esercizio", systemImage: "plus")
-                }
-                .buttonStyle(SecondaryButtonStyle())
-
-                if !list.isEmpty {
-                    Button {
-                        showingSaveTemplate = true
-                    } label: {
-                        Label("Salva come giorno", systemImage: "list.bullet")
+                    if workout.isActive {
+                        Button {
+                            showingPicker = true
+                        } label: {
+                            Label("Aggiungi esercizio", systemImage: "plus")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
                     }
-                    .buttonStyle(SecondaryButtonStyle())
-                }
 
-                noteCard
+                    if !list.isEmpty {
+                        Button {
+                            showingSaveTemplate = true
+                        } label: {
+                            Label("Salva come giorno", systemImage: "list.bullet")
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                    }
 
-                if workout.isActive {
-                    Button {
-                        showingFinishConfirm = true
-                    } label: {
-                        Label("Termina allenamento", systemImage: "checkmark.circle.fill")
+                    noteCard
+
+                    if !workout.isActive, settings.healthSyncEnabled {
+                        // Serve per le sessioni chiuse prima di attivare Salute,
+                        // o quando il primo invio è fallito.
+                        Button {
+                            sendToHealth()
+                        } label: {
+                            Label(
+                                sentToHealth ? "Già in Salute" : sendingToHealth ? "Invio…" : "Invia a Salute",
+                                systemImage: sentToHealth ? "checkmark.circle.fill" : "heart.fill"
+                            )
+                        }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .disabled(sendingToHealth || sentToHealth)
                     }
-                    .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
-                    .padding(.top, 4)
-                } else if settings.healthSyncEnabled {
-                    // Serve per le sessioni chiuse prima di attivare Salute,
-                    // o quando il primo invio è fallito.
-                    Button {
-                        sendToHealth()
-                    } label: {
-                        Label(
-                            sentToHealth ? "Già in Salute" : sendingToHealth ? "Invio…" : "Invia a Salute",
-                            systemImage: sentToHealth ? "checkmark.circle.fill" : "heart.fill"
-                        )
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(sendingToHealth || sentToHealth)
                 }
+                .padding(.horizontal, Theme.Space.l)
+                .padding(.bottom, Theme.Space.xxl)
+                // una serie in più o in meno (anche dal Watch): le righe entrano e escono piano, il resto scorre di conseguenza
+                .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: workout.setList.count)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 30)
-            // una serie in più o in meno (anche dal Watch): le righe entrano e escono piano, il resto scorre di conseguenza
-            .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: workout.setList.count)
+            .scrollDismissesKeyboard(.interactively)
+            .onChange(of: scrollTarget) {
+                guard let id = scrollTarget else { return }
+                scrollTarget = nil
+                if reduceMotion { proxy.scrollTo(id, anchor: .top) } else { withAnimation(.snappy) { proxy.scrollTo(id, anchor: .top) } }
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            SessionHeader(
+                workout: workout,
+                done: done,
+                total: total,
+                muscles: workedMuscles(list, known),
+                onFinish: { drafts.flush(); showingFinishConfirm = true },
+                onSummary: { showingSummary = true }
+            )
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if workout.isActive, let restEnd = RestTimer.shared.end {
+                SessionRestBar(end: restEnd, onShift: { shiftRest(by: $0) }, onSkip: { stopRest() })
+            }
         }
         .tourMarks(.set)
         .onAppear { if workout.isActive { TourState.shared.inSession = true } }
-        .onDisappear { TourState.shared.inSession = false }
+        .onDisappear {
+            TourState.shared.inSession = false
+            drafts.flush()
+        }
+        .onChange(of: scenePhase) { if scenePhase != .active { drafts.flush() } }
+        .onChange(of: focus) {
+            // entrando in un campo si seleziona tutto: il numero nuovo sostituisce il vecchio
+            guard focus != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(60))
+                UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
+            }
+        }
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Fine") {
+                    drafts.flush()
+                    focus = nil
+                }
+            }
+        }
         .confettiLayer(["record": recordTick])
         .celebrationToast("Nuovo massimale!", trigger: recordTick)
         .screenBackground(settings.accentColor)
@@ -215,7 +273,9 @@ struct WorkoutSessionView: View {
         // conferme in un foglio basso nello stile dell'app: il dialogo di sistema su iOS recente nasce a metà schermo
         .confirmSheet(
             isPresented: $showingFinishConfirm,
-            title: "Terminare l'allenamento?",
+            title: total > done
+                ? "\(total - done) serie non spuntate non verranno registrate. Terminare l'allenamento?"
+                : "Terminare l'allenamento?",
             confirm: "Termina",
             cancel: "Continua ad allenarti",
             tint: settings.accentColor
@@ -227,21 +287,56 @@ struct WorkoutSessionView: View {
             cancel: "Annulla",
             tint: Theme.negative
         ) { deleteWorkout() }
+        .confirmSheet(
+            isPresented: $confirmingReplace,
+            title: "Ha \(actionTarget.map { workout.sets(for: $0).count } ?? 0) serie fatte: sostituendolo si cancellano. Continuare?",
+            confirm: "Sostituisci",
+            cancel: "Annulla",
+            tint: Theme.negative
+        ) { replacing = actionTarget }
+        .confirmSheet(
+            isPresented: $confirmingRemove,
+            title: "Ha \(actionTarget.map { workout.sets(for: $0).count } ?? 0) serie fatte: togliendolo si cancellano. Continuare?",
+            confirm: "Togli dalla lista",
+            cancel: "Annulla",
+            tint: Theme.negative
+        ) { if let exercise = actionTarget { removeExercise(exercise) } }
         .sheet(isPresented: $showingPicker) {
-            ExercisePickerSheet(focus: workout.focus) { exercise in
-                editPlan { Plan.adding($0, exercise.uuid) }
-                // Solo la scelta: peso e ripetizioni li decidi dopo, sul Watch o con "+ Serie".
-                select(exercise)
-            }
+            ExercisePickerSheet(focus: workout.focus, onSelectMany: { exercises in
+                let added = SessionService.addExercises(workout, exercises, fromTemplate: settings.previousFrom == "template", known: freshKnown())
+                if added.count < exercises.count { Haptics.warning() }
+                WorkoutActivity.update(for: workout, unit: settings.unit)
+                if let first = added.first, let exercise = exercises.first(where: { $0.uuid == first }) {
+                    select(exercise)
+                    scrollTarget = first
+                }
+            })
         }
         .sheet(item: $replacing) { old in
-            ExercisePickerSheet(focus: workout.focus) { new in
-                if list.contains(where: { $0.exercise == new.uuid }) {
+            ExercisePickerSheet(focus: workout.focus, onSelect: { new in
+                let known = freshKnown()
+                if items(known).contains(where: { $0.exercise == new.uuid }) {
                     Haptics.warning()
                 } else {
-                    editPlan { Plan.replacing($0, from: old.uuid, to: new.uuid) }
+                    SessionService.replaceExercise(workout, from: old, to: new, known: known)
+                    WatchBridge.shared.exerciseRemoved(old.uuid)
+                    WorkoutActivity.update(for: workout, unit: settings.unit)
                     select(new)
                 }
+            })
+        }
+        .sheet(item: $supersetFor) { exercise in
+            SupersetSheet(
+                exercise: exercise.uuid,
+                items: list,
+                names: Dictionary(uniqueKeysWithValues: known.map { ($0.key, $0.value.displayName) }),
+                onJoin: { SessionService.joinSuperset(workout, $0, known: freshKnown()) },
+                onLeave: { SessionService.leaveSuperset(workout, exercise.uuid, known: freshKnown()) }
+            )
+        }
+        .sheet(isPresented: $reordering) {
+            ReorderSheet(names: list.compactMap { i in known[i.exercise].map { (id: i.exercise, name: $0.displayName) } }) {
+                SessionService.reorder(workout, order: $0, known: freshKnown())
             }
         }
         .sheet(isPresented: $showingSaveTemplate) {
@@ -253,13 +348,6 @@ struct WorkoutSessionView: View {
                 mode: .add(lastSet: lastSet(for: exercise))
             ) { weight, reps, isWarmup, singleArm in
                 addSet(to: exercise, weight: weight, reps: reps, isWarmup: isWarmup, singleArm: singleArm)
-            }
-        }
-        .sheet(item: $editingSet) { set in
-            if let exercise = set.exercise {
-                AddSetSheet(exercise: exercise, mode: .edit(set)) { weight, reps, isWarmup, singleArm in
-                    update(set, weight: weight, reps: reps, isWarmup: isWarmup, singleArm: singleArm)
-                }
             }
         }
         .sheet(item: $viewingExercise) { exercise in
@@ -283,6 +371,7 @@ struct WorkoutSessionView: View {
             nav.visibleSession = workout.uuid
             WorkoutActivity.start(for: workout, unit: settings.unit)
             knownSets = Set(workout.setList.map(\.uuid))
+            drafts.commit = { key, text in commitDraft(key, text) }
         }
         .onDisappear { if nav.visibleSession == workout.uuid { nav.visibleSession = nil } }
         // dal Watch: l'esercizio scelto sull'orologio diventa quello in corso anche qui
@@ -332,64 +421,42 @@ struct WorkoutSessionView: View {
         }
     }
 
-    // MARK: - Testata
+    // MARK: - Sotto la testata
 
-    private var header: some View {
-        GlassCard(padding: 18, tint: workout.isActive ? settings.accentColor : nil) {
-            VStack(alignment: .leading, spacing: 14) {
-                HStack {
-                    if workout.isActive {
-                        HStack(spacing: 7) {
-                            Circle().fill(settings.accentColor).frame(width: 7, height: 7)
-                            Text("IN CORSO")
-                                .font(Theme.rounded(11, .bold))
-                                .tracking(0.8)
-                                .foregroundStyle(settings.accentColor)
-                        }
-                    } else {
-                        Text("CONCLUSO")
-                            .font(Theme.rounded(11, .bold))
+    /// Stato e data dell'allenamento, e cosa si allena oggi (filtra il selettore degli esercizi).
+    private var infoRow: some View {
+        VStack(alignment: .leading, spacing: Theme.Space.s) {
+            HStack {
+                if workout.isActive {
+                    HStack(spacing: Theme.Space.s) {
+                        Circle().fill(settings.accentColor).frame(width: Theme.Space.s, height: Theme.Space.s)
+                        Text("IN CORSO")
+                            .font(Theme.Text.micro)
                             .tracking(0.8)
-                            .foregroundStyle(Theme.textTertiary)
+                            .foregroundStyle(settings.accentColor)
                     }
-                    Spacer()
-                    Text(Fmt.dateTime(workout.date))
-                        .font(Theme.rounded(11, .medium))
+                } else {
+                    Text("CONCLUSO")
+                        .font(Theme.Text.micro)
+                        .tracking(0.8)
                         .foregroundStyle(Theme.textTertiary)
                 }
-
-                if workout.isActive {
-                    TimelineView(.periodic(from: .now, by: 1)) { timeline in
-                        Text(Fmt.duration(timeline.date.timeIntervalSince(workout.date)))
-                            .font(Theme.display(34))
-                            .foregroundStyle(Theme.textPrimary)
-                    }
-                } else if let duration = workout.duration {
-                    Text(Fmt.duration(duration))
-                        .font(Theme.display(34))
-                        .foregroundStyle(Theme.textPrimary)
-                }
-
-                HStack(spacing: 20) {
-                    MiniStat(value: "\(workout.workingSetCount)", label: "serie")
-                    MiniStat(value: Fmt.volume(workout.totalVolume, unit: settings.unit), label: "volume")
-                    if recordCount > 0 {
-                        MiniStat(value: "\(recordCount)", label: "record")
-                    }
-                }
-
-                focusRow
+                Spacer()
+                Text(Fmt.dateTime(workout.date))
+                    .font(Theme.Text.micro)
+                    .foregroundStyle(Theme.textTertiary)
             }
+            focusRow
         }
+        .padding(.top, Theme.Space.s)
     }
 
-    /// Cosa si allena oggi: filtra il selettore degli esercizi.
     private var focusRow: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Theme.Space.s) {
             let focus = MuscleGroup.allCases.filter(workout.focus.contains)
             if focus.isEmpty {
                 Text("Tutti i gruppi")
-                    .font(Theme.rounded(12, .medium))
+                    .font(Theme.Text.caption)
                     .foregroundStyle(Theme.textTertiary)
             } else {
                 ForEach(focus) { MuscleGroupChip(group: $0, compact: focus.count > 3) }
@@ -397,8 +464,9 @@ struct WorkoutSessionView: View {
             Spacer(minLength: 0)
             if workout.isActive {
                 Button("Modifica") { showingFocusPicker = true }
-                    .font(Theme.rounded(13, .bold))
+                    .font(Theme.Text.footnote)
                     .foregroundStyle(settings.accentColor)
+                    .frame(minHeight: 44)
                     .buttonStyle(.plain)
             }
         }
@@ -414,7 +482,7 @@ struct WorkoutSessionView: View {
                     text: $workout.note,
                     axis: .vertical
                 )
-                .font(Theme.rounded(14, .regular))
+                .font(Theme.Text.subhead)
                 .lineLimit(2...6)
                 // Si salva a fine digitazione, non a ogni tasto: ogni salvataggio fa rileggere tutte le schede e parte la sincronizzazione.
                 .task(id: workout.note) {
@@ -428,21 +496,59 @@ struct WorkoutSessionView: View {
 
     // MARK: - Azioni
 
-    private func previousWorkingSets(for exercise: Exercise) -> [WorkoutSet] {
-        let otherSets = exercise.setList.filter { !$0.isWarmup && $0.workout?.uuid != workout.uuid }
-        guard let lastWk = otherSets.compactMap(\.workout).max(by: { $0.date < $1.date }) else { return [] }
-        return lastWk.setList.filter { $0.exercise?.uuid == exercise.uuid && !$0.isWarmup }.sorted { $0.order < $1.order }
+    /// Un numero scritto in un campo e confermato (fine digitazione, cambio di campo, spunta, uscita): si scrive nella riga.
+    private func commitDraft(_ key: SessionDrafts.Key, _ text: String) {
+        let known = freshKnown()
+        guard let exercise = known[key.exercise] else { return }
+        let change: SessionService.Change
+        switch key.field {
+        case .weight: change = .weight(SessionNumber.parse(text).map(SessionWeight(exercise, settings: settings).kilograms))
+        case .reps: change = .reps(Int(text.trimmingCharacters(in: .whitespaces)))
+        case .seconds: change = .seconds(SessionNumber.parseTime(text))
+        case .distance: change = .distance(SessionNumber.parse(text))
+        }
+        SessionService.edit(workout, exercise, row: key.row, [change], known: known)
+        WorkoutActivity.update(for: workout, unit: settings.unit)
     }
 
-    /// Gli ultimi 3 allenamenti (giorni) con questo esercizio, escluso quello in corso, dal più recente; riscaldamento fuori.
-    private func previousDays(for exercise: Exercise) -> [(date: Date, sets: [WorkoutSet])] {
-        let others = exercise.setList.filter { !$0.isWarmup && $0.workout?.uuid != workout.uuid }
-        var seen = Set<UUID>()
-        let wks = others.compactMap(\.workout).filter { seen.insert($0.uuid).inserted }
-            .sorted { $0.date > $1.date }.prefix(3)
-        return wks.map { wk in
-            (wk.date, others.filter { $0.workout?.uuid == wk.uuid }.sorted { $0.order < $1.order })
+    /// Una spunta: vibrazione, esercizio in corso (e sul Watch), recupero se il giro è finito, e nei superset la pagina passa al prossimo.
+    /// Suono, coriandoli e festa del record li dà `setsChanged`, che si accorge di ogni serie nuova.
+    private func ticked(_ set: WorkoutSet, _ isRecord: Bool, _ type: PlanRowType, exercise: Exercise, item: TemplateItem) {
+        if isRecord { Haptics.personalRecord() } else { Haptics.commit() }
+        currentExerciseID = exercise.persistentModelID
+        WatchBridge.shared.show(exercise, in: workout)
+        let known = freshKnown()
+        let list = items(known)
+        let order = SessionTable.rowOrder(orderItems(list, known))
+        if settings.restTimerEnabled, SessionTable.restStarts(order, rowID: set.uuid) {
+            let seconds = SessionTable.restFor(
+                planRest: item.rest, restOff: exercise.restOff == true, exerciseRest: exercise.restSeconds,
+                general: settings.restSeconds, isWarmup: type == .warmup, warmupPercent: settings.warmupRestPercent)
+            if seconds > 0 { RestTimer.shared.start(seconds: seconds) }
         }
+        if item.superset != nil, settings.supersetScroll,
+           let next = SessionTable.nextRow(order, after: set.uuid), next.exercise != exercise.uuid {
+            scrollTarget = next.exercise
+        }
+        WorkoutActivity.update(for: workout, unit: settings.unit)
+    }
+
+    private func askReplace(_ exercise: Exercise) {
+        actionTarget = exercise
+        if workout.sets(for: exercise).isEmpty { replacing = exercise } else { confirmingReplace = true }
+    }
+
+    private func askRemove(_ exercise: Exercise) {
+        actionTarget = exercise
+        if workout.sets(for: exercise).isEmpty { removeExercise(exercise) } else { confirmingRemove = true }
+    }
+
+    /// Toglie l'esercizio dalla lista di oggi (e le sue serie); se era quello in corso (e sul Watch), si passa a un altro.
+    private func removeExercise(_ exercise: Exercise) {
+        withAnimation(.snappy) { SessionService.removeExercise(workout, exercise, known: freshKnown()) }
+        if currentExerciseID == exercise.persistentModelID { currentExerciseID = nil }
+        WatchBridge.shared.exerciseRemoved(exercise.uuid)
+        WorkoutActivity.update(for: workout, unit: settings.unit)
     }
 
     private func lastSet(for exercise: Exercise) -> WorkoutSet? {
@@ -451,6 +557,7 @@ struct WorkoutSessionView: View {
             ?? workout.sets(for: exercise).last
     }
 
+    /// Una serie aggiunta a mano (dal foglio, per un allenamento concluso).
     private func addSet(to exercise: Exercise, weight: Double, reps: Int, isWarmup: Bool, singleArm: Bool) {
         let isRecord = RecordService.addSet(
             to: workout,
@@ -468,8 +575,8 @@ struct WorkoutSessionView: View {
         if isRecord { Haptics.personalRecord() } else { Haptics.commit() }
     }
 
-    /// Il solo punto in cui si accorge di una serie nuova, da qualsiasi parte arrivi (+ Serie, ripeti, Watch): record o serie normale.
-    /// Le vibrazioni delle serie fatte dal telefono restano in `addSet`; qui solo suono e animazioni.
+    /// Il solo punto in cui si accorge di una serie nuova, da qualsiasi parte arrivi (spunta, foglio, Watch): record o serie normale.
+    /// Le vibrazioni delle serie fatte dal telefono restano dove nascono; qui solo suono e animazioni.
     private func setsChanged() {
         let sets = workout.setList
         let added = sets.filter { !knownSets.contains($0.uuid) }
@@ -486,29 +593,6 @@ struct WorkoutSessionView: View {
     }
 
     // MARK: - Recupero
-
-    private func restCard(until end: Date) -> some View {
-        GlassCard(padding: 16, tint: settings.accentColor) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Recupero")
-                        .font(Theme.rounded(12, .semibold))
-                        .foregroundStyle(Theme.textTertiary)
-                    Text(timerInterval: Date.now...max(end, .now), countsDown: true)
-                        .font(Theme.rounded(30, .bold))
-                        .monospacedDigit()
-                        .foregroundStyle(settings.accentColor)
-                }
-                Spacer()
-                Button("−15") { shiftRest(by: -15) }
-                Button("+15") { shiftRest(by: 15) }
-                Button("Salta") { stopRest() }
-            }
-            .font(Theme.rounded(14, .bold))
-            .buttonStyle(.bordered)
-        }
-        .transition(.move(edge: .top).combined(with: .opacity))
-    }
 
     private func startRest(for exercise: Exercise, warmup: Bool) {
         let seconds = settings.restDuration(for: exercise, warmup: warmup)
@@ -536,26 +620,6 @@ struct WorkoutSessionView: View {
         Haptics.tap()
     }
 
-    private func repeatLastSet(for exercise: Exercise) {
-        guard let last = lastSet(for: exercise) else { return }
-        addSet(to: exercise, weight: last.weight, reps: last.reps, isWarmup: last.isWarmup, singleArm: last.isOneLimbLine)
-    }
-
-    /// Applica la correzione e ricalcola i record del macchinario: una serie corretta al ribasso
-    /// non deve lasciarsi dietro il massimale che aveva fatto scattare, e le serie dopo di lei
-    /// si ricontrollano (una che prima non lo era può diventarlo).
-    private func update(_ set: WorkoutSet, weight: Double, reps: Int, isWarmup: Bool, singleArm: Bool) {
-        set.weight = weight
-        set.reps = reps
-        set.isWarmup = isWarmup
-        set.singleArm = singleArm
-        if let exercise = set.exercise { RecordService.recompute(exercise, context: context) }
-        let isRecord = set.isPersonalRecord
-        try? context.save()
-        WorkoutActivity.update(for: workout, unit: settings.unit)
-        if isRecord { celebrateRecord(set) } // una correzione che è massimale: festa
-    }
-
     /// Invio manuale a Salute (tasto «Invia a Salute»); il lavoro e il controllo dei doppioni sono in `WorkoutFinisher`.
     private func sendToHealth() {
         guard !sentToHealth, !sendingToHealth else { return }
@@ -572,6 +636,7 @@ struct WorkoutSessionView: View {
 
     /// Allenamento in corso buttato: stesso congedo del termine (recupero, Live Activity, Watch), poi via.
     private func deleteWorkout() {
+        drafts.commit = nil
         RestTimer.shared.stop()
         WorkoutActivity.end()
         WatchBridge.shared.clear()
@@ -598,7 +663,7 @@ struct WorkoutSessionView: View {
     private func changedTemplate() -> WorkoutTemplate? {
         let known = exerciseByUUID
         let exists: (UUID) -> Bool = { known[$0] != nil }
-        guard let id = workout.templateUUID, let template = templates.first(where: { $0.uuid == id }),
+        guard let template,
               Plan.differs(today: workout.items(.targets, exists: exists), template: template.items, exists: exists) else { return nil }
         return template
     }
@@ -612,6 +677,7 @@ struct WorkoutSessionView: View {
     }
 
     private func finish() {
+        drafts.flush()
         WorkoutFinisher.shared.finish(workout, context: context, settings: settings)
         afterFinish()
     }
@@ -636,311 +702,7 @@ struct WorkoutSessionView: View {
     }
 }
 
-// MARK: - Card di un esercizio nella sessione
-
-private struct ExerciseSessionCard: View {
-    @Environment(AppSettings.self) private var settings
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    let exercise: Exercise
-    /// Il primo della lista: il suo «+ Serie» è quello che il tutorial indica.
-    let tourFirst: Bool
-    /// Obiettivo della scheda («2/4 serie · 8–10 rip · 60 kg»), vuoto se non c'è.
-    let goal: String
-    /// Consiglio di carico (kg) sul range della scheda, `nil` se non c'è.
-    let hint: Progression.Suggestion?
-    let previousSets: [WorkoutSet]
-    /// Gli ultimi 3 allenamenti, per la seconda pagina di «Scorso».
-    let previousDays: [(date: Date, sets: [WorkoutSet])]
-    let sets: [WorkoutSet]
-    /// La serie dell'ultimo record e il contatore delle feste: la sua riga si accende a ogni cambio.
-    let recordSet: UUID?
-    let recordTick: Int
-    /// Menu dell'esercizio: `nil` = voce non disponibile (sposta solo a sessione in corso, sostituisci e togli
-    /// solo senza serie).
-    let onMove: ((Int) -> Void)?
-    let onReplace: (() -> Void)?
-    let onRemove: (() -> Void)?
-    /// `true` se è l'esercizio che stai facendo (quello sul Watch).
-    let isCurrent: Bool
-    let onSelect: () -> Void
-    let onAddSet: () -> Void
-    /// `nil` se il Watch non c'è o è disattivato.
-    let onStartOnWatch: (() -> Void)?
-    let onRepeatLast: () -> Void
-    let onEditSet: (WorkoutSet) -> Void
-    let onDeleteSet: (WorkoutSet) -> Void
-    let onDetail: () -> Void
-
-    @State private var showingMuscleDetail = false
-    /// Pagina visibile di «Scorso» (0 = ultime serie, 1 = ultimi allenamenti), per i puntini.
-    /// Parte dall'ultima scelta (per tutte le card, su questo dispositivo) e la riscrive quando scorri.
-    @State private var prevPage: Int? = UserDefaults.standard.integer(forKey: "peak.prevPage")
-    @AppStorage("peak.prevPage") private var savedPrevPage = 0
-
-    var body: some View {
-        GlassCard(padding: 16, tint: isCurrent ? exercise.muscleGroup.tint : nil) {
-            VStack(alignment: .leading, spacing: 14) {
-                // SEZIONE SUPERIORE: Due colonne
-                // Sinistra: Titolo (grande), IN CORSO, Goal, e ultime 3 serie dello scorso allenamento
-                // Destra: in alto menu/watch, al centro figura muscoli con pulsante "Muscoli ↗" sotto
-                HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(exercise.displayName)
-                                .font(Theme.rounded(22, .bold))
-                                .foregroundStyle(Theme.textPrimary)
-                                .lineLimit(2)
-                                .fixedSize(horizontal: false, vertical: true)
-                            if isCurrent {
-                                Text("IN CORSO")
-                                    .font(Theme.rounded(10, .bold))
-                                    .tracking(0.7)
-                                    .foregroundStyle(exercise.muscleGroup.tint)
-                            }
-                        }
-
-                        if !goal.isEmpty {
-                            Text(goal)
-                                .font(Theme.rounded(12, .semibold))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-
-                        if let hint {
-                            // senza il peso della sbarra se la card mostra i carichi «relativi», come le righe di «Scorso»
-                            let relative = exercise.weightDisplay == "relative" && !exercise.perSide && exercise.barWeight > 0
-                            let weight = Fmt.weight(relative ? max(0, hint.weight - exercise.barWeight) : hint.weight, unit: settings.unit)
-                            Label(hint.up ? "Sali a \(weight) · \(hint.reps) rip".tr : "Resta a \(weight) · punta a \(hint.reps) rip".tr,
-                                  systemImage: hint.up ? "arrow.up" : "equal")
-                                .font(Theme.Text.caption)
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-
-                        // Scorso: due pagine da scorrere, le ultime serie (fino a 3) e gli ultimi 3 allenamenti in riga da taccuino
-                        let shownPrev = Array(previousSets.prefix(3))
-                        if !shownPrev.isEmpty {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Scorso:".tr)
-                                    .font(Theme.rounded(11, .bold))
-                                    .foregroundStyle(Theme.textTertiary)
-
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(alignment: .top, spacing: 0) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            ForEach(Array(shownPrev.enumerated()), id: \.element.uuid) { idx, prev in
-                                                HStack(spacing: 6) {
-                                                    Text("\(idx + 1).")
-                                                        .font(Theme.rounded(11, .semibold))
-                                                        .foregroundStyle(Theme.textTertiary)
-                                                        .frame(width: 16, alignment: .leading)
-                                                    if exercise.weightDisplay == "relative", !exercise.perSide, exercise.barWeight > 0 {
-                                                        let relWeight = max(0, prev.weight - exercise.barWeight)
-                                                        Text(Fmt.setLine(weight: relWeight, reps: prev.reps, unit: settings.unit, singleArm: prev.isOneLimbLine, group: exercise.muscleGroup))
-                                                            .font(Theme.rounded(12, .medium))
-                                                            .foregroundStyle(Theme.textSecondary)
-                                                    } else {
-                                                        Text(Fmt.setLine(weight: prev.weight, reps: prev.reps, unit: settings.unit, singleArm: prev.isOneLimbLine, group: exercise.muscleGroup))
-                                                            .font(Theme.rounded(12, .medium))
-                                                            .foregroundStyle(Theme.textSecondary)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                        .containerRelativeFrame(.horizontal, alignment: .leading)
-                                        .id(0)
-
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            ForEach(Array(previousDays.enumerated()), id: \.offset) { _, day in
-                                                let relative = exercise.weightDisplay == "relative" && !exercise.perSide && exercise.barWeight > 0
-                                                let line = Fmt.notebookLine(
-                                                    day.sets.map { (weight: relative ? max(0, $0.weight - exercise.barWeight) : $0.weight, reps: $0.reps, singleArm: $0.isOneLimbLine) },
-                                                    unit: settings.unit,
-                                                    group: exercise.muscleGroup
-                                                )
-                                                (Text(Fmt.shortDate(day.date)).foregroundStyle(Theme.textTertiary) + Text("  \(line)"))
-                                                    .font(Theme.rounded(12, .medium))
-                                                    .foregroundStyle(Theme.textSecondary)
-                                            }
-                                        }
-                                        .containerRelativeFrame(.horizontal, alignment: .leading)
-                                        .id(1)
-                                    }
-                                    .scrollTargetLayout()
-                                }
-                                .scrollTargetBehavior(.paging)
-                                .scrollPosition(id: $prevPage)
-                                .onChange(of: prevPage) { _, page in
-                                    if let page { savedPrevPage = page }
-                                }
-
-                                HStack(spacing: 4) {
-                                    ForEach(0..<2, id: \.self) { i in
-                                        Circle()
-                                            .fill(Theme.textTertiary.opacity(prevPage == i ? 0.9 : 0.35))
-                                            .frame(width: 5, height: 5)
-                                    }
-                                }
-                                .accessibilityHidden(true)
-                            }
-                            .padding(.top, 2)
-                        } else {
-                            Text("Nessun allenamento precedente".tr)
-                                .font(Theme.rounded(12, .medium))
-                                .foregroundStyle(Theme.textTertiary)
-                                .padding(.top, 2)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
-                    .onTapGesture(perform: onSelect)
-
-                    // Colonna destra: Menu/Watch in alto + Figura muscoli centrata con "Muscoli ↗" sotto
-                    VStack(alignment: .trailing, spacing: 10) {
-                        HStack(spacing: 6) {
-                            Menu {
-                                Button {
-                                    onDetail()
-                                } label: {
-                                    Label("Vedi macchinario", systemImage: "info.circle")
-                                }
-
-                                if let onMove {
-                                    Button { onMove(-1) } label: { Label("Su", systemImage: "chevron.up") }
-                                    Button { onMove(1) } label: { Label("Giù", systemImage: "chevron.down") }
-                                }
-                                if let onReplace {
-                                    Button(action: onReplace) { Label("Sostituisci", systemImage: "arrow.left.arrow.right") }
-                                }
-                                if let onRemove {
-                                    Button(role: .destructive, action: onRemove) { Label("Togli dalla lista", systemImage: "trash") }
-                                }
-                            } label: {
-                                Image(systemName: "ellipsis")
-                                    .font(.system(size: 14, weight: .bold))
-                                    .frame(width: 34, height: 34)
-                                    .background(Theme.card, in: Circle())
-                            }
-                            .foregroundStyle(Theme.textSecondary)
-                            .accessibilityLabel("Altro")
-
-                            if let onStartOnWatch {
-                                Button {
-                                    onStartOnWatch()
-                                    Haptics.tap()
-                                } label: {
-                                    Image(systemName: "applewatch.radiowaves.left.and.right")
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .frame(width: 36, height: 36)
-                                        .background(Theme.card, in: Circle())
-                                }
-                                .buttonStyle(.plain)
-                                .foregroundStyle(settings.accentColor)
-                                .accessibilityLabel("Avvia la serie sul Watch")
-                            }
-                        }
-
-                        // Riquadro muscolo cliccabile + etichetta Muscoli SOTTO la figura
-                        if !exercise.figureMuscles.isEmpty {
-                            Button {
-                                showingMuscleDetail = true
-                            } label: {
-                                VStack(spacing: 5) {
-                                    ExerciseFigure(exercise: exercise, size: 68)
-
-                                    HStack(spacing: 3) {
-                                        Text("Muscoli".tr)
-                                            .font(Theme.rounded(11, .semibold))
-                                        Image(systemName: "arrow.up.right")
-                                            .font(.system(size: 8, weight: .bold))
-                                    }
-                                    .foregroundStyle(exercise.muscleGroup.tint)
-                                    .padding(.horizontal, 7)
-                                    .padding(.vertical, 3)
-                                    .background(exercise.muscleGroup.tint.opacity(0.14), in: Capsule())
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Mappa muscolare".tr)
-                        }
-                    }
-                    .frame(width: 86)
-                }
-
-                // LISTA DELLE SERIE DI OGGI
-                if sets.isEmpty {
-                    Text("Nessuna serie registrata")
-                        .font(Theme.rounded(12, .medium))
-                        .foregroundStyle(Theme.textTertiary)
-                } else {
-                    VStack(spacing: 6) {
-                        ForEach(Array(sets.enumerated()), id: \.element.uuid) { index, set in
-                            SetRow(index: index, set: set, pulse: set.uuid == recordSet ? recordTick : 0)
-                                .contentShape(Rectangle())
-                                .onTapGesture { onEditSet(set) }
-                                .contextMenu {
-                                    Button {
-                                        onEditSet(set)
-                                    } label: {
-                                        Label("Modifica serie", systemImage: "pencil")
-                                    }
-                                    Button(role: .destructive) {
-                                        onDeleteSet(set)
-                                    } label: {
-                                        Label("Elimina serie", systemImage: "trash")
-                                    }
-                                }
-                                .transition(reduceMotion ? .opacity : .asymmetric(
-                                    insertion: .opacity.combined(with: .offset(y: 6)),
-                                    removal: .opacity.combined(with: .scale(scale: 0.98))
-                                ))
-                        }
-                    }
-                }
-
-                // PULSANTI AZIONE (Serie e Ripeti)
-                HStack(spacing: 8) {
-                    Button(action: onAddSet) {
-                        Label("Serie", systemImage: "plus")
-                            .font(Theme.rounded(13, .bold))
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 9)
-                            .background(exercise.muscleGroup.tint.opacity(0.20), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                            .foregroundStyle(exercise.muscleGroup.tint)
-                    }
-                    .buttonStyle(PressStyle())
-                    .background { if tourFirst { Color.clear.tourTarget("add-set") } }
-
-                    if let last = sets.last {
-                        Button(action: onRepeatLast) {
-                            let repeatText: String = {
-                                if exercise.weightDisplay == "relative", !exercise.perSide, exercise.barWeight > 0 {
-                                    let relWeight = max(0, last.weight - exercise.barWeight)
-                                    return Fmt.setLine(weight: relWeight, reps: last.reps, unit: settings.unit, singleArm: last.isOneLimbLine, group: exercise.muscleGroup)
-                                }
-                                return Fmt.setLine(weight: last.weight, reps: last.reps, unit: settings.unit, singleArm: last.isOneLimbLine, group: exercise.muscleGroup)
-                            }()
-                            Label(repeatText, systemImage: "arrow.counterclockwise")
-                                .font(Theme.rounded(13, .semibold))
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 9)
-                                .background(Theme.card, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                        .buttonStyle(PressStyle())
-                    }
-                }
-            }
-            .background {
-                ExerciseCardBackground(exercise: exercise)
-                    .padding(-16)
-            }
-        }
-        .sheet(isPresented: $showingMuscleDetail) {
-            MuscleDetailSheet(exercise: exercise)
-        }
-    }
-}
-
+// MARK: - Righe delle serie rimaste senza macchinario
 /// Una riga di serie. Quando `pulse` sale (è la serie di un nuovo massimale) lo sfondo verde si accende e torna in ~0,6 s e il badge PR rimbalza.
 private struct SetRow: View {
     @Environment(AppSettings.self) private var settings

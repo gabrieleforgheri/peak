@@ -52,6 +52,8 @@ struct ExerciseDTO: Codable {
     var limbs: String?
     /// Opzionale: come si misura una serie ("reps", "weighted", "assisted", "duration"…); assente = peso x ripetizioni. Stessa chiave di server/backup.ts.
     var measure: String?
+    /// Opzionale: timer di recupero spento per questo esercizio (fase 1); assente = acceso. Stessa chiave di server/backup.ts.
+    var restOff: Bool?
     var records: [MaxRecordDTO]
 }
 
@@ -137,6 +139,8 @@ struct TemplateItemDTO: Codable {
     var rest: Int?
     var note: String?
     var superset: Int?
+    /// Nota solo di questo allenamento (fase 1); mai in una scheda.
+    var today: String?
 
     init(_ item: TemplateItem) {
         exerciseUUID = item.exercise
@@ -148,6 +152,7 @@ struct TemplateItemDTO: Codable {
         rest = item.rest
         note = item.note.flatMap { $0.isEmpty ? nil : $0 }
         superset = item.superset
+        today = item.today.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     var item: TemplateItem {
@@ -156,6 +161,7 @@ struct TemplateItemDTO: Codable {
         item.rest = rest
         if let note, !note.isEmpty { item.note = note }
         item.superset = superset
+        if let today, !today.isEmpty { item.today = today }
         return item
     }
 }

@@ -23,7 +23,8 @@ enum SyncDocs {
     /// Le impostazioni che seguono l'account. Quelle del Watch, di Salute e dei dati interni restano del dispositivo.
     nonisolated static let settingKeys = [
         "unit", "accent", "restTimerEnabled", "restSeconds", "warmupRestPercent", "progressionEnabled", "repRangeMin",
-        "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram"
+        "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram",
+        "rpeEnabled", "previousFrom", "supersetScroll" // fase 1
     ]
 
     private static func settingValue(_ name: String, _ settings: AppSettings) -> Any {
@@ -45,6 +46,9 @@ enum SyncDocs {
         case "weeklyGoal": return settings.weeklyGoal
         case "language": return settings.language
         case "activeProgram": return settings.activeProgram
+        case "rpeEnabled": return settings.rpeEnabled
+        case "previousFrom": return settings.previousFrom
+        case "supersetScroll": return settings.supersetScroll
         default: return NSNull()
         }
     }
@@ -69,6 +73,9 @@ enum SyncDocs {
         case "weeklyGoal": return D.weeklyGoal
         case "language": return D.language
         case "activeProgram": return D.activeProgram
+        case "rpeEnabled": return D.rpeEnabled
+        case "previousFrom": return D.previousFrom
+        case "supersetScroll": return D.supersetScroll
         default: return NSNull()
         }
     }
@@ -100,6 +107,9 @@ enum SyncDocs {
         case "weeklyGoal": guard let v = number(0, 7) else { return false }; settings.weeklyGoal = Int(v)
         case "language": guard let v = value as? String, ["", "it", "en"].contains(v) else { return false }; settings.language = v
         case "activeProgram": guard let v = value as? String, v.isEmpty || UUID(uuidString: v) != nil else { return false }; settings.activeProgram = v.uppercased()
+        case "rpeEnabled": guard let v = value as? Bool else { return false }; settings.rpeEnabled = v
+        case "previousFrom": guard let v = value as? String, ["any", "template"].contains(v) else { return false }; settings.previousFrom = v
+        case "supersetScroll": guard let v = value as? Bool else { return false }; settings.supersetScroll = v
         case "availablePlates":
             guard let list = value as? [NSNumber] else { return false }
             settings.availablePlates = list.map(\.doubleValue)
@@ -152,6 +162,8 @@ enum SyncDocs {
             if let limbs = exercise.limbsRaw { out[key("exercise", exercise.uuid)]?["limbs"] = limbs }
             // dalla fase 0, come `limbs`: assente = peso x ripetizioni. Non si scrive mai il valore di base: l'hash dei documenti di prima non cambia
             if let measure = exercise.measure.stored { out[key("exercise", exercise.uuid)]?["measure"] = measure }
+            // fase 1: solo se acceso «timer spento» (assente = acceso)
+            if exercise.restOff == true { out[key("exercise", exercise.uuid)]?["restOff"] = true }
             // solo i massimali inseriti a mano: gli altri si ricalcolano dalle serie
             for record in exercise.recordList where !record.isEstimated {
                 out[key("record", record.uuid)] = [
@@ -248,7 +260,7 @@ enum SyncDocs {
         guard !doc.deleted, let d = doc.data else { return false }
         switch doc.kind {
         case "set": return d["type"] != nil || d["seconds"] != nil || d["distance"] != nil
-        case "exercise": return d["measure"] != nil
+        case "exercise": return d["measure"] != nil || d["restOff"] != nil
         case "workout": return TemplateItems.hasNewFields(d["plan"])
         case "template": return TemplateItems.hasNewFields(d["items"])
         default: return false
@@ -271,7 +283,10 @@ enum SyncDocs {
             guard let uuid = UUID(uuidString: doc.uuid), let d = doc.data else { continue }
             switch doc.kind {
             case "exercise":
-                if let e = exercises[uuid], e.measureRaw == nil { e.measure = Measure(raw: d["measure"] as? String) }
+                if let e = exercises[uuid] {
+                    if e.measureRaw == nil { e.measure = Measure(raw: d["measure"] as? String) }
+                    if e.restOff == nil, d["restOff"] as? Bool == true { e.restOff = true }
+                }
             case "set":
                 guard let s = sets[uuid] else { break }
                 if s.typeRaw.isEmpty { s.type = SetType(raw: d["type"] as? String ?? "") }
@@ -383,6 +398,7 @@ enum SyncDocs {
                 if let l = text(d, "limbs"), Limbs(rawValue: l) != nil { exercise.limbsRaw = l }
                 // un documento senza `measure` vuol dire peso x ripetizioni (il server di prima della fase 0 non lo conosce, ma si rilascia per primo)
                 exercise.measure = Measure(raw: text(d, "measure"))
+                exercise.restOff = d["restOff"] as? Bool == true ? true : nil
                 let sha = text(d, "photo") ?? ""
                 if sha.isEmpty { exercise.photo = nil }
                 else if let bytes = photos[sha] { exercise.photo = bytes }

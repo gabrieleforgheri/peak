@@ -49,6 +49,8 @@ final class Exercise {
     var limbsRaw: String?
     /// Come si misura una serie (vedi `Measure`). nil = peso x ripetizioni, il valore di base: non si scrive nulla.
     var measureRaw: String?
+    /// Timer spento per questo esercizio (HEVY 1.9). nil = acceso, il valore di base: non si scrive nulla. `restSeconds` 0 continua a voler dire «quello generale».
+    var restOff: Bool?
 
     @Relationship(deleteRule: .cascade, inverse: \MaxRecord.exercise)
     var records: [MaxRecord]? = []

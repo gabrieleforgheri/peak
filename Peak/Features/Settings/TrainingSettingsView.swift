@@ -9,6 +9,44 @@ struct TrainingSettingsView: View {
         SettingsPage { trainingCard }
     }
 
+    /// La tabella delle serie nell'allenamento in corso: colonna RPE, da dove viene il «precedente», scorrimento nei superset.
+    private var sessionTable: some View {
+        @Bindable var settings = settings
+        return VStack(alignment: .leading, spacing: Theme.Space.m) {
+            Toggle(isOn: $settings.rpeEnabled) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text("RPE").font(Theme.Text.subhead)
+                    Text("Una colonna per dire quanto era dura la serie, da 6 a 10.")
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.textTertiary)
+                }
+            }
+            .tint(settings.accentColor)
+
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text("Precedente").font(Theme.Text.subhead)
+                Picker("Precedente", selection: $settings.previousFrom) {
+                    Text("Ultima volta").tag("any")
+                    Text("Stessa scheda").tag("template")
+                }
+                .pickerStyle(.segmented)
+                Text("Da dove viene il valore grigio della colonna «Precedente».")
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+
+            Toggle(isOn: $settings.supersetScroll) {
+                VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                    Text("Scorri nei superset").font(Theme.Text.subhead)
+                    Text("Dopo la spunta la pagina va all'esercizio successivo del gruppo.")
+                        .font(Theme.Text.caption)
+                        .foregroundStyle(Theme.textTertiary)
+                }
+            }
+            .tint(settings.accentColor)
+        }
+    }
+
     var trainingCard: some View {
         @Bindable var settings = settings
         return GlassCard {
@@ -51,6 +89,10 @@ struct TrainingSettingsView: View {
                             .foregroundStyle(Theme.textTertiary)
                     }
                 }
+
+                Divider().overlay(Theme.stroke)
+
+                sessionTable
 
                 Divider().overlay(Theme.stroke)
 
