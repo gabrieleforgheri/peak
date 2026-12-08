@@ -99,8 +99,8 @@
 		background: radial-gradient(circle 260px at 76% 12%, rgba(var(--accent-rgb), .35), transparent 70%), linear-gradient(180deg, rgba(var(--accent-rgb), .1), rgba(10, 14, 24, .9) 70%); }
 	/* più bassa: la pagina Allenamento ha altro da mostrare sotto */
 	.peak.compact { min-height: 0; }
-	.compact .quote { margin-top: var(--s-s); min-height: 0; }
-	.compact .quote p { font-size: var(--fs-body); }
+	.compact .quote { display: none; }
+	.compact .goal { margin-top: var(--s-m); }
 	.mount { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 	.top { position: relative; display: flex; align-items: center; justify-content: space-between; }
 	.who { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }

@@ -60,6 +60,8 @@
 	const first = $derived((S.user?.nome ?? '').split(' ')[0] || S.user?.username || '')
 	let choosing = $state(false)
 	const today = $derived(todayDay(m))
+	// il tutorial punta al primo giorno visibile (un allenamento da un giorno ha già gli esercizi su cui aggiungere la serie); senza giorni, a «Avvia allenamento vuoto»
+	const tourDay = $derived(today || !blocks.length || !isOpen(blocks[0]!) ? '' : (daysIn(blocks[0]!)[0]?.uuid ?? ''))
 	const stat = $derived<StatWorkout[]>(history.map((w) => ({ date: w.dateMs, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) })))
 	const streak = $derived(weeklyStreak(stat))
 	const weekCount = $derived(history.filter((w) => w.dateMs >= weekStart(Date.now())).length)
@@ -125,7 +127,7 @@
 					<Icon name="right" size={20} />
 				</button>
 			{/if}
-			<button class="btn block" class:primary={!today} style="margin-top:12px" onclick={() => go(`allenamento/${startWorkout('', [])}`)} data-tour={today ? undefined : 'start'}><Icon name="plus" size={20} />{t('Avvia allenamento vuoto')}</button>
+			<button class="btn block" class:primary={!today} style="margin-top:12px" onclick={() => go(`allenamento/${startWorkout('', [])}`)} data-tour={today || tourDay ? undefined : 'start'}><Icon name="plus" size={20} />{t('Avvia allenamento vuoto')}</button>
 		{/if}
 
 		<div class="row two">
@@ -164,7 +166,7 @@
 										<span class="small muted line">{lineOf(d) || tn(0, '1 esercizio', '{0} esercizi')}</span>
 									</span>
 								</button>
-								<button class="btn small primary" onclick={() => startDay(d)} disabled={!!active} aria-label={t('Avvia {0}', d.name)}>{t('Inizia')}</button>
+								<button class="btn small primary" onclick={() => startDay(d)} disabled={!!active} aria-label={t('Avvia {0}', d.name)} data-tour={tourDay && d.uuid === tourDay ? 'start' : undefined}>{t('Inizia')}</button>
 								<button class="icon-btn" onclick={() => (dayMenu = d)} aria-label={t('Altro')}><Icon name="more" /></button>
 							</div>
 						{/each}
