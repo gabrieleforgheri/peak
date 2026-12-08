@@ -3,9 +3,9 @@
 
 import { isoSec, newUuid, MUSCLE_GROUPS, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
 import { settingsForUnitChange, type Unit } from '@common/domain.ts'
-import { addItem, differsFromTemplate, moveItem, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
+import { addItem, differsFromTemplate, moveItem, placeDays, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
 import type { AnyRecord } from '@common/records.ts'
-import { activeProgram } from './derive.ts'
+import { activeProgram, daysOf } from './derive.ts'
 import { batch, getModel, put, remove, rows } from './store.svelte.ts'
 import { norm, type CatalogEntry } from '@common/catalog.ts'
 import { catalogDefaults, loadCatalog } from './catalog.ts'
@@ -138,6 +138,54 @@ export function deleteProgram(id: string) {
 }
 
 export const setActiveProgram = (id: string) => setSetting('activeProgram', id)
+
+/**
+ * Una copia del giorno in fondo alla stessa scheda: uuid nuovo, serie previste con id nuovi (mai due giorni con lo stesso id di
+ * serie: ticchettare una creerebbe serie doppie) e nessun giorno della settimana, così non si scontra con quello di un altro giorno.
+ */
+export function duplicateTemplate(id: string, copyName: (name: string) => string): string | null {
+	const src = getModel().tplById.get(id)
+	if (!src) return null
+	const top = getModel().templates.reduce((m, x) => Math.max(m, x.sortIndex), -1)
+	return saveTemplate(null, copyName(src.name), withNewRowIds(src.items), src.hidden, src.icon, { program: src.program, weekday: -1, sortIndex: top + 1 })
+}
+
+/** Una copia della scheda con tutti i suoi giorni (uuid e id di serie nuovi); i giorni della settimana restano, perché la copia è una scheda a parte. Non diventa quella in uso. */
+export function duplicateProgram(id: string, copyName: (name: string) => string): string | null {
+	const m = getModel()
+	const src = m.programs.find((p) => p.uuid === id)
+	if (!src) return null
+	const dayTop = m.templates.reduce((n, x) => Math.max(n, x.sortIndex), -1)
+	let copy = ''
+	batch(() => {
+		copy = saveProgram(null, copyName(src.name), src.useDays)
+		daysOf(m, src).forEach((d, i) => saveTemplate(null, d.name, withNewRowIds(d.items), d.hidden, d.icon, { program: copy, weekday: d.weekday, sortIndex: dayTop + 1 + i }))
+	})
+	return copy
+}
+
+/** Dopo un riordino (`order`: schede e giorni in elenco piatto, vedi `placeDays`): si scrivono solo i giorni che hanno cambiato posto, scheda o giorno della settimana. */
+export function placeTemplates(order: string[]) {
+	const m = getModel()
+	const places = placeDays(order, m.templates.map((d) => ({ id: d.uuid, program: d.program, weekday: d.weekday })), m.programs.map((p) => ({ id: p.uuid, useDays: p.useDays })))
+	batch(() => {
+		for (const p of places) {
+			const d = m.tplById.get(p.id)
+			if (d && (d.sortIndex !== p.sortIndex || d.program !== p.program || d.weekday !== p.weekday)) saveTemplate(d.uuid, d.name, d.items, d.hidden, d.icon, { program: p.program, weekday: p.weekday, sortIndex: p.sortIndex })
+		}
+	})
+}
+
+/** Il giorno in fondo a un'altra scheda (l'alternativa con un tocco al trascinamento). */
+export function moveTemplate(id: string, program: string) {
+	const m = getModel()
+	const order = [...m.programs.flatMap((p) => [p.uuid, ...daysOf(m, p).filter((d) => d.uuid !== id).map((d) => d.uuid)])]
+	const at = order.indexOf(program)
+	let end = at + 1
+	while (end < order.length && !m.programs.some((p) => p.uuid === order[end])) end++
+	order.splice(end, 0, id)
+	placeTemplates(order)
+}
 
 /** Un giorno del primo avvio: `machines` sono voci del catalogo o uuid di macchinari già creati. */
 export interface StarterDay { group: MuscleGroup; name: string; machines: (CatalogEntry | string)[] }
