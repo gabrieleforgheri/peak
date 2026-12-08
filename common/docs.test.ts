@@ -211,6 +211,17 @@ test('fase 1: impostazione warmupSteps: fino a 8 passi, percentuale 0..100 e rip
   for (const bad of [[...eight, { percent: 50, reps: 5 }], [{ percent: 101, reps: 5 }], [{ percent: -1, reps: 5 }], [{ percent: 50, reps: 0 }], [{ percent: 50, reps: 51 }], [{ percent: 50.5, reps: 5 }], [{ percent: 50 }], [5], 'x', null]) assert.deepEqual(v(bad), { error: 'value' }, JSON.stringify(bad))
 })
 
+test('fase 1: impostazione bars: fino a 12 sbarre con nome (30) e peso 0..200, id diversi', () => {
+  assert.deepEqual(SETTING_DEFAULTS.bars, [])
+  const v = (value: unknown) => (parseDoc('setting', 'bars', { value }) as { data?: { value: unknown }; error?: string })
+  const ez = { id: 'A', name: 'EZ', weight: 10 }
+  assert.deepEqual(v([ez, { id: 'B', name: 'Trap bar', weight: 25, extra: 1 }]).data!.value, [ez, { id: 'B', name: 'Trap bar', weight: 25 }])
+  assert.deepEqual(v([]).data!.value, [])
+  assert.equal((v(Array.from({ length: 12 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 }))).data!.value as unknown[]).length, 12)
+  const bad: unknown[] = [Array.from({ length: 13 }, (_, i) => ({ id: String(i), name: 'x', weight: 1 })), [{ ...ez, name: '' }], [{ ...ez, name: '   ' }], [{ ...ez, name: 'x'.repeat(31) }], [{ ...ez, weight: -1 }], [{ ...ez, weight: 201 }], [{ ...ez, id: '' }], [ez, ez], [5], 'x', null]
+  for (const b of bad) assert.deepEqual(v(b), { error: 'value' }, JSON.stringify(b))
+})
+
 test('upgradeDoc non aggiunge i campi nuovi: assenti restano assenti (l\'hash dei documenti dell\'iPhone non deve cambiare)', () => {
   const old = { date: '2026-10-01T08:00:00Z', endedAt: null, note: '', name: '', focus: '' }
   for (const k of ['workout', 'exercise', 'template', 'set', 'record'] as const) {

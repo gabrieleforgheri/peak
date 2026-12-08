@@ -53,6 +53,7 @@ export interface Settings {
 	photosOnAccount: boolean; lengthUnit: 'cm' | 'in'
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
 	warmupSteps: { percent: number; reps: number }[]
+	bars: { id: string; name: string; weight: number }[]
 }
 export interface Model {
 	exercises: Ex[]

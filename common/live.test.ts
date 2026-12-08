@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { liveRecords } from './live-records.ts'
-import { warmupPlanFor, type Measure, type Perf, type WarmupSetting } from './domain.ts'
+import { nearestLoadable, warmupPlanFor, type Measure, type Perf, type WarmupSetting } from './domain.ts'
 import { editTimes, endPause, startPause, workoutSeconds, type TimeSpan } from './stats.ts'
 
 const load = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -41,4 +41,9 @@ test('riscaldamento: i passi, la griglia del macchinario, la sbarra e il tipo di
     const got = warmupPlanFor(c.measure as Measure | undefined, c.base, c.step, c.steps as WarmupSetting[] | undefined, c.bar ?? 0).map((s) => ({ percent: Math.round(s.percent * 100), reps: s.reps, weight: s.weight }))
     assert.deepEqual(got, c.expected, c.name)
   }
+})
+
+// ---- 1.11 dischi ----
+test('dischi: il peso montabile piu\' vicino quando quello esatto non si puo\' fare', () => {
+  for (const c of load('plates').nearest) assert.deepEqual(nearestLoadable(c.total, c.bar, c.plates), c.expected, c.name)
 })

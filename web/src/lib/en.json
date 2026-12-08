@@ -963,5 +963,15 @@
   "Scrivi il peso con cui vuoi arrivare.": "Type the weight you want to reach.",
   "Togli il passo": "Remove step",
   "rip": "reps",
-  "solo dischi": "plates only"
+  "solo dischi": "plates only",
+  "Carico totale": "Total load",
+  "Con questi dischi {0} {1} non si può montare.": "{0} {1} can't be loaded with these plates.",
+  "Del macchinario": "Machine's own",
+  "Disco su misura": "Custom plate",
+  "Il più vicino: {0} {1}.": "Closest: {0} {1}.",
+  "Nessuna": "None",
+  "Nome (EZ, corta…)": "Name (EZ, short…)",
+  "Nome della sbarra": "Bar name",
+  "Togli la sbarra {0}": "Remove bar {0}",
+  "Usa": "Use"
 }

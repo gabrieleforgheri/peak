@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { ACCENTS } from '@common/docs.ts'
-	import { PLATES_KG_ALL, PLATES_LB_ALL, round2, toDisplay } from '@common/domain.ts'
-	import { changeUnit, eraseAll, setSetting } from '../lib/actions.ts'
-	import { fromUnit, toUnit, unit } from '../lib/fmt.ts'
+		import { changeUnit, eraseAll, setSetting } from '../lib/actions.ts'
 	import { applyLang, lang, locale, t, tn } from '../lib/i18n.ts'
 	import { play, setSounds, soundsOn } from '../lib/sound.ts'
 	import { go, route } from '../lib/router.svelte.ts'
@@ -14,6 +12,7 @@
 	import { toast } from '../lib/toast.svelte.ts'
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
+	import PlateChips from '../components/PlateChips.svelte'
 	import Sheet from '../components/Sheet.svelte'
 	import Stepper from '../components/Stepper.svelte'
 
@@ -122,12 +121,6 @@
 		await loadDevices()
 	}
 
-	const plateChips = $derived(m.settings.unit === 'kg' ? PLATES_KG_ALL : PLATES_LB_ALL)
-	const hasPlate = (p: number) => s.availablePlates.some((x) => Math.abs(round2(toDisplay(x, s.unit)) - p) < 0.01)
-	function togglePlate(p: number) {
-		const next = hasPlate(p) ? s.availablePlates.filter((x) => Math.abs(round2(toDisplay(x, s.unit)) - p) >= 0.01) : [...s.availablePlates, fromUnit(p)]
-		setSetting('availablePlates', next.sort((a, b) => b - a))
-	}
 	// le categorie sono sottopagine: #/impostazioni/<id>
 	const CATS = [
 		{ id: 'generale', icon: 'sliders', label: t('Generale') },
@@ -217,7 +210,7 @@
 		<label class="row between"><span>{t('Calcolatore dischi')}</span><input class="toggle" type="checkbox" checked={s.plateCalculatorEnabled} onchange={(e) => setSetting('plateCalculatorEnabled', e.currentTarget.checked)} /></label>
 		{#if s.plateCalculatorEnabled}
 			<div><div class="small muted" style="margin-bottom:6px">{t('Dischi disponibili')}</div>
-				<div class="chips">{#each plateChips as p}<button class="chip" class:on={hasPlate(p)} onclick={() => togglePlate(p)}>{p} {unit()}</button>{/each}</div></div>
+				<PlateChips /></div>
 		{/if}
 	</div>
 

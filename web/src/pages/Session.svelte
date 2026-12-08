@@ -22,6 +22,7 @@
 	import FocusPicker from '../components/FocusPicker.svelte'
 	import Icon from '../components/Icon.svelte'
 	import MuscleDetailSheet from '../components/MuscleDetailSheet.svelte'
+	import PlateKey from '../components/PlateKey.svelte'
 	import ReorderSheet from '../components/ReorderSheet.svelte'
 	import RestBar from '../components/RestBar.svelte'
 	import SessionHeader from '../components/SessionHeader.svelte'
@@ -196,7 +197,7 @@
 	<div class="strip" role="status"><Icon name="medal" size={22} /><div class="grow"><b class="ellipsis">{strip.name}</b><div class="small">{t('Nuovo record')}: {strip.kinds.map((k) => KIND_NAME[k]()).join(' · ')}</div></div></div>
 {/if}
 
-{#if wk?.isActive}<RestBar />{/if}
+{#if wk?.isActive}<RestBar /><PlateKey {wk} />{/if}
 
 {#if timing && wk}<DurationSheet {wk} {now} onclose={() => (timing = false)} />{/if}
 {#if pickingEx && wk}<ExercisePicker {focus} onclose={() => (pickingEx = false)} onpickmany={added} />{/if}

@@ -65,7 +65,7 @@
 />
 
 <style>
-	.nf { width: 100%; min-width: 0; height: 40px; padding: 0 var(--s-xs); border: 0; border-radius: var(--s-s); background: var(--card-strong); color: var(--text); text-align: center; font-weight: 700; font-size: var(--fs-body); outline: none; transition: background-color var(--dur-2) var(--ease-out); }
+	.nf { scroll-margin-bottom: 96px; width: 100%; min-width: 0; height: 40px; padding: 0 var(--s-xs); border: 0; border-radius: var(--s-s); background: var(--card-strong); color: var(--text); text-align: center; font-weight: 700; font-size: var(--fs-body); outline: none; transition: background-color var(--dur-2) var(--ease-out); }
 	.nf::placeholder { color: var(--text-3); font-weight: 600; opacity: 1; }
 	.nf.muted { color: var(--text-2); }
 	.nf:focus { background: var(--stroke-strong); color: var(--text); }

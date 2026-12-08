@@ -200,6 +200,8 @@ export const SETTING_DEFAULTS = {
   supersetScroll: true,
   /** I passi del riscaldamento inserito in un colpo (1.10): percentuale del carico di arrivo (0 = sbarra vuota) e ripetizioni; di base 40, 60 e 80 %. */
   warmupSteps: DEFAULT_WARMUP_STEPS.map((s) => ({ ...s })),
+  /** Le sbarre su misura (EZ, corta, trap bar...) per il calcolatore dischi (1.11); [] = solo quelle che l'app conosce (la sbarra del macchinario). Al massimo 12. */
+  bars: [] as { id: string; name: string; weight: number }[],
 } as const
 export type SettingKey = keyof typeof SETTING_DEFAULTS
 /** Impostazioni tolte: i client vecchi le mandano ancora; il server le ignora senza segnalarle come errori. */
@@ -238,6 +240,19 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'warmupSteps':
       return Array.isArray(v) && v.length <= MAX_WARMUP_STEPS && v.every((x) => typeof x === 'object' && x !== null && int((x as Record<string, unknown>).percent, 0, 100) !== null && int((x as Record<string, unknown>).reps, 1, 50) !== null)
         ? v.map((x: { percent: number; reps: number }) => ({ percent: x.percent, reps: x.reps })) : undefined
+    case 'bars': {
+      if (!Array.isArray(v) || v.length > 12) return undefined
+      const out: { id: string; name: string; weight: number }[] = []
+      for (const b of v) {
+        const o = b as Record<string, unknown>
+        const id = typeof o === 'object' && o !== null ? str(o.id, 64, 1) : null
+        const name = typeof o === 'object' && o !== null ? str(o.name, 30, 1) : null
+        const weight = typeof o === 'object' && o !== null ? num(o.weight, 0, 200) : null
+        if (id === null || name === null || weight === null || !name.trim() || out.some((x) => x.id === id)) return undefined
+        out.push({ id, name, weight })
+      }
+      return out
+    }
     case 'availablePlates':
       return Array.isArray(v) && v.length <= 20 && v.every((p) => num(p, 0.01, 100) !== null) ? v : undefined
     default: return undefined

@@ -284,6 +284,45 @@ export function loadPlates(total: number, bar: number, plates: number[]): PlateL
   return { perSide, leftover: remaining < 0.0001 ? 0 : Math.round(remaining * 100) / 100 }
 }
 
+export interface LoadableNear {
+  /** Il carico totale piu' vicino che si puo' montare con questi dischi (a pari distanza il piu' basso). */
+  nearest: number
+  /** Il piu' alto montabile che non supera `total`, e il piu' basso che non scende sotto (null = nessun disco abbastanza grande). */
+  below: number
+  above: number | null
+  exact: boolean
+}
+
+/**
+ * Quando il peso esatto non si puo' caricare (dischi su misura, sbarra diversa): i due carichi totali montabili piu' vicini e quale dei due e' piu' vicino.
+ * Si cercano le somme per lato con al massimo 6 dischi per taglia (come `loadPlates`). Sotto la sbarra non si scende. Pesi nell'unita' di `total`.
+ * Fixture: fixtures/plates.json.
+ */
+export function nearestLoadable(total: number, bar: number, plates: readonly number[]): LoadableNear {
+  const cents = (x: number) => Math.round(x * 100)
+  const start = cents(Math.max(0, (total - bar) / 2))
+  const sizes = [...new Set(plates.map(cents))].filter((p) => p > 0)
+  const cap = start + (sizes.length ? Math.min(...sizes) : 0)
+  let sums = new Set<number>([0])
+  for (const p of sizes) {
+    const next = new Set<number>(sums)
+    for (const s of sums) for (let k = 1; k <= 6 && s + k * p <= cap; k++) next.add(s + k * p)
+    sums = next
+  }
+  let low = 0
+  let high: number | null = null
+  for (const s of sums) {
+    if (s <= start && s > low) low = s
+    if (s >= start && (high === null || s < high)) high = s
+  }
+  const totalOf = (perSide: number) => round2(bar + (2 * perSide) / 100)
+  const below = totalOf(low)
+  const above = high === null ? null : totalOf(high)
+  const exact = low === start && total >= bar - 0.005
+  const nearest = above !== null && above - total < total - below ? above : below
+  return { nearest, below, above, exact }
+}
+
 export type PlateMode = { bar: true } | { bar: false } | null
 
 export function defaultBarWeightFor(glyph: string, name = ''): number {

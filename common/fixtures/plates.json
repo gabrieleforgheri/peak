@@ -1,0 +1,20 @@
+{
+  "nearest": [
+    { "name": "esatto con i dischi di serie", "total": 100, "bar": 20, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 100, "below": 100, "above": 100, "exact": true } },
+    { "name": "101 non si fa: 100 sotto, 102,5 sopra, il piu' vicino e' 100", "total": 101, "bar": 20, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 100, "below": 100, "above": 102.5, "exact": false } },
+    { "name": "appena sopra la sbarra", "total": 21, "bar": 20, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 20, "below": 20, "above": 22.5, "exact": false } },
+    { "name": "sotto la sbarra: si resta alla sbarra", "total": 10, "bar": 20, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 20, "below": 20, "above": 20, "exact": false } },
+    { "name": "dischi su misura: 100 con 25 e 20 e' 20 + 20", "total": 100, "bar": 20, "plates": [25, 20], "expected": { "nearest": 100, "below": 100, "above": 100, "exact": true } },
+    { "name": "dischi su misura: 25 + 20 per lato", "total": 110, "bar": 20, "plates": [25, 20], "expected": { "nearest": 110, "below": 110, "above": 110, "exact": true } },
+    { "name": "un solo taglio: il piu' vicino fra due", "total": 70, "bar": 20, "plates": [20], "expected": { "nearest": 60, "below": 60, "above": 100, "exact": false } },
+    { "name": "nessun disco: solo la sbarra e nessun carico sopra", "total": 50, "bar": 20, "plates": [], "expected": { "nearest": 20, "below": 20, "above": null, "exact": false } },
+    { "name": "a meta': vince il piu' vicino", "total": 55, "bar": 20, "plates": [10], "expected": { "nearest": 60, "below": 40, "above": 60, "exact": false } },
+    { "name": "a pari distanza vince il piu' basso", "total": 50, "bar": 20, "plates": [10], "expected": { "nearest": 40, "below": 40, "above": 60, "exact": false } },
+    { "name": "macchinario a dischi senza sbarra, esatto", "total": 90, "bar": 0, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 90, "below": 90, "above": 90, "exact": true } },
+    { "name": "macchinario a dischi senza sbarra, 91", "total": 91, "bar": 0, "plates": [25, 20, 15, 10, 5, 2.5, 1.25], "expected": { "nearest": 90, "below": 90, "above": 92.5, "exact": false } },
+    { "name": "zero senza sbarra", "total": 0, "bar": 0, "plates": [25, 20], "expected": { "nearest": 0, "below": 0, "above": 0, "exact": true } },
+    { "name": "un disco spento cambia la risposta", "total": 100, "bar": 20, "plates": [20, 10, 5], "expected": { "nearest": 100, "below": 100, "above": 100, "exact": true } },
+    { "name": "con 25 e 5 il 100 si fa: 25 + 3 x 5", "total": 100, "bar": 20, "plates": [25, 5], "expected": { "nearest": 100, "below": 100, "above": 100, "exact": true } },
+    { "name": "solo dischi da 25: 100 non e' montabile, 120 sopra e 70 sotto", "total": 100, "bar": 20, "plates": [25], "expected": { "nearest": 120, "below": 70, "above": 120, "exact": false } }
+  ]
+}
