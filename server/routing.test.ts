@@ -2,12 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { parseRilascio, parseUtenti, percentualeOk, secchio, slotPer, vaAlNuovo, type Rilascio, type Slot } from './instrada.ts'
+import { parseRilascio, parseUtenti, percentualeOk, secchio, slotPer, vaAlNuovo, type Rilascio, type Slot } from './routing.ts'
 
 interface Caso {
   nome: string; stato: Partial<Rilascio>; utente: { id: number; username: string } | null; su?: Record<Slot, boolean>; atteso: Slot | null
 }
-const { casi } = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/instrada.json'), 'utf8')) as { casi: Caso[] }
+const { casi } = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/routing.json'), 'utf8')) as { casi: Caso[] }
 
 for (const c of casi) {
   test(`instrada: ${c.nome}`, () => {

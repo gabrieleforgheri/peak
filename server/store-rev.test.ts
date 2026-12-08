@@ -42,7 +42,7 @@ test('un secondo processo scrive mentre questo legge: nessuna rev doppia, nessun
   const dir = mkdtempSync(join(tmpdir(), 'peak-rev-'))
   const store = openStore(dir)
   const u = store.upsertUser('sub', 'x@y.it', 'x', 'X').id
-  const child = spawn(process.execPath, [join(import.meta.dirname, 'prova-scrittore.ts'), dir, String(u), '150', 'c'], { stdio: ['ignore', 'inherit', 'inherit'] })
+  const child = spawn(process.execPath, [join(import.meta.dirname, 'test-writer.ts'), dir, String(u), '150', 'c'], { stdio: ['ignore', 'inherit', 'inherit'] })
   const done = new Promise<number | null>((ok) => child.on('exit', ok))
   let finished = false
   void done.then(() => { finished = true })

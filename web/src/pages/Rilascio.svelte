@@ -7,7 +7,7 @@
 	import Icon from '../components/Icon.svelte'
 	import Sheet from '../components/Sheet.svelte'
 
-	// «Blu e verde»: due versioni di Peak online insieme. Lo smistatore del server (server/smistatore.ts) decide chi va dove.
+	// «Blu e verde»: due versioni di Peak online insieme. Lo smistatore del server (server/switchboard.ts) decide chi va dove.
 	type Slot = 'blu' | 'verde'
 	interface SlotInfo { ruolo: 'attivo' | 'nuovo'; su: boolean; commit: string; soggetto: string; secondi: number; riavvii: number; errori5xx: number; erroriClient: number; utenti: number; nomi: string[] }
 	interface Stato {

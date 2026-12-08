@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { AddressInfo } from 'node:net'
-import { creaSmistatore } from './smistatore.ts'
+import { creaSmistatore } from './switchboard.ts'
 import { openStore } from './store.ts'
 
 // il finto server: risponde con la sua versione e il suo ruolo (che cambia col messaggio IPC come in index.ts)

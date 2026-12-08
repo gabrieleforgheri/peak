@@ -76,7 +76,7 @@ Il server (`server/`) tiene online due versioni insieme, **blu** e **verde**, su
 3. Ti aggiungi all'elenco di chi prova la nuova, e provi. Poi alzi la percentuale (5, 10, 25, 50, 100 %): chi entra resta dentro.
 4. Se va bene, «Rendi attiva la nuova». Se no, «Torna tutti alla versione attiva».
 
-Il **primo rilascio** di questa funzione e' diverso: lo smistatore prende il posto di `npm start`, quindi il primo riavvio parte gia' con tutte e due le versioni allo stesso commit, e `PEAK_ADMIN` va impostato (senza, la pagina non c'e'). Se il comando di avvio di Pelican chiama `node server/index.ts` invece di `npm start`, va cambiato in `npm start` (o `node server/smistatore.ts`). L'app iPhone non cambia: usa le stesse API, e lo smistatore la instrada dal suo Bearer.
+Il **primo rilascio** di questa funzione e' diverso: lo smistatore prende il posto di `npm start`, quindi il primo riavvio parte gia' con tutte e due le versioni allo stesso commit, e `PEAK_ADMIN` va impostato (senza, la pagina non c'e'). Se il comando di avvio di Pelican chiama `node server/index.ts` invece di `npm start`, va cambiato in `npm start` (o `node server/switchboard.ts`). L'app iPhone non cambia: usa le stesse API, e lo smistatore la instrada dal suo Bearer.
 
 ## Struttura
 

@@ -1,6 +1,6 @@
 // Lo smistatore di «Blu e verde»: `npm start`. Ascolta sulla porta pubblica e avvia due copie del server (`server/index.ts`)
 // da due checkout del repo, `.slots/blu` e `.slots/verde`, sullo stesso database. Per ogni richiesta decide a quale mandarla
-// (instrada.ts) e la inoltra con node:http, in streaming. Una delle due è l'«attiva» (stabile), l'altra la «nuova».
+// (routing.ts) e la inoltra con node:http, in streaming. Una delle due è l'«attiva» (stabile), l'altra la «nuova».
 // La pagina Impostazioni → Versioni parla con `/api/rilascio`, che risponde lo smistatore stesso (le due versioni non lo vedono).
 // Per lanciare una sola versione, come prima, resta `node server/index.ts` (`npm run server`).
 
@@ -15,7 +15,7 @@ import { HttpError, cookies, readJson, sendJson } from './http.ts'
 import {
   RILASCIO_INIZIALE, SLOTS, altro, nuovoDi, parseRilascio, parseUtenti, percentualeOk, slotPer, vaAlNuovo,
   type Persona, type Rilascio, type Slot,
-} from './instrada.ts'
+} from './routing.ts'
 import { HEARD_FROM } from '../common/onboarding.ts'
 import { DEVICE_USER_SQL, SESSION_USER_SQL, hash } from './store.ts'
 

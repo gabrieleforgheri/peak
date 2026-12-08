@@ -1,4 +1,4 @@
-// «Blu e verde»: chi va a quale versione. Funzioni pure, senza disco né rete: le usa lo smistatore (smistatore.ts).
+// «Blu e verde»: chi va a quale versione. Funzioni pure, senza disco né rete: le usa lo smistatore (switchboard.ts).
 // Un utente è sempre sulla stessa versione a parità di stato: o è nell'elenco per nome, o il suo «secchio»
 // (hash stabile dell'id, 0-99) è sotto la percentuale. Alzare la percentuale aggiunge persone, non ne sposta mai indietro.
 
