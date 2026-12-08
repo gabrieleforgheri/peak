@@ -18,6 +18,8 @@ Piano: `HEVY.md` (le caselle non sono ancora spuntate: vale questa tabella). Cod
 
 - Formato di sync per campo (`FIELD_FORMATO`, web 3, iPhone 2): l'iPhone passa a 3 solo quando `SyncDocs` gestisce `photos`, `visibility`, `paused`, `pausedAt`, `unit`, `equipment`.
 - Blu e verde: ramo `feature/blu-verde` (da `main`, gia' unito anche qui), non rilasciato. Prima del primo rilascio: controllare il comando di avvio dell'egg Pelican (deve essere `npm start`), impostare `PEAK_ADMIN`, `git` nel container. Avvisi social per processo: con due versioni un proprietario puo' ricevere due avvisi in una raffica.
+- **Ripresa (messo in pausa l'8 dicembre, Mac da spegnere).** I tre lavori successivi erano appena partiti e non avevano scritto nulla: worktree tolti. Da rilanciare, uno per worktree nuovo, con le istruzioni comuni in `~/.claude/projects/-Users-gab-Developer-massimali/handoff/wave2-common.md` (regole della casa in `regole-comuni.md` nella stessa cartella: aggiornare il percorso nel file, che punta ancora a /private/tmp): (1) web 7.1 pagina di salvataggio, 7.2, 6.8, 4.2-4.4; (2) web pagine amici 9.1-9.7 sopra l'API gia' pronta; (3) iPhone 1.10, 1.11, 1.14, 1.15, 1.17, 1.18 piu' i campi del formato 3 in `SyncDocs` e backup, poi `PeakAPI.formato = 3`. I worktree vecchi rimasti in `.claude/worktrees/` sono gia' tutti uniti: si possono togliere.
+- Non salvati nel checkout principale (della sessione precedente, non toccati): `README.md` modificato e i README nuovi delle cartelle `Peak/`, `PeakWatch/`, `scripts/` ecc.
 - Anteprima locale: vite :5173 (PEAK=http://127.0.0.1:3416), server :3416 con `DATA_DIR` nello scratchpad, utente `dev` da `/auth/dev`.
 
 ---
