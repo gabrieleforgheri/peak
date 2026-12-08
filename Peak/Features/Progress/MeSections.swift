@@ -16,9 +16,6 @@ struct HomeStats {
     let bestOneRm: Double
     /// Serie di lavoro per giorno (inizio giornata → serie).
     let perDay: [Date: Int]
-    /// Volume delle ultime 12 settimane, dalla più vecchia; anche le vuote.
-    let weeks: [(start: Date, volume: Double)]
-    let groups: [Stats.GroupVolume]
     let last98Days: Int
 
     /// `goal`: l'obiettivo scelto (0 = non ancora: si propone quello che fai di solito).
@@ -44,16 +41,6 @@ struct HomeStats {
         var days: [Date: Int] = [:]
         for w in done { days[cal.startOfDay(for: w.date), default: 0] += w.workingSetCount }
         perDay = days
-        // L'inizio settimana di ogni allenamento si calcola una volta sola (il Calendar è lento).
-        var volumeByWeek: [Date: Double] = [:]
-        for w in done {
-            if let start = cal.dateInterval(of: .weekOfYear, for: w.date)?.start { volumeByWeek[start, default: 0] += w.totalVolume }
-        }
-        weeks = (0..<12).map { i in
-            let start = cal.date(byAdding: .weekOfYear, value: -(11 - i), to: weekStart) ?? weekStart
-            return (start, volumeByWeek[start] ?? 0)
-        }
-        groups = Stats.volumeByGroup(workouts: done, days: 30, now: now)
         last98Days = done.filter { $0.date >= now.addingTimeInterval(-98 * 86_400) }.count
     }
 }
@@ -153,90 +140,6 @@ struct HeatmapCard: View {
                 Text(count == 1 ? "1 allenamento in 14 settimane" : "\(count) allenamenti in 14 settimane")
                     .font(Theme.rounded(12, .medium)).foregroundStyle(Theme.textSecondary)
             }
-        }
-    }
-}
-
-struct WeeklyBarsCard: View {
-    @Environment(AppSettings.self) private var settings
-    let weeks: [(start: Date, volume: Double)]
-
-    var body: some View {
-        let top = max(1, weeks.map(\.volume).max() ?? 1)
-        GlassCard {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
-                        let now = i == weeks.count - 1
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(w.volume == 0 ? AnyShapeStyle(Color.white.opacity(0.07)) : AnyShapeStyle(LinearGradient(
-                                colors: [settings.accentColor.opacity(now ? 0.5 : 0.25), settings.accentColor.opacity(now ? 1 : 0.7)], startPoint: .bottom, endPoint: .top)))
-                            .frame(height: max(4, CGFloat(w.volume / top) * 100))
-                            .shadow(color: now ? settings.accentColor.opacity(0.45) : .clear, radius: 8)
-                            .growUp(i)
-                    }
-                }
-                .frame(height: 110, alignment: .bottom)
-                // asse delle settimane: il giorno in cui inizia la settimana, una barra su due
-                HStack(spacing: 6) {
-                    ForEach(Array(weeks.enumerated()), id: \.offset) { i, w in
-                        Text(i % 2 == (weeks.count - 1) % 2 ? Fmt.shortDate(w.start) : "")
-                            .font(Theme.rounded(8, .medium)).foregroundStyle(Theme.textTertiary)
-                            .lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
-                    }
-                }
-                HStack {
-                    Text("1 barra = 1 settimana").foregroundStyle(Theme.textTertiary)
-                    Spacer()
-                    Text("questa settimana: \(Fmt.volume(weeks.last?.volume ?? 0, unit: settings.unit))").foregroundStyle(Theme.textSecondary)
-                }
-                .font(Theme.rounded(11, .medium))
-            }
-        }
-    }
-}
-
-struct WorkDonutCard: View {
-    @Environment(AppSettings.self) private var settings
-    let groups: [Stats.GroupVolume]
-    @State private var sweep: CGFloat = 0
-
-    var body: some View {
-        let total = max(1, groups.reduce(0) { $0 + $1.volume })
-        GlassCard {
-            HStack(spacing: 18) {
-                ZStack {
-                    Circle().stroke(Color.white.opacity(0.06), lineWidth: 14)
-                    ForEach(Array(slices(total).enumerated()), id: \.offset) { _, s in
-                        Circle().trim(from: s.from, to: s.to).stroke(s.color, style: StrokeStyle(lineWidth: 14, lineCap: .butt)).rotationEffect(.degrees(-90))
-                    }
-                    // la maschera ad anello scopre le fette da ore 12 in senso orario
-                    .mask { Circle().trim(from: 0, to: sweep).stroke(lineWidth: 40).rotationEffect(.degrees(-90)) }
-                    Text(Fmt.volume(total, unit: settings.unit)).font(Theme.rounded(15, .heavy))
-                }
-                .frame(width: 128, height: 128)
-                .drawProgress($sweep)
-                VStack(spacing: 8) {
-                    ForEach(groups) { g in
-                        HStack {
-                            Circle().fill(g.group.tint).frame(width: 10, height: 10)
-                            Text(g.group.title).font(Theme.rounded(13, .medium))
-                            Spacer()
-                            Text("\(Int((g.volume / total * 100).rounded()))%").font(Theme.rounded(13, .bold))
-                        }
-                    }
-                    Text("Ultimi 30 giorni").font(Theme.rounded(10, .medium)).foregroundStyle(Theme.textTertiary).frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-        }
-    }
-
-    private func slices(_ total: Double) -> [(from: CGFloat, to: CGFloat, color: Color)] {
-        var at = 0.0
-        return groups.map { g in
-            let from = at
-            at += g.volume / total
-            return (CGFloat(from), CGFloat(max(from, at - 0.006)), g.group.tint)
         }
     }
 }

@@ -4,11 +4,13 @@ import SwiftData
 /// Impostazioni → Generale: lingua, unità, colore e suoni.
 struct GeneralSettingsView: View {
     @Environment(AppSettings.self) private var settings
+    @State private var showingProfile = false
 
     var body: some View {
         SettingsPage {
             languageCard
             unitCard
+            calendarCard
             accentCard
             soundsCard
             GlassCard {
@@ -66,6 +68,32 @@ struct GeneralSettingsView: View {
                     .foregroundStyle(Theme.textTertiary)
             }
         }
+    }
+
+    /// Primo giorno della settimana (HEVY 4.5, solo per il calendario) e dati per il livello di forza (2.6, privati).
+    var calendarCard: some View {
+        @Bindable var settings = settings
+        return GlassCard {
+            VStack(alignment: .leading, spacing: Theme.Space.m) {
+                SectionHeader(title: "Primo giorno della settimana")
+                Picker("Primo giorno della settimana", selection: $settings.weekStart) {
+                    Text("Lunedì").tag(Statistics.WeekStart.mon)
+                    Text("Domenica").tag(Statistics.WeekStart.sun)
+                    Text("Sabato").tag(Statistics.WeekStart.sat)
+                }
+                .pickerStyle(.segmented)
+                Text("Vale solo per il calendario: serie di settimane, obiettivo e statistiche partono sempre da lunedì.")
+                    .font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
+                Button { showingProfile = true } label: {
+                    Label("Sesso e anno di nascita", systemImage: "person.text.rectangle")
+                        .font(Theme.Text.subhead)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(settings.accentColor)
+            }
+        }
+        .sheet(isPresented: $showingProfile) { BodyProfileSheet() }
     }
 
     var soundsCard: some View {

@@ -17,6 +17,12 @@ enum Statistics {
         return String(format: "%04d-%02d-%02d", c.year ?? 1970, c.month ?? 1, c.day ?? 1)
     }
 
+    /// Il giorno 'AAAA-MM-GG' come istante: la mezzanotte (all'ora locale) di quel giorno; per i grafici e le etichette.
+    static func localDate(_ day: String, calendar: Calendar = .current) -> Date {
+        let p = parts(day)
+        return calendar.date(from: DateComponents(year: p.y, month: p.m, day: p.d)) ?? Date(timeIntervalSince1970: 0)
+    }
+
     private static func parts(_ day: String) -> (y: Int, m: Int, d: Int) {
         let p = day.split(separator: "-").map { Int($0) ?? 0 }
         return (p.count > 0 ? p[0] : 1970, p.count > 1 ? p[1] : 1, p.count > 2 ? p[2] : 1)

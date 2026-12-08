@@ -39,6 +39,18 @@ enum Theme {
     static let silver = Color(hex: 0xDFE4EC)
     static let gold = Color(hex: 0xFFD45E)
 
+    /// Tavolozza categorica dei grafici a più serie: sedici tinte, una per muscolo, nell'ordine di `MuscleId.allCases`
+    /// (come `--cat-1` ... `--cat-16` di web/src/app.css: stessi valori).
+    static let categorical: [Color] = [
+        Color(hex: 0xFF7A6B), Color(hex: 0xFFD062), Color(hex: 0x6CC4FF), Color(hex: 0xA4E66F),
+        Color(hex: 0xD6A0FF), Color(hex: 0x7FEFDC), Color(hex: 0xFF9F43), Color(hex: 0xFF6FB5),
+        Color(hex: 0x4F8DFF), Color(hex: 0xC8E34A), Color(hex: 0x35D6A0), Color(hex: 0xBE966E),
+        Color(hex: 0x8A8CFF), Color(hex: 0xFF5D8F), Color(hex: 0xE0E0E0), Color(hex: 0x9BE7FF),
+    ]
+    /// La fascia consigliata dei grafici: il verde positivo, pieno di dentro e più forte sul bordo (`--band`, `--band-edge`).
+    static let band = positive.opacity(0.14)
+    static let bandEdge = positive.opacity(0.45)
+
     // Geometria
     static let radius: CGFloat = 20
     static let radiusSmall: CGFloat = 14

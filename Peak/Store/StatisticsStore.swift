@@ -13,6 +13,8 @@ final class StatisticsStore {
 
     /// Dal più recente. Vuoto finché il primo calcolo non è finito (o se non c'è nessun allenamento concluso).
     private(set) var digests: [Statistics.Digest] = []
+    /// Sale a ogni ricalcolo: le viste lo usano come chiave dei loro calcoli (`.task(id:)`).
+    private(set) var generation = 0
 
     @ObservationIgnored private var container: ModelContainer?
     @ObservationIgnored private var observer: NSObjectProtocol?
@@ -42,7 +44,7 @@ final class StatisticsStore {
         running?.cancel()
         running = Task {
             let result = await Task.detached(priority: .utility) { Self.compute(container) }.value
-            if !Task.isCancelled { digests = result }
+            if !Task.isCancelled { digests = result; generation += 1 }
         }
     }
 
