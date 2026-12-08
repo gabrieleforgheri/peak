@@ -16,7 +16,7 @@
 	import Me from './pages/Me.svelte'
 	import Statistics from './pages/Statistics.svelte'
 	import Calendar from './pages/Calendar.svelte'
-	import Measures from './pages/Measures.svelte'
+	import Measurements from './pages/Measurements.svelte'
 	import Friends from './pages/Friends.svelte'
 	import FriendProfile from './pages/FriendProfile.svelte'
 	import Invite from './pages/Invite.svelte'
@@ -83,7 +83,7 @@
 			{:else if tab === 'me'}
 				{#if route.parts[1] === 'statistiche'}<Statistics />
 				{:else if route.parts[1] === 'calendario'}<Calendar />
-				{:else if route.parts[1] === 'misure'}<Measures />
+				{:else if route.parts[1] === 'misure'}<Measurements />
 				{:else}<Me />{/if}
 			{:else if tab === 'amici'}
 				{#if route.parts[1]}<FriendProfile id={route.parts[1]} />{:else}<Friends />{/if}

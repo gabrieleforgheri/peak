@@ -3,8 +3,9 @@
 	import { inview } from '../lib/fx.ts'
 
 	/** Un punto per misurazione, a passo fisso: saltare due settimane non disegna una riga piatta (come l'app iPhone). */
-	let { points, domain, accent = 'var(--accent)', height = 160 }: {
-		points: { y: number; label: string; faded?: boolean }[]; domain: [number, number]; accent?: string; height?: number
+	/** `trend`: una seconda linea (la media settimanale), un valore per punto, stesso asse. */
+	let { points, domain, accent = 'var(--accent)', height = 160, trend, label }: {
+		points: { y: number; label: string; faded?: boolean }[]; domain: [number, number]; accent?: string; height?: number; trend?: number[]; label?: string
 	} = $props()
 
 	const padL = 8, padR = 8, padT = 10, padB = 22
@@ -14,14 +15,16 @@
 	const x = (i: number) => padL + (points.length < 2 ? (W - padL - padR) / 2 : (i * (W - padL - padR)) / (points.length - 1))
 	const y = (v: number) => padT + (1 - (v - domain[0]) / Math.max(0.0001, domain[1] - domain[0])) * (height - padT - padB)
 	const path = $derived(points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(p.y).toFixed(1)}`).join(' '))
+	const trendPath = $derived(trend && trend.length === points.length ? trend.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join(' ') : '')
 	const ticks = $derived(tickIndices(points.length, 4))
 </script>
 
 <div bind:clientWidth={box} use:inview>
-<svg class="chart" viewBox="0 0 {W} {height}" role="img">
+<svg class="chart" viewBox="0 0 {W} {height}" role="img" aria-label={label}>
 	{#each [0, 0.5, 1] as g}
 		<line x1={padL} x2={W - padR} y1={padT + g * (height - padT - padB)} y2={padT + g * (height - padT - padB)} stroke="var(--stroke)" stroke-width="1" />
 	{/each}
+	{#if trendPath}<path d={trendPath} fill="none" stroke="var(--text)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" stroke-linecap="round" opacity="0.75" />{/if}
 	<path class="line" d={path} pathLength="1" fill="none" stroke={accent} stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
 	<g class="dots">
 	{#each points as p, i}

@@ -1,7 +1,8 @@
 // Sincronizzazione: prima le foto in coda, poi i documenti modificati, poi la pull. Mai due giri insieme.
 // Se non c'è rete o la sessione è scaduta la coda resta com'è e si riprova al prossimo segnale.
 
-import type { Kind } from '@common/docs.ts'
+import type { Kind, MeasurementDoc } from '@common/docs.ts'
+import { forWire, keepLocalPhoto } from '@common/measurements.ts'
 import * as idb from './idb.ts'
 import { S, applyRemote, countDirty, getModel, load, onWrite, put, rows, wipeLocal } from './store.svelte.ts'
 import { loadCatalog } from './catalog.ts'
@@ -10,6 +11,8 @@ import { lang } from './i18n.ts'
 const PUSH_BATCH = 500
 /** Dice al server che questo client conosce i campi della fase 0 (serie previste, tipo di serie, misura...): ciò che manca è il valore di base, non «non so». */
 const FORMATO = 2
+/** Con `formato` mancante o < 2 il server non mandava le misure e il cursore le ha saltate: una lettura da 0, una volta sola. */
+let fullPull = false
 let running: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 let cursor = 0
@@ -24,36 +27,67 @@ async function api(path: string, init?: RequestInit): Promise<Response> {
 	return res
 }
 
-async function uploadPhotos() {
+const photosOnAccount = (): boolean => getModel().settings.photosOnAccount === true
+
+/**
+ * Carica le foto in coda. Quelle dei progressi (`progress`) solo con l'opzione accesa; se il server dice «troppe foto» restano
+ * da caricare (si riprova al giro dopo, quando ne togli qualcuna) e `S.photosFull` lo fa vedere. Ritorna gli sha dei progressi saliti ora.
+ */
+async function uploadPhotos(): Promise<string[]> {
+	const up: string[] = []
+	let full = false
 	for (const p of await idb.allPhotos()) {
-		if (p.uploaded || p.failed) continue
+		if (p.uploaded || p.failed || (p.progress && !photosOnAccount())) continue
 		const res = await api(`/api/foto/${p.sha}`, { method: 'PUT', body: p.blob, headers: { 'content-type': 'image/jpeg' } })
-		if (res.ok) await idb.putPhoto({ ...p, uploaded: true })
+		if (res.ok) { await idb.putPhoto({ ...p, uploaded: true }); if (p.progress) up.push(p.sha) }
+		else if (res.status === 409 && p.progress) full = true
 		else if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error(`foto ${res.status}`)
 		else { console.warn('foto rifiutata dal server', p.sha, res.status); await idb.putPhoto({ ...p, failed: true }) }
 	}
+	S.photosFull = full
+	return up
 }
 
-/** Scarica le foto richiamate dagli esercizi e non ancora sul dispositivo. */
+/** Scarica le foto richiamate dagli esercizi e dalle misure e non ancora sul dispositivo. */
 async function downloadPhotos() {
 	const have = new Set((await idb.allPhotos()).map((p) => p.sha))
 	for (const r of rows.values()) {
 		const sha = (r.data as { photo?: string } | null)?.photo
-		if (r.kind !== 'exercise' || r.deleted || !sha || have.has(sha)) continue
+		if ((r.kind !== 'exercise' && r.kind !== 'measurement') || r.deleted || !sha || have.has(sha)) continue
 		have.add(sha)
 		const res = await api(`/api/foto/${sha}`)
-		if (res.ok) await idb.putPhoto({ sha, blob: await res.blob(), uploaded: true })
+		if (res.ok) await idb.putPhoto({ sha, blob: await res.blob(), uploaded: true, ...(r.kind === 'measurement' ? { progress: true } : {}) })
 	}
+}
+
+/** `onAccount(sha)`: la foto non e' una foto dei progressi che resta solo su questo dispositivo. */
+async function onAccountFn(): Promise<(sha: string) => boolean> {
+	const mine = new Set((await idb.allPhotos()).filter((p) => p.progress && !p.uploaded).map((p) => p.sha))
+	return (sha) => !mine.has(sha)
+}
+
+/** Le voci delle misure rimesse sporche perche' la loro foto e' appena salita sull'account: ora il documento deve portarla. */
+function resendWithPhoto(shas: string[]) {
+	const set = new Set(shas)
+	for (const r of [...rows.values()]) if (r.kind === 'measurement' && !r.deleted && !r.dirty && set.has((r.data as MeasurementDoc).photo ?? '')) put('measurement', r.uuid, r.data as MeasurementDoc)
+}
+
+/** Una voce delle misure che arriva dal server senza foto non cancella il legame con la foto che resta solo qui. */
+function keepPhotos(docs: Wire[], onAccount: (sha: string) => boolean): Wire[] {
+	return docs.map((d) => d.kind === 'measurement' && !d.deleted && d.data
+		? { ...d, data: keepLocalPhoto(d.data as MeasurementDoc, rows.get(`${d.kind}:${d.uuid}`)?.data as MeasurementDoc | null | undefined, onAccount) }
+		: d)
 }
 
 /** Documenti che il server ha scartato, con la `m` che ha rifiutato: restano sporchi (non si perdono) ma non si rimandano finché non cambiano. */
 const rejected = new Map<string, number>()
 
 async function push() {
+	const onAccount = await onAccountFn()
 	const dirty = [...rows.values()].filter((r) => r.dirty && rejected.get(r.key) !== r.m)
 	for (let i = 0; i < dirty.length; i += PUSH_BATCH) {
 		const chunk = dirty.slice(i, i + PUSH_BATCH)
-		const body: Wire[] = chunk.map((r) => ({ kind: r.kind, uuid: r.uuid, data: r.data, m: r.m, deleted: r.deleted }))
+		const body: Wire[] = chunk.map((r) => ({ kind: r.kind, uuid: r.uuid, data: r.kind === 'measurement' && r.data ? forWire(r.data as MeasurementDoc, onAccount) : r.data, m: r.m, deleted: r.deleted }))
 		const res = await api('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: body, formato: FORMATO }) })
 		if (!res.ok) throw new Error(`push ${res.status}`)
 		const out = (await res.json()) as { rifiutati: Wire[]; scartati: { kind: string; uuid: string; errore: string }[] }
@@ -76,17 +110,19 @@ async function push() {
 		}
 		if (cleaned.length) await idb.writeRows(cleaned)
 		// perso contro una versione più nuova: il server ci rimanda la sua
-		if (out.rifiutati.length) applyRemote(out.rifiutati, true)
+		if (out.rifiutati.length) applyRemote(keepPhotos(out.rifiutati, onAccount), true)
 	}
 }
 
 async function pull() {
-	const res = await api(`/api/sync?dopo=${cursor}`)
+	const res = await api(`/api/sync?dopo=${fullPull ? 0 : cursor}&formato=${FORMATO}`)
 	if (!res.ok) throw new Error(`pull ${res.status}`)
 	const out = (await res.json()) as { rev: number; docs: Wire[] }
-	applyRemote(out.docs)
+	applyRemote(keepPhotos(out.docs, await onAccountFn()))
 	cursor = out.rev
 	await idb.setMeta('cursor', cursor)
+	await idb.setMeta('formato', FORMATO)
+	fullPull = false
 	S.synced = true
 	await idb.setMeta('synced', true)
 }
@@ -103,7 +139,7 @@ export function syncNow(): Promise<void> {
 	S.syncing = true
 	running = (async () => {
 		try {
-			await uploadPhotos()
+			resendWithPhoto(await uploadPhotos())
 			await push()
 			await pull()
 			await downloadPhotos()
@@ -136,6 +172,7 @@ export async function resync() {
 	await wipeLocal()
 	cursor = 0
 	await idb.setMeta('cursor', 0)
+	fullPull = false
 	await syncNow()
 }
 
@@ -269,6 +306,7 @@ export async function boot() {
 	if (!sub) { S.error = 'offline'; S.ready = true; return }
 	await load(sub)
 	cursor = (await idb.getMeta<number>('cursor')) ?? 0
+	fullPull = cursor > 0 && ((await idb.getMeta<number>('formato')) ?? 0) < FORMATO
 	S.synced = (await idb.getMeta<boolean>('synced')) ?? (import.meta.env.DEV ? true : false)
 	S.ready = true
 

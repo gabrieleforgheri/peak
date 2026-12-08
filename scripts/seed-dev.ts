@@ -77,6 +77,12 @@ function seed(sub: string, username: string, name: string, scale: number, days: 
     }
   }
   for (let week = 0; week <= 8; week++) put('bodyweight', uuid(), { date: iso(monday - (8 - week) * 7 * DAY + 7.5 * 3600_000), weight: Math.round((75.0 - week * 0.3) * scale * 10) / 10, fromHealth: false })
+  // misure ogni quattro settimane (senza foto: restano sul dispositivo)
+  for (const week of [0, 4, 8]) put('measurement', uuid(), {
+    date: iso(monday - (8 - week) * 7 * DAY + 8 * 3600_000), bodyFat: Math.round((19 - week * 0.2) * 10) / 10,
+    waist: Math.round((86 - week * 0.5) * scale * 10) / 10, chest: Math.round((101 + week * 0.25) * scale * 10) / 10,
+    bicepsL: Math.round((34 + week * 0.1) * scale * 10) / 10, bicepsR: Math.round((34.5 + week * 0.1) * scale * 10) / 10,
+  })
   const r = store.push(user.id, docs)
   if (r.scartati.length) console.warn(`${username}: scartati`, r.scartati)
   return user

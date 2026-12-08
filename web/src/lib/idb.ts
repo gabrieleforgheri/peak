@@ -3,8 +3,11 @@
 import type { Kind } from '@common/docs.ts'
 
 export interface Row { key: string; kind: Kind; uuid: string; data: unknown; m: number; deleted: boolean; dirty: boolean }
-/** `failed`: il server l'ha rifiutata in modo definitivo (troppe foto, file non valido): non si riprova a ogni giro. */
-export interface PhotoRow { sha: string; blob: Blob; uploaded: boolean; failed?: boolean }
+/**
+ * `failed`: il server l'ha rifiutata in modo definitivo (file non valido): non si riprova a ogni giro.
+ * `progress`: foto dei progressi, privata: sale sull'account solo con l'opzione `photosOnAccount`. `uploaded: false` + `progress` = resta qui.
+ */
+export interface PhotoRow { sha: string; blob: Blob; uploaded: boolean; failed?: boolean; progress?: boolean }
 
 let db: IDBDatabase | null = null
 
@@ -54,5 +57,10 @@ export const allPhotos = (): Promise<PhotoRow[]> => wrap(tx('photos').objectStor
 export async function putPhoto(row: PhotoRow): Promise<void> {
 	const t = tx('photos', 'readwrite')
 	t.objectStore('photos').put(row)
+	await done(t)
+}
+export async function deletePhoto(sha: string): Promise<void> {
+	const t = tx('photos', 'readwrite')
+	t.objectStore('photos').delete(sha)
 	await done(t)
 }

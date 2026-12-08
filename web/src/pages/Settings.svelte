@@ -10,6 +10,7 @@
 	import { S, getModel } from '../lib/store.svelte.ts'
 	import { disablePush, enablePush, pushState, type PushState } from '../lib/push.ts'
 	import { call, resync, syncNow } from '../lib/sync.ts'
+	import { deviceOnlyPhotos, dropProgressPhotos } from '../lib/progress.ts'
 	import { toast } from '../lib/toast.svelte.ts'
 	import { stagger } from '../lib/fx.ts'
 	import Icon from '../components/Icon.svelte'
@@ -74,6 +75,7 @@
 		if (!importing) return
 		if (m.workouts.some((w) => w.isActive)) { toast(t('Termina l\'allenamento in corso prima di importare.')); return }
 		if (mode === 'sostituisci' && !confirm(t('Sostituire tutto? Cancella i dati su yrb4g.com e su ogni dispositivo collegato.'))) return
+		if (mode === 'sostituisci' && !(await confirmPhotosLost())) return
 		busy = true
 		try {
 			await syncNow()
@@ -99,10 +101,20 @@
 	}
 
 	// ---- dati ----
-	function erase() {
+	/** Le foto dei progressi che non sono sull'account stanno solo qui: uscire o cancellare i dati locali le perde. */
+	async function confirmPhotosLost(): Promise<boolean> {
+		const n = await deviceOnlyPhotos()
+		return n === 0 || confirm(tn(n, 'Una foto dei progressi è solo su questo dispositivo e andrà persa. Continuare?', '{0} foto dei progressi sono solo su questo dispositivo e andranno perse. Continuare?'))
+	}
+	async function erase() {
 		if (!confirm(t('Cancellare tutti i dati? Spariscono anche da yrb4g.com e da ogni dispositivo collegato. Il backup che hai esportato resta.'))) return
+		if (!(await confirmPhotosLost())) return
 		eraseAll()
+		void dropProgressPhotos()
 		void syncNow()
+	}
+	async function logout() {
+		if (await confirmPhotosLost()) location.href = '/auth/logout'
 	}
 	async function revoke(id: number) {
 		if (!confirm(t('Scollegare questo dispositivo?'))) return
@@ -153,6 +165,8 @@
 	{#if cat.id === 'generale'}
 	<div class="card stack">
 		<div class="seg"><button class:on={s.unit === 'kg'} onclick={() => changeUnit('kg')}>kg</button><button class:on={s.unit === 'lb'} onclick={() => changeUnit('lb')}>lb</button></div>
+		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Unità delle lunghezze')}</span>
+			<div class="seg" role="group" aria-label={t('Unità delle lunghezze')}><button class:on={s.lengthUnit === 'cm'} onclick={() => setSetting('lengthUnit', 'cm')}>cm</button><button class:on={s.lengthUnit === 'in'} onclick={() => setSetting('lengthUnit', 'in')}>in</button></div></div>
 		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Lingua')}</span>
 			<div class="seg"><button class:on={lang === 'it'} onclick={() => { setSetting('language', 'it'); if (lang !== 'it') setTimeout(() => applyLang('it'), 250) }}>Italiano</button><button class:on={lang === 'en'} onclick={() => { setSetting('language', 'en'); if (lang !== 'en') setTimeout(() => applyLang('en'), 250) }}>English</button></div></div>
 		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Colore')}</span>
@@ -212,7 +226,7 @@
 				{/each}
 			</div>
 		{/if}
-		<a class="btn block" href="/auth/logout">{t('Esci')}</a>
+		<button class="btn block" onclick={logout}>{t('Esci')}</button>
 	</div>
 
 	<div class="sec-title">{t('Gestione account')}</div>
