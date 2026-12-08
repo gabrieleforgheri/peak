@@ -60,15 +60,6 @@ enum SessionService {
         return Ctx(workout: workout, items: items, item: item, sets: sets, rows: SessionTable.tableRows(item, sets.map(sessionSet)))
     }
 
-    /// L'esercizio con le sue righe aggiornate: i vecchi campi seguono (`summarizeRows`), un elenco vuoto si toglie.
-    static func withRows(_ item: TemplateItem, _ rows: [PlanRow]) -> TemplateItem {
-        var copy = item
-        let t = Plan.summarizeRows(rows)
-        copy.sets = t.sets; copy.repsMin = t.repsMin; copy.repsMax = t.repsMax; copy.weight = t.weight
-        copy.rows = rows.isEmpty ? nil : rows
-        return copy
-    }
-
     private static func savePlan(_ c: Ctx, _ exercise: UUID, _ next: TemplateItem) {
         c.workout.plan = c.items.map { $0.exercise == exercise ? next : $0 }
     }
@@ -85,7 +76,7 @@ enum SessionService {
         let sets = c.sets.map(sessionSet)
         let converted = SessionTable.convertRows(c.item, sets)
         guard let k = (0..<SessionTable.maxRows).first(where: { SessionTable.virtualID($0) == rowID }), sets.count + k < converted.count else { return nil }
-        return (withRows(c.item, converted), converted[sets.count + k].id, .plan)
+        return (Plan.withRows(c.item, converted), converted[sets.count + k].id, .plan)
     }
 
     enum Change {
@@ -127,7 +118,7 @@ enum SessionService {
         guard let c = ctx(workout, exercise, known: known), let t = touch(c, rowID), let target = c.rows.first(where: { $0.id == rowID }) else { return }
         if let s = target.set, let set = c.sets.first(where: { $0.uuid == s.uuid }) { patch(set, changes) }
         if workout.isActive, t.kind == .plan, let rows = t.item.rows {
-            savePlan(c, exercise.uuid, withRows(t.item, rows.map { $0.id == t.id ? apply(changes, to: $0) : $0 }))
+            savePlan(c, exercise.uuid, Plan.withRows(t.item, rows.map { $0.id == t.id ? apply(changes, to: $0) : $0 }))
         }
         if target.set != nil, let context = workout.modelContext { RecordService.recompute(exercise, context: context) }
         save(workout)
@@ -173,7 +164,7 @@ enum SessionService {
         if cols.contains(.seconds) { written.seconds = seconds }
         if cols.contains(.distance) { written.distance = distance }
         let list = t.item.rows.map { $0.map { $0.id == t.id ? written : $0 } } ?? [written]
-        savePlan(c, exercise.uuid, withRows(t.item, list))
+        savePlan(c, exercise.uuid, Plan.withRows(t.item, list))
         let type = row.type
         let isRecord = RecordService.addSet(
             to: workout, exercise: exercise, weight: weight, reps: reps, isWarmup: type == .warmup, singleArm: arm, uuid: t.id,
@@ -210,7 +201,7 @@ enum SessionService {
         let last = base.last { $0.type != .warmup } ?? base.last
         let row = PlanRow(id: UUID(), type: .normal, weight: last?.weight, repsMin: last?.repsMin ?? 0, repsMax: last?.repsMax ?? 0,
                           seconds: last?.seconds, distance: last?.distance)
-        savePlan(c, exercise.uuid, withRows(c.item, base + [row]))
+        savePlan(c, exercise.uuid, Plan.withRows(c.item, base + [row]))
         save(workout)
         return row.id
     }
@@ -233,7 +224,7 @@ enum SessionService {
         let base = c.item.rows ?? SessionTable.convertRows(c.item, c.sets.map(sessionSet))
         let add = steps.prefix(max(0, SessionTable.maxRows - base.count)).map { PlanRow(type: .warmup, weight: $0.weight, repsMin: $0.reps, repsMax: $0.reps) }
         guard !add.isEmpty else { return 0 }
-        savePlan(c, exercise.uuid, withRows(c.item, add + base))
+        savePlan(c, exercise.uuid, Plan.withRows(c.item, add + base))
         save(workout)
         return add.count
     }
@@ -260,7 +251,7 @@ enum SessionService {
     /// Toglie la riga (e la serie, se spuntata). Un allenamento concluso non ha righe previste: si cancella solo la serie.
     static func removeRow(_ workout: Workout, _ exercise: Exercise, row rowID: UUID, known: [UUID: Exercise]) {
         guard let c = ctx(workout, exercise, known: known), let t = touch(c, rowID), let target = c.rows.first(where: { $0.id == rowID }) else { return }
-        if workout.isActive, t.kind == .plan, let rows = t.item.rows { savePlan(c, exercise.uuid, withRows(t.item, rows.filter { $0.id != t.id })) }
+        if workout.isActive, t.kind == .plan, let rows = t.item.rows { savePlan(c, exercise.uuid, Plan.withRows(t.item, rows.filter { $0.id != t.id })) }
         if let s = target.set, let set = c.sets.first(where: { $0.uuid == s.uuid }), let context = workout.modelContext {
             RecordService.delete(set, context: context)
         }
@@ -277,7 +268,7 @@ enum SessionService {
         for ex in exercises where !next.contains(where: { $0.exercise == ex.uuid }) {
             let arm = lastArm(workout, ex)
             let prev = previous(workout, ex, fromTemplate: fromTemplate).map(\.set).filter { $0.singleArm == arm }
-            next.append(withRows(Plan.blank(ex.uuid), SessionTable.prefillRows(prev)))
+            next.append(Plan.withRows(Plan.blank(ex.uuid), SessionTable.prefillRows(prev)))
             added.append(ex.uuid)
         }
         if !added.isEmpty { workout.plan = next; save(workout) }
