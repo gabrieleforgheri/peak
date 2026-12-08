@@ -84,6 +84,28 @@ struct FeedPage: Decodable {
     let next: String?
 }
 
+/// Il profilo di un amico (9.4): attività, quanto ha condiviso, le ultime 12 settimane.
+struct FriendStats: Decodable {
+    let shared: Shared
+    let weeks: [Week]
+    struct Shared: Decodable { let workouts: Int; let sets: Int; let last: Double? }
+    struct Week: Decodable { let week: String; let workouts: Double; let seconds: Double; let volume: Double }
+}
+
+/// Tu e un amico a confronto (9.5).
+struct Comparison: Decodable {
+    let with: With
+    let me: Totals
+    let friend: Totals
+    let exercises: [Common]
+    struct With: Decodable { let username: String; let name: String; let shared: Int }
+    struct Totals: Decodable { let workouts: Double; let seconds: Double; let volume: Double; let sets: Double; let groups: [String: Double] }
+    struct Side: Decodable { let oneRm: Double; let records: [Kind] }
+    struct Kind: Decodable { let kind: String; let value: Double }
+    struct Delta: Decodable { let oneRm: Double; let records: [String: Double] }
+    struct Common: Decodable { let catalog: String; let name: String; let measure: String?; let me: Side; let friend: Side; let delta: Delta }
+}
+
 extension PeakAPI {
     private func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
         do { return try JSONDecoder().decode(type, from: data) } catch { throw PeakAPIError.invalidAnswer }
@@ -113,6 +135,18 @@ extension PeakAPI {
         struct Answer: Decodable { let comment: FeedComment }
         let body = try JSONSerialization.data(withJSONObject: ["text": text])
         return try decode(Answer.self, await send(workoutPath(owner, uuid) + "/comments", method: "POST", body: body, contentType: "application/json")).comment
+    }
+
+    func friendStats(_ id: Int) async throws -> FriendStats { try decode(FriendStats.self, await send("api/friends/\(id)/profile")) }
+
+    /// Gli allenamenti condivisi di una persona, a pagine come il feed.
+    func friendWorkouts(_ id: Int, cursor: String?) async throws -> FeedPage {
+        try decode(FeedPage.self, await send("api/friends/\(id)/workouts", query: cursor.map { [URLQueryItem(name: "cursor", value: $0)] } ?? []))
+    }
+
+    /// `days` 0 = sempre.
+    func compare(_ id: Int, days: Int) async throws -> Comparison {
+        try decode(Comparison.self, await send("api/friends/\(id)/compare", query: [URLQueryItem(name: "period", value: "\(days)")]))
     }
 
     func notices() async throws -> [FeedNotice] {
