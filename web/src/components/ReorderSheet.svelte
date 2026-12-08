@@ -4,14 +4,21 @@
 	import Sheet from './Sheet.svelte'
 
 	/** Riordina gli esercizi: si trascina la maniglia, oppure si usano le frecce (da tastiera e per chi non trascina). Ogni cambio si applica subito. */
-	let { names, onorder, onclose }: { names: { id: string; name: string }[]; onorder: (order: string[]) => void; onclose: () => void } = $props()
+	let { names, fixed = [], title = t('Riordina'), onorder, onclose }: {
+		names: { id: string; name: string }[]; onorder: (order: string[]) => void; onclose: () => void
+		/** Voci che non si spostano (le intestazioni di un elenco a gruppi): niente maniglia né frecce, e nessuna sale sopra la prima. */
+		fixed?: string[]
+		title?: string
+	} = $props()
 
 	let list = $state(names.map((n) => ({ ...n })))
 	let drag = $state<{ from: number; dy: number; h: number } | null>(null)
-	const over = $derived(drag ? Math.min(list.length - 1, Math.max(0, drag.from + Math.round(drag.dy / drag.h))) : -1)
+	// con un'intestazione in cima, nessuna voce passa sopra di lei
+	const low = $derived(fixed.includes(list[0]?.id ?? '') ? 1 : 0)
+	const over = $derived(drag ? Math.min(list.length - 1, Math.max(low, drag.from + Math.round(drag.dy / drag.h))) : -1)
 
 	function put(from: number, to: number) {
-		if (from === to || to < 0 || to >= list.length) return
+		if (from === to || to < low || to >= list.length || fixed.includes(list[from]?.id ?? '')) return
 		const next = [...list]
 		next.splice(to, 0, next.splice(from, 1)[0]!)
 		list = next
@@ -27,7 +34,7 @@
 		const up = () => {
 			const d = drag
 			drag = null
-			if (d) put(d.from, Math.min(list.length - 1, Math.max(0, d.from + Math.round(d.dy / d.h))))
+			if (d) put(d.from, Math.min(list.length - 1, Math.max(low, d.from + Math.round(d.dy / d.h))))
 			window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up)
 		}
 		window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up)
@@ -41,14 +48,19 @@
 	}
 </script>
 
-<Sheet title={t('Riordina')} {onclose}>
+<Sheet {title} {onclose}>
 	<ul class="list card" style="margin:0;padding-block:var(--s-xs);list-style:none">
 		{#each list as x, k (x.id)}
-			<li class="item" class:drag={drag?.from === k} style:transform="translateY({shift(k)}px)" style:transition={drag?.from === k ? 'none' : 'transform var(--dur-2) var(--ease-out)'}>
-				<button class="grip" onpointerdown={(e) => down(e, k)} aria-label={t('Trascina per spostare')}><Icon name="list" size={20} /></button>
-				<div class="grow ellipsis" style="font-weight:600">{x.name}</div>
-				<button class="icon-btn" disabled={k === 0} onclick={() => put(k, k - 1)} aria-label={t('Su')}><Icon name="up" size={18} /></button>
-				<button class="icon-btn" disabled={k === list.length - 1} onclick={() => put(k, k + 1)} aria-label={t('Giù')}><Icon name="down" size={18} /></button>
+			{@const head = fixed.includes(x.id)}
+			<li class="item" class:drag={drag?.from === k} class:head style:transform="translateY({shift(k)}px)" style:transition={drag?.from === k ? 'none' : 'transform var(--dur-2) var(--ease-out)'}>
+				{#if head}
+					<div class="grow ellipsis sec-title" style="margin:0 var(--s-m)">{x.name}</div>
+				{:else}
+					<button class="grip" onpointerdown={(e) => down(e, k)} aria-label={t('Trascina per spostare')}><Icon name="list" size={20} /></button>
+					<div class="grow ellipsis" style="font-weight:600">{x.name}</div>
+					<button class="icon-btn" disabled={k - 1 < low} onclick={() => put(k, k - 1)} aria-label={t('Su')}><Icon name="up" size={18} /></button>
+					<button class="icon-btn" disabled={k === list.length - 1} onclick={() => put(k, k + 1)} aria-label={t('Giù')}><Icon name="down" size={18} /></button>
+				{/if}
 			</li>
 		{/each}
 	</ul>

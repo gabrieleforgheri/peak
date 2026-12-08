@@ -5,8 +5,8 @@
 
 	/** La prima cosa che vedi: una montagna e una frase che cambia. Sotto, i due numeri che contano di più.
 	 *  `roll`: la serie di settimane sale da `from` (festa dopo un allenamento arrivato dalla sincronizzazione), dopo `delay` ms. */
-	let { greeting, name, streak, weekSessions, goal, roll, onavatar, onchangegoal }: {
-		greeting: string; name: string; streak: number; weekSessions: number; goal: number; roll?: { from: number; delay: number }; onavatar: () => void; onchangegoal: () => void
+	let { greeting, name, streak, weekSessions, goal, roll, compact = false, onavatar, onchangegoal }: {
+		compact?: boolean; greeting: string; name: string; streak: number; weekSessions: number; goal: number; roll?: { from: number; delay: number }; onavatar: () => void; onchangegoal: () => void
 	} = $props()
 
 	// i segmenti dell'obiettivo si riempiono da vuoti la prima volta (uno dopo l'altro), poi seguono i dati come prima
@@ -62,7 +62,7 @@
 	})
 </script>
 
-<section class="peak">
+<section class="peak" class:compact>
 	<svg class="mount" viewBox="0 0 360 220" overflow="visible" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
 		<defs>
 			<linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(var(--accent-rgb))" stop-opacity=".38" /><stop offset="1" stop-color="rgb(var(--accent-rgb))" stop-opacity=".04" /></linearGradient>
@@ -97,6 +97,10 @@
 	.peak { position: relative; overflow: hidden; border-radius: 28px; padding: 13px 14px 12px; min-height: 224px; display: flex; flex-direction: column;
 		border: 1px solid rgba(var(--accent-rgb), .3);
 		background: radial-gradient(circle 260px at 76% 12%, rgba(var(--accent-rgb), .35), transparent 70%), linear-gradient(180deg, rgba(var(--accent-rgb), .1), rgba(10, 14, 24, .9) 70%); }
+	/* più bassa: la pagina Allenamento ha altro da mostrare sotto */
+	.peak.compact { min-height: 0; }
+	.compact .quote { display: none; }
+	.compact .goal { margin-top: var(--s-m); }
 	.mount { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 	.top { position: relative; display: flex; align-items: center; justify-content: space-between; }
 	.who { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }

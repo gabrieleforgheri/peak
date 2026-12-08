@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, joinSuperset, leaveSuperset, moveItem, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withTargets } from './plan.ts'
+import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, joinSuperset, leaveSuperset, moveItem, nextRow, placeDays, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withRows, withTargets } from './plan.ts'
 import { cleanItems } from './docs.ts'
 
 const item = (exercise: string, sets = 4) => ({ exercise, sets, repsMin: 8, repsMax: 10, weight: 60 })
@@ -111,4 +111,14 @@ test('sessionItems "done": serie fatte vincono sull\'obiettivo ma recupero, nota
   const p = { ...item('a'), rest: 0, note: 'n', superset: 2, rows: expandItem(item('a', 4)) }
   const [out] = sessionItems([p], [set('a', 70, 6)], all, 'done')
   assert.deepEqual(out, { exercise: 'a', sets: 1, repsMin: 6, repsMax: 6, weight: 70, rest: 0, note: 'n', superset: 2 })
+})
+
+test('serie previste e giorni spostati (fixture program-days.json)', () => {
+  const F = JSON.parse(readFileSync(new URL('./fixtures/program-days.json', import.meta.url), 'utf8'))
+  for (const c of F.withRows) assert.deepEqual(withRows(c.item, c.rows), c.expected, c.name)
+  for (const c of F.nextRow) assert.deepEqual(nextRow(c.rows, c.id), c.expected, c.name)
+  for (const c of F.place) {
+    const out = placeDays(c.order, c.days.map(([id, program, weekday]: [string, string, number]) => ({ id, program, weekday })), c.programs.map(([id, useDays]: [string, boolean]) => ({ id, useDays })))
+    assert.deepEqual(out.map((d) => [d.id, d.program, d.weekday, d.sortIndex]), c.expected, c.name)
+  }
 })

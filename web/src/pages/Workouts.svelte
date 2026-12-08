@@ -1,16 +1,14 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte'
-	import { flip } from 'svelte/animate'
-	import type { MuscleGroup } from '@common/docs.ts'
 	import { weekStart, weeklyGoal, weeklyStreak, type StatWorkout } from '@common/stats.ts'
-	import { deleteWorkout, setActiveProgram, startWorkout } from '../lib/actions.ts'
+	import { deleteWorkout, duplicateProgram, duplicateTemplate, moveTemplate, placeTemplates, setActiveProgram, startWorkout } from '../lib/actions.ts'
 	import { activeProgram, daysOf, todayDay } from '../lib/derive.ts'
-	import { GROUP_NAMES, V, duration, relDay, weekdayName, wkSeconds } from '../lib/fmt.ts'
+	import { V, relDay, weekdayName } from '../lib/fmt.ts'
 	import { t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
 	import { stopRest } from '../lib/timer.svelte.ts'
 	import { S, getModel } from '../lib/store.svelte.ts'
-	import { celebrated, confetti, move, rowIn, sequence, stagger } from '../lib/fx.ts'
+	import { celebrated, confetti, sequence, stagger } from '../lib/fx.ts'
 	import { play, playDay } from '../lib/sound.ts'
 	import type { Prg, Tpl, Wk } from '../lib/types.ts'
 	import GoalPicker from '../components/GoalPicker.svelte'
@@ -18,38 +16,45 @@
 	import ReportNotice from '../components/ReportNotice.svelte'
 	import SummitHero from '../components/SummitHero.svelte'
 	import CoachCard from '../components/CoachCard.svelte'
-	import FocusPicker from '../components/FocusPicker.svelte'
 	import Icon from '../components/Icon.svelte'
-	import MonthGroups from '../components/MonthGroups.svelte'
 	import TemplateIconView from '../components/TemplateIcon.svelte'
-	import Sheet from '../components/Sheet.svelte'
 	import ProgramEditor from '../components/ProgramEditor.svelte'
+	import ReorderSheet from '../components/ReorderSheet.svelte'
+	import Sheet from '../components/Sheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
 
 	const m = $derived(getModel())
 	const active = $derived(m.workouts.find((w) => w.isActive))
 	const prog = $derived(activeProgram(m))
-	// con giorni fissi si elencano in ordine di settimana
-	const days = $derived.by(() => { const d = daysOf(m, prog); return prog?.useDays ? [...d].sort((a, b) => (a.weekday < 0 ? 9 : a.weekday) - (b.weekday < 0 ? 9 : b.weekday)) : d })
-	let editingProg = $state<Prg | 'new' | null>(null)
 	const history = $derived(m.workouts.filter((w) => !w.isActive))
-	let starting = $state(false)
-	let menu = $state<Wk | null>(null)
-	// null = chiuso, 'new' = scheda nuova
-	let editing = $state<Tpl | 'new' | null>(null)
+	// null = chiuso, 'new' = giorno/scheda nuovi; `where`: la scheda in cui nasce un giorno nuovo
+	let editingProg = $state<Prg | 'new' | null>(null)
+	let editing = $state<{ tpl: Tpl | null; where?: string } | null>(null)
 
 	const title = (w: Wk) => w.name.trim() || relDay(w.dateMs)
 	const exCount = (w: Wk) => new Set(w.sets.map((s) => s.exercise).filter(Boolean)).size
-	const groupsOf = (w: Wk): MuscleGroup[] => {
-		const out: MuscleGroup[] = []
-		for (const s of w.sets) { const g = s.exercise ? m.exById.get(s.exercise)?.muscleGroup : undefined; if (g && !out.includes(g)) out.push(g) }
-		return out.slice(0, 4)
-	}
 
-	let pressTimer: ReturnType<typeof setTimeout> | undefined
-	let longPressed = false
-	const press = (w: Wk) => { longPressed = false; clearTimeout(pressTimer); pressTimer = setTimeout(() => { longPressed = true; menu = w }, 520) }
-	const release = () => clearTimeout(pressTimer)
+	// ---- le schede: quella in uso per prima e aperta; le altre chiuse finché non si aprono (si ricorda quali) ----
+	// senza nessuna scheda i giorni di prima (senza scheda) stanno da soli
+	const blocks = $derived<(Prg | null)[]>(m.programs.length ? [...(prog ? [prog] : []), ...m.programs.filter((p) => p.uuid !== prog?.uuid)] : daysOf(m, null).length ? [null] : [])
+	// con giorni fissi si elencano in ordine di settimana
+	const daysIn = (p: Prg | null): Tpl[] => { const d = daysOf(m, p); return p?.useDays ? [...d].sort((a, b) => (a.weekday < 0 ? 9 : a.weekday) - (b.weekday < 0 ? 9 : b.weekday)) : d }
+	const OPEN_KEY = 'peak.progOpen'
+	let openMap = $state<Record<string, boolean>>((() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY) ?? '{}') } catch { return {} } })())
+	const isOpen = (p: Prg | null) => !p || (openMap[p.uuid] ?? p.uuid === prog?.uuid)
+	function toggle(p: Prg) {
+		openMap = { ...openMap, [p.uuid]: !isOpen(p) }
+		try { localStorage.setItem(OPEN_KEY, JSON.stringify(openMap)) } catch { /* vale finché la pagina è aperta */ }
+	}
+	const lineOf = (d: Tpl) => d.items.flatMap((i) => m.exById.get(i.exercise)?.name ?? []).join(', ')
+	const startDay = (d: Tpl) => go(`allenamento/${startWorkout('', [], d)}`)
+
+	let progMenu = $state<Prg | null>(null)
+	let dayMenu = $state<Tpl | null>(null)
+	let movingDay = $state<Tpl | null>(null)
+	let reordering = $state(false)
+	// l'elenco piatto che si trascina: ogni scheda con i suoi giorni; le intestazioni non si spostano (vedi `placeDays`)
+	const flat = $derived(blocks.flatMap((p) => (p ? [{ id: p.uuid, name: p.name }, ...daysIn(p).map((d) => ({ id: d.uuid, name: d.name }))] : [])))
 
 	// ---- la montagna in cima: chi sei e come va la settimana ----
 	const hour = new Date().getHours()
@@ -57,6 +62,8 @@
 	const first = $derived((S.user?.nome ?? '').split(' ')[0] || S.user?.username || '')
 	let choosing = $state(false)
 	const today = $derived(todayDay(m))
+	// il tutorial punta al primo giorno visibile (un allenamento da un giorno ha già gli esercizi su cui aggiungere la serie); senza giorni, a «Avvia allenamento vuoto»
+	const tourDay = $derived(today || !blocks.length || !isOpen(blocks[0]!) ? '' : (daysIn(blocks[0]!)[0]?.uuid ?? ''))
 	const stat = $derived<StatWorkout[]>(history.map((w) => ({ date: w.dateMs, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) })))
 	const streak = $derived(weeklyStreak(stat))
 	const weekCount = $derived(history.filter((w) => w.dateMs >= weekStart(Date.now())).length)
@@ -99,9 +106,9 @@
 
 <main class="screen page split" use:stagger>
 
-	<!-- a schermo largo: a sinistra cosa fare adesso e la scheda, a destra lo storico -->
+	<!-- a schermo largo: a sinistra la montagna e cosa fare adesso, a destra le schede -->
 	<div class="blk">
-		<div bind:this={heroBox}><SummitHero {greeting} name={first || 'Peak'} {streak} weekSessions={shown ?? weekCount} goal={goalN} {roll} onchangegoal={() => (choosing = true)} onavatar={() => go('me')} /></div>
+		<div bind:this={heroBox}><SummitHero compact {greeting} name={first || 'Peak'} {streak} weekSessions={shown ?? weekCount} goal={goalN} {roll} onchangegoal={() => (choosing = true)} onavatar={() => go('me')} /></div>
 		<InstallBanner />
 		<ReportNotice />
 		{#if choosing}<GoalPicker current={m.settings.weeklyGoal} suggested={weeklyGoal(stat)} onclose={() => (choosing = false)} />{/if}
@@ -115,78 +122,104 @@
 				<!-- per buttare una sessione lasciata aperta senza doverci entrare -->
 				<button class="btn danger block" style="margin-top:8px" onclick={() => { if (confirm(t('Eliminare questo allenamento e le sue serie?'))) { stopRest(); deleteWorkout(active.uuid) } }}><Icon name="trash" size={18} />{t('Elimina')}</button>
 			</div>
-		{:else if today}
-			<button class="next" onclick={() => go(`allenamento/${startWorkout('', [], today)}`)} data-tour="start">
-				<span class="ni"><TemplateIconView icon={today.icon} name={today.name} size={26} /></span>
-				<span class="nt"><b>{t('Avvia {0}', today.name)}</b><span class="small muted">{tn(today.items.filter((i) => m.exById.has(i.exercise)).length, '1 esercizio', '{0} esercizi')}</span></span>
-				<Icon name="right" size={20} />
-			</button>
-			<button class="link small pick" onclick={() => (starting = true)}>{t('oppure scegli tu')}</button>
 		{:else}
-			<button class="btn primary block" style="margin-top:12px" onclick={() => (starting = true)} data-tour="start"><Icon name="plus" size={20} />{t('Avvia allenamento')}</button>
+			{#if today}
+				<button class="next" onclick={() => startDay(today)} data-tour="start">
+					<span class="ni"><TemplateIconView icon={today.icon} name={today.name} size={26} /></span>
+					<span class="nt"><b>{t('Avvia {0}', today.name)}</b><span class="small muted">{tn(today.items.filter((i) => m.exById.has(i.exercise)).length, '1 esercizio', '{0} esercizi')}</span></span>
+					<Icon name="right" size={20} />
+				</button>
+			{/if}
+			<button class="btn block" class:primary={!today} style="margin-top:12px" onclick={() => go(`allenamento/${startWorkout('', [])}`)} data-tour={today || tourDay ? undefined : 'start'}><Icon name="plus" size={20} />{t('Avvia allenamento vuoto')}</button>
 		{/if}
 
-		<div class="row between sec-row"><div class="sec-title">{t('Scheda')}</div><span class="row" style="gap:var(--s-l)"><button class="link small" onclick={() => go('allenamento/esplora')}>{t('Esplora')}</button><button class="link small" onclick={() => (editingProg = 'new')}>{t('Nuova scheda')}</button></span></div>
-		{#if m.programs.length > 1}
-			<div class="chips" style="margin-bottom:10px">
-				{#each m.programs as p (p.uuid)}<button class="chip" class:on={p.uuid === prog?.uuid} onclick={() => setActiveProgram(p.uuid)}>{p.name}</button>{/each}
-			</div>
-		{/if}
-		{#if prog}<div class="row between" style="margin:0 4px 8px"><b class="ellipsis">{prog.name}</b><button class="link small" onclick={() => (editingProg = prog)}>{t('Modifica scheda')}</button></div>{/if}
-		{#if days.length === 0}
-			<div class="empty">{t('Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.')}</div>
-			<CoachCard />
-		{:else}
-			<div class="card list">
-				{#each days as tpl (tpl.uuid)}
-					<button class="item" onclick={() => (editing = tpl)} animate:flip={move()} in:rowIn>
-						<span class="ti"><TemplateIconView icon={tpl.icon} name={tpl.name} size={22} /></span>
-						<div class="grow"><b class="ellipsis" style="display:block">{tpl.name}</b><span class="small muted">{tn(tpl.items.filter((i) => m.exById.has(i.exercise)).length, '1 esercizio', '{0} esercizi')}</span></div>
-						{#if prog?.useDays}{#if tpl.weekday >= 0}<span class="badge accent">{weekdayName(tpl.weekday)}</span>{:else}<span class="small faint">{t('Nessuno')}</span>{/if}{/if}
-						<Icon name="right" size={20} />
-					</button>
-				{/each}
-			</div>
-		{/if}
-		<button class="btn block" style="margin-top:10px" onclick={() => (editing = 'new')}><Icon name="plus" size={20} />{t('Nuovo giorno')}</button>
+		<div class="row two">
+			<button class="btn grow" onclick={() => (editingProg = 'new')}>{t('Nuova scheda')}</button>
+			<button class="btn grow" onclick={() => go('allenamento/esplora')}>{t('Esplora')}</button>
+		</div>
 	</div>
 
 	<div class="blk">
-		<div class="sec-title">{t('Storico')}</div>
-		{#if history.length === 0}
-			<div class="empty">{t('Qui compariranno gli allenamenti conclusi.')}</div>
-		{:else}
-			<MonthGroups items={history} dateOf={(w) => w.dateMs} body="stack cells" count={(n) => tn(n, '1 allenamento', '{0} allenamenti')}>
-				{#snippet row(w)}
-					<button class="card" style="text-align:left;color:inherit;display:block;width:100%"
-						onclick={() => { if (!longPressed) go(`allenamento/${w.uuid}`) }} onpointerdown={() => press(w)} onpointerup={release} onpointerleave={release} onpointercancel={release}
-						oncontextmenu={(e) => { e.preventDefault(); menu = w }}>
-						<div class="row between">
-							<b class="ellipsis">{title(w)}</b>
-							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration(wkSeconds(w)) : ''}</span></span>
-						</div>
-						{#if w.note}<div class="small muted" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px">{w.note}</div>{/if}
-						<div class="row between small muted" style="margin-top:8px">
-							<span>{tn(w.workingSets, '1 serie', '{0} serie')} · {V(w.volume)}</span>
-							<span class="row" style="gap:5px">{#each groupsOf(w) as g}<span title={GROUP_NAMES[g]} style="width:10px;height:10px;border-radius:50%;background:var(--{g})"></span>{/each}</span>
-						</div>
-					</button>
-				{/snippet}
-			</MonthGroups>
+		<div class="sec-title">{t('Schede')}</div>
+		{#if blocks.length === 0}
+			<div class="empty">{t('Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.')}</div>
+			<CoachCard />
 		{/if}
+		{#each blocks as p (p?.uuid ?? '')}
+			{@const list = daysIn(p)}
+			<section class="prog">
+				{#if p}
+					<div class="phead">
+						<button class="ptoggle" onclick={() => toggle(p)} aria-expanded={isOpen(p)}>
+							<span class="chev" class:open={isOpen(p)}><Icon name="right" size={16} /></span>
+							<b class="ellipsis">{p.name}</b>
+							{#if p.uuid === prog?.uuid}<span class="badge accent">{t('In uso')}</span>{/if}
+							<span class="small muted num pcount">{tn(list.length, '1 giorno', '{0} giorni')}</span>
+						</button>
+						<button class="icon-btn" onclick={() => (progMenu = p)} aria-label={t('Altro')}><Icon name="more" /></button>
+					</div>
+				{/if}
+				{#if isOpen(p)}
+					<div class="stack days">
+						{#each list as d (d.uuid)}
+							<div class="card day">
+								<button class="dmain" onclick={() => (editing = { tpl: d })}>
+									<span class="ti"><TemplateIconView icon={d.icon} name={d.name} size={22} /></span>
+									<span class="grow dtxt">
+										<span class="row between"><b class="ellipsis">{d.name}</b>{#if p?.useDays}{#if d.weekday >= 0}<span class="badge accent">{weekdayName(d.weekday)}</span>{:else}<span class="small faint">{t('Nessuno')}</span>{/if}{/if}</span>
+										<span class="small muted line">{lineOf(d) || tn(0, '1 esercizio', '{0} esercizi')}</span>
+									</span>
+								</button>
+								<button class="btn small primary" onclick={() => startDay(d)} disabled={!!active} aria-label={t('Avvia {0}', d.name)} data-tour={tourDay && d.uuid === tourDay ? 'start' : undefined}>{t('Inizia')}</button>
+								<button class="icon-btn" onclick={() => (dayMenu = d)} aria-label={t('Altro')}><Icon name="more" /></button>
+							</div>
+						{/each}
+						{#if list.length === 0}<div class="empty">{t('Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.')}</div>{/if}
+						<button class="btn block" onclick={() => (editing = { tpl: null, where: p?.uuid })}><Icon name="plus" size={20} />{t('Nuovo giorno')}</button>
+					</div>
+				{/if}
+			</section>
+		{/each}
 	</div>
 </main>
 
 {#if editingProg}<ProgramEditor prog={editingProg === 'new' ? null : editingProg} onclose={() => (editingProg = null)} onsaved={(id) => setActiveProgram(id)} />{/if}
-{#if editing}<TemplateEditor tpl={editing === 'new' ? null : editing} onclose={() => (editing = null)} />{/if}
-{#if starting}<FocusPicker onclose={() => (starting = false)} onstart={(id) => go(`allenamento/${id}`)} />{/if}
-{#if menu}
-	<Sheet title={title(menu)} onclose={() => (menu = null)}>
+{#if editing}<TemplateEditor tpl={editing.tpl} where={editing.where} onclose={() => (editing = null)} />{/if}
+{#if progMenu}
+	{@const p = progMenu}
+	<Sheet title={p.name} onclose={() => (progMenu = null)}>
 		<div class="stack">
-			<button class="btn block" onclick={() => { go(`allenamento/${menu!.uuid}`); menu = null }}>{t('Apri')}</button>
-			<button class="btn danger block" onclick={() => { if (confirm(t('Eliminare questo allenamento e le sue serie?'))) deleteWorkout(menu!.uuid); menu = null }}><Icon name="trash" size={18} />{t('Elimina')}</button>
+			<button class="btn block" onclick={() => { editingProg = p; progMenu = null }}><Icon name="edit" size={18} />{t('Modifica scheda')}</button>
+			{#if p.uuid !== prog?.uuid}<button class="btn block" onclick={() => { setActiveProgram(p.uuid); progMenu = null }}><Icon name="check" size={18} />{t('Usa questa scheda')}</button>{/if}
+			<button class="btn block" onclick={() => { editing = { tpl: null, where: p.uuid }; progMenu = null }}><Icon name="plus" size={18} />{t('Nuovo giorno')}</button>
+			<button class="btn block" onclick={() => { duplicateProgram(p.uuid, (n) => t('{0} (copia)', n)); progMenu = null }}><Icon name="plus" size={18} />{t('Duplica scheda')}</button>
+			{#if flat.length - m.programs.length > 1 || m.programs.length > 1}<button class="btn block" onclick={() => { reordering = true; progMenu = null }}><Icon name="list" size={18} />{t('Riordina i giorni')}</button>{/if}
 		</div>
 	</Sheet>
+{/if}
+{#if dayMenu}
+	{@const d = dayMenu}
+	<Sheet title={d.name} onclose={() => (dayMenu = null)}>
+		<div class="stack">
+			<button class="btn block" onclick={() => { editing = { tpl: d }; dayMenu = null }}><Icon name="edit" size={18} />{t('Modifica')}</button>
+			<button class="btn block" onclick={() => { duplicateTemplate(d.uuid, (n) => t('{0} (copia)', n)); dayMenu = null }}><Icon name="plus" size={18} />{t('Duplica giorno')}</button>
+			{#if m.programs.length > 1}<button class="btn block" onclick={() => { movingDay = d; dayMenu = null }}><Icon name="repeat" size={18} />{t('Sposta in un\'altra scheda')}</button>{/if}
+			{#if flat.length - m.programs.length > 1}<button class="btn block" onclick={() => { reordering = true; dayMenu = null }}><Icon name="list" size={18} />{t('Riordina i giorni')}</button>{/if}
+		</div>
+	</Sheet>
+{/if}
+{#if movingDay}
+	{@const d = movingDay}
+	<Sheet title={t('Sposta in un\'altra scheda')} onclose={() => (movingDay = null)}>
+		<div class="card list">
+			{#each m.programs.filter((p) => p.uuid !== d.program) as p (p.uuid)}
+				<button class="item" onclick={() => { moveTemplate(d.uuid, p.uuid); movingDay = null }}><b class="grow ellipsis">{p.name}</b><Icon name="right" size={20} /></button>
+			{/each}
+		</div>
+	</Sheet>
+{/if}
+{#if reordering}
+	<ReorderSheet title={t('Riordina i giorni')} names={flat} fixed={m.programs.map((p) => p.uuid)} onorder={placeTemplates} onclose={() => (reordering = false)} />
 {/if}
 
 <style>
@@ -196,6 +229,20 @@
 	.next .ni { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); flex: none; }
 	.next .nt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 	.next .nt b { font-size: 16px; }
-	.pick { display: block; margin: 8px auto 0; }
+	.two { gap: var(--s-m); margin-top: var(--s-m); }
+	.prog + .prog { margin-top: var(--s-m); }
+	.phead { display: flex; align-items: center; gap: var(--s-s); }
+	.ptoggle { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: var(--s-s); border: 0; background: none; padding: 0 var(--s-xs); color: inherit; font: inherit; text-align: left; }
+	.ptoggle b { font-size: var(--fs-subhead); }
+	.pcount { margin-left: auto; flex: none; }
+	.chev { display: grid; transition: transform var(--dur-2) var(--ease-out); flex: none; color: var(--text-2); }
+	.chev.open { transform: rotate(90deg); }
+	.days { margin-top: var(--s-xs); }
+	/* ogni elemento è un controllo a sé in fila (niente livelli sovrapposti: i tocchi vanno a chi si vede) */
+	.day { display: flex; align-items: center; gap: var(--s-s); margin: 0; padding: var(--s-m); }
+	.dmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-m); border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: left; }
+	.dtxt { min-width: 0; display: flex; flex-direction: column; gap: var(--s-xs); }
+	.line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ti { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; background: rgba(var(--accent-rgb), .16); color: var(--accent); flex: none; }
+	@media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
 </style>
