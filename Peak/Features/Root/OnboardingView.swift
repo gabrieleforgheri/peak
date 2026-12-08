@@ -92,6 +92,8 @@ struct OnboardingView: View {
                 CoachQuestionsView(onBack: { coaching = false }) {
                     coaching = false
                     guided = true
+                    // i giorni li ha già scelti con l'allenatore: niente seconda domanda sull'obiettivo
+                    if settings.weeklyGoal == 0 { settings.weeklyGoal = settings.coach?.days ?? 3 }
                     next()
                 }
             }
@@ -658,7 +660,7 @@ struct OnboardingView: View {
         }
     }
 
-    private func pathOption(_ title: LocalizedStringKey, _ hint: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+    private func pathOption(_ title: String, _ hint: String, _ action: @escaping () -> Void) -> some View {
         Button { Haptics.tap(); action() } label: {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(title).font(Theme.Text.headline).foregroundStyle(Theme.textPrimary)

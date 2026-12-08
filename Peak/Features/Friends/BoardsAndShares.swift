@@ -47,7 +47,7 @@ struct LeaderboardsView: View {
         }
     }
 
-    private func empty(_ text: LocalizedStringKey) -> some View {
+    private func empty(_ text: String) -> some View {
         Text(text).mutedCaption(Theme.Text.footnote).frame(maxWidth: .infinity).padding(.top, Theme.Space.l)
     }
 

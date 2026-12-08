@@ -9,25 +9,24 @@ struct CoachCard: View {
     @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        NavigationLink { CoachView() } label: {
-            GlassCard(padding: Theme.Space.m) {
-                HStack(spacing: Theme.Space.m) {
-                    Image(systemName: "figure.strengthtraining.traditional").font(Theme.Text.title).foregroundStyle(settings.accentColor).frame(width: 36)
-                    VStack(alignment: .leading, spacing: 2) {
-                        if let c = settings.coach {
-                            Text("Il tuo allenatore").font(Theme.Text.subhead.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                            Text(verbatim: String(format: "Settimana %@, report e cambio degli esercizi".tr, "\(max(0, Coach.week(startedAt: c.startedAt) ?? 0) + 1)")).mutedCaption()
-                        } else {
-                            Text("Un programma su misura").font(Theme.Text.subhead.weight(.bold)).foregroundStyle(Theme.textPrimary)
-                            Text("Poche domande, e Peak costruisce giorni, esercizi e serie per te.").mutedCaption()
-                        }
+        // il collegamento sta dietro, nascosto: in una List un NavigationLink visibile aggiunge la sua freccia e accorcia la riga
+        GlassCard(padding: Theme.Space.m) {
+            HStack(spacing: Theme.Space.m) {
+                Image(systemName: "figure.strengthtraining.traditional").font(Theme.Text.title).foregroundStyle(settings.accentColor).frame(width: 36)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let c = settings.coach {
+                        Text("Il tuo allenatore").font(Theme.Text.subhead.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        Text(verbatim: String(format: "Settimana %@, report e cambio degli esercizi".tr, "\(max(0, Coach.week(startedAt: c.startedAt) ?? 0) + 1)")).mutedCaption()
+                    } else {
+                        Text("Un programma su misura").font(Theme.Text.subhead.weight(.bold)).foregroundStyle(Theme.textPrimary)
+                        Text("Poche domande, e Peak costruisce giorni, esercizi e serie per te.").mutedCaption()
                     }
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right").font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
                 }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
             }
         }
-        .buttonStyle(.plain)
+        .background { NavigationLink { CoachView() } label: { EmptyView() }.opacity(0) }
     }
 }
 

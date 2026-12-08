@@ -172,7 +172,7 @@
 </script>
 
 {#if coaching}
-	<CoachQuestions onback={() => (coaching = false)} ondone={() => { coaching = false; guided = true; dir = 1; step = 'friends'; movedAt = Date.now() }} />
+	<CoachQuestions onback={() => (coaching = false)} ondone={() => { coaching = false; guided = true; if (!getModel().settings.weeklyGoal) setSetting('weeklyGoal', getModel().settings.coach?.days ?? 3); dir = 1; step = 'friends'; movedAt = Date.now() }} />
 {:else}
 <main class="ob" aria-label="Peak">
 	<header class="ob-head ob-col" class:hide={step === 'welcome'}>

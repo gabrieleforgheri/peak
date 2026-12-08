@@ -24,7 +24,7 @@ private struct FeedNumbers: View {
         }
     }
 
-    private func cell(_ title: LocalizedStringKey, _ value: String) -> some View {
+    private func cell(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).mutedCaption()
             Text(verbatim: value).font(Theme.Text.subhead.weight(.bold).monospacedDigit()).foregroundStyle(Theme.textPrimary)
