@@ -55,6 +55,11 @@ enum ReadyPrograms {
     static let equipment = ["gym", "dumbbell", "bodyweight", "band"]
     static let categories = ["home", "travel", "dumbbell", "band", "bodyweight", "cardio", "gym"]
 
+    /// I programmi copiati nell'app (`common/programs.json`, risorsa del bundle).
+    static let bundled: [ReadyProgram] = Bundle.main.url(forResource: "programs", withExtension: "json")
+        .flatMap { try? Data(contentsOf: $0) }
+        .flatMap { try? JSONDecoder().decode([ReadyProgram].self, from: $0) } ?? []
+
     /// Il cardio che si fa anche senza palestra.
     static let outdoorCardio: Set<String> = ["jump-rope", "outdoor-run", "walk", "cycling"]
 

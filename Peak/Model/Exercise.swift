@@ -218,6 +218,8 @@ extension Exercise {
         let ex = Exercise(name: entry.name, muscleGroup: entry.muscleGroup, incrementStep: entry.step, notes: entry.notes.tr, sortIndex: sortIndex)
         context.insert(ex)
         ex.catalogID = entry.id
+        // il tipo di misura di partenza della voce (plank a tempo, corsa a distanza…): solo per l'esercizio nuovo
+        if let measure = entry.measure { ex.measureRaw = measure }
         ex.setLimbs(ex.limbs) // come si fa di base, dal catalogo
         ex.barWeight = Plates.defaultBar(for: entry.machineGlyph, name: entry.name, unit: unit)
         ex.plateLoaded = Plates.guessPlateLoaded(glyph: entry.machineGlyph, name: entry.name)

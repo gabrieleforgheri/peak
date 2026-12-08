@@ -15,6 +15,7 @@ struct WorkoutsListView: View {
     @State private var editingTemplate: WorkoutTemplate?
     @State private var newDayProgram: String?
     @State private var reordering = false
+    @State private var exploring = false
     @AppStorage("peak.progOpen") private var openRaw = ""
     @Query private var exercises: [Exercise]
     @State private var editingProgram: WorkoutProgram?
@@ -66,6 +67,7 @@ struct WorkoutsListView: View {
                 Section {
                     HStack(spacing: Theme.Space.m) {
                         Button("Nuova scheda") { showingNewProgram = true }.buttonStyle(SecondaryButtonStyle())
+                        Button("Esplora") { exploring = true }.buttonStyle(SecondaryButtonStyle())
                     }
                     .plainListRow()
                 }
@@ -102,6 +104,7 @@ struct WorkoutsListView: View {
             .navigationDestination(for: Workout.self) { workout in
                 WorkoutDestination(workout: workout)
             }
+            .navigationDestination(isPresented: $exploring) { ExploreView { exploring = false } }
             .navigationDestination(isPresented: Binding(get: { reportMonth != nil }, set: { if !$0 { reportMonth = nil } })) { MonthReportView(month: reportMonth) }
             .fullScreenCover(isPresented: Binding(get: { reportYear != nil }, set: { if !$0 { reportYear = nil } })) { YearReviewView(year: reportYear ?? 0) }
             .confirmationDialog("Eliminare questo allenamento e le sue serie?", isPresented: Binding(get: { workoutToDelete != nil }, set: { if !$0 { workoutToDelete = nil } }), titleVisibility: .visible) {

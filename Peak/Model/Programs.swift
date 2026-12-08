@@ -169,6 +169,47 @@ enum Programs {
         place(order: order, context: context)
     }
 
+    // MARK: - Programmi pronti (6.4, come `savePreset` in web/src/lib/actions.ts)
+
+    /// Salva un programma pronto fra i tuoi: tutto (una scheda nuova, in uso, con un giorno per ogni giorno del programma) oppure solo il
+    /// giorno `only` (nella scheda in uso). Gli esercizi sono i tuoi con lo stesso id del catalogo (il primo in elenco vince); quelli che
+    /// mancano si creano dal catalogo. Le serie previste hanno id nuovi e nessun peso. Restituisce quanti giorni ha salvato.
+    @MainActor
+    @discardableResult
+    static func save(_ p: ReadyProgram, only: Int? = nil, context: ModelContext, settings: AppSettings) -> Int {
+        let exercises = ((try? context.fetch(FetchDescriptor<Exercise>())) ?? []).sorted { $0.sortIndex < $1.sortIndex }
+        var byCatalog: [String: UUID] = [:]
+        for e in exercises where !e.catalogID.isEmpty && !e.isArchived && byCatalog[e.catalogID] == nil { byCatalog[e.catalogID] = e.uuid }
+        var top = exercises.map(\.sortIndex).max() ?? -1
+        let chosen = only.map { i in p.days.indices.contains(i) ? [p.days[i]] : [] } ?? p.days
+        for d in chosen {
+            for it in d.items where byCatalog[it.catalog] == nil {
+                guard let entry = Catalog.entry(id: it.catalog) else { continue }
+                top += 1
+                byCatalog[entry.id] = Exercise.fromCatalog(entry, sortIndex: top, unit: settings.unit, in: context).uuid
+            }
+        }
+        let italian = Lang.isItalian
+        let target: WorkoutProgram
+        if only == nil {
+            let progTop = ((try? context.fetch(FetchDescriptor<WorkoutProgram>())) ?? []).map(\.sortIndex).max() ?? -1
+            target = WorkoutProgram(name: italian ? p.it.name : p.en.name, sortIndex: progTop + 1)
+            context.insert(target)
+            settings.activeProgram = target.uuid.uuidString
+        } else {
+            target = current(context: context, settings: settings)
+        }
+        let dayTop = ((try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []).map(\.sortIndex).max() ?? -1
+        for (i, d) in chosen.enumerated() {
+            let t = WorkoutTemplate(name: italian ? d.it : d.en, items: ReadyPrograms.items(d, exerciseOf: { byCatalog[$0] }, italian: italian), sortIndex: dayTop + 1 + i)
+            t.iconRaw = d.icon ?? ""
+            t.programRaw = target.uuid.uuidString
+            context.insert(t)
+        }
+        try? context.save()
+        return chosen.count
+    }
+
     /// Nomi dei giorni della settimana, 0 = lunedì.
     static let weekdays = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"]
 }
