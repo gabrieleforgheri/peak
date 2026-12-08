@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { addItem, blankItem, differsFromTemplate, expandItem, itemFromSets, joinSuperset, leaveSuperset, moveItem, nextRow, placeDays, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withRows, withTargets } from './plan.ts'
+import { addItem, blankItem, differsFromTemplate, expandItem, planChanges, updatedTemplateItems, itemFromSets, joinSuperset, leaveSuperset, moveItem, nextRow, placeDays, removeItem, replaceItem, sessionItems, summarizeRows, withNewRowIds, withRows, withTargets } from './plan.ts'
 import { cleanItems } from './docs.ts'
 
 const item = (exercise: string, sets = 4) => ({ exercise, sets, repsMin: 8, repsMax: 10, weight: 60 })
@@ -121,4 +121,10 @@ test('serie previste e giorni spostati (fixture program-days.json)', () => {
     const out = placeDays(c.order, c.days.map(([id, program, weekday]: [string, string, number]) => ({ id, program, weekday })), c.programs.map(([id, useDays]: [string, boolean]) => ({ id, useDays })))
     assert.deepEqual(out.map((d) => [d.id, d.program, d.weekday, d.sortIndex]), c.expected, c.name)
   }
+})
+
+test('cosa è cambiato rispetto alla scheda e la scheda aggiornata (fixture plan.json: changes, update)', () => {
+  const exists = () => true
+  for (const c of fx.changes) assert.deepEqual(planChanges(c.today, c.template, exists, c.done), c.expected, c.name)
+  for (const c of fx.update) assert.deepEqual(updatedTemplateItems(c.today, c.template, c.done), c.expected, c.name)
 })

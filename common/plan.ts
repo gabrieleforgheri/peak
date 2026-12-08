@@ -119,6 +119,37 @@ export function differsFromTemplate(today: TemplateItem[], template: TemplateIte
   return a.length !== b.length || a.some((id, k) => id !== b[k])
 }
 
+/** Cosa è cambiato rispetto alla scheda: esercizi aggiunti o tolti, esercizi in un altro ordine, serie fatte in più (solo dove la scheda ne prevede). */
+export interface PlanChanges { added: number; removed: number; moved: boolean; extraSets: number }
+
+/**
+ * Il confronto di fine allenamento (6.8). `done`: serie di lavoro fatte per esercizio. Le serie in meno non contano: chi si ferma
+ * prima non deve sentirsi chiedere ogni volta di accorciare la scheda. Fixture condivisa con Swift: fixtures/plan.json (`changes`, `update`).
+ */
+export function planChanges(today: TemplateItem[], template: TemplateItem[], exists: (id: string) => boolean, done: Record<string, number>): PlanChanges {
+  const tpl = template.filter((i) => exists(i.exercise))
+  const inTpl = new Set(tpl.map((i) => i.exercise)), inToday = new Set(today.map((i) => i.exercise))
+  const common = (list: TemplateItem[], other: Set<string>) => list.filter((i) => other.has(i.exercise)).map((i) => i.exercise)
+  const a = common(today, inTpl), b = common(tpl, inToday)
+  let extraSets = 0
+  for (const i of tpl) if (i.sets > 0 && inToday.has(i.exercise)) extraSets += Math.max(0, (done[i.exercise] ?? 0) - i.sets)
+  return {
+    added: today.filter((i) => !inTpl.has(i.exercise)).length, removed: tpl.filter((i) => !inToday.has(i.exercise)).length,
+    moved: a.some((id, k) => id !== b[k]), extraSets,
+  }
+}
+export const hasPlanChanges = (c: PlanChanges): boolean => c.added > 0 || c.removed > 0 || c.moved || c.extraSets > 0
+
+/** La scheda aggiornata: la lista di oggi con gli obiettivi scritti e, dove si sono fatte più serie del previsto, il numero fatto (le righe previste, ormai vecchie, cadono). */
+export function updatedTemplateItems(today: TemplateItem[], template: TemplateItem[], done: Record<string, number>): TemplateItem[] {
+  const before = new Map(template.map((i) => [i.exercise, i]))
+  return today.map((i) => {
+    const was = before.get(i.exercise)
+    const n = done[i.exercise] ?? 0
+    return was && was.sets > 0 && n > was.sets ? withTargets(i, { sets: Math.min(20, n), repsMin: i.repsMin, repsMax: i.repsMax, weight: i.weight }) : i
+  })
+}
+
 // ---- superset: le righe di fila con lo stesso numero (1..20) ------------------------------------------------------------
 
 /** Un gruppo che resta con una riga sola non è più un superset: gli si toglie il numero. */

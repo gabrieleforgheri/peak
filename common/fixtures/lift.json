@@ -1,0 +1,43 @@
+{
+  "cases": [
+    {
+      "volume": 3,
+      "expected": null
+    },
+    {
+      "volume": 4,
+      "expected": {
+        "object": "cat",
+        "count": 1
+      }
+    },
+    {
+      "volume": 10,
+      "expected": {
+        "object": "cat",
+        "count": 3
+      }
+    },
+    {
+      "volume": 2400,
+      "expected": {
+        "object": "car",
+        "count": 2
+      }
+    },
+    {
+      "volume": 12400,
+      "expected": {
+        "object": "bus",
+        "count": 1
+      }
+    },
+    {
+      "volume": 2000000,
+      "expected": {
+        "object": "whale",
+        "count": 20
+      }
+    }
+  ]
+}

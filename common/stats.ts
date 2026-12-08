@@ -168,3 +168,19 @@ export function editTimes(w: TimeSpan, edit: { date?: number; seconds?: number }
   }
   return { date, endedAt: ended ? w.endedAt! : null }
 }
+
+// ---- paragone del peso sollevato (7.2) -----------------------------------------------------------------------------
+// Fixture condivisa con Swift: fixtures/lift.json. I nomi si traducono nelle viste; qui solo l'id e quanti kg pesa.
+
+/** Dal più leggero al più pesante. */
+export const LIFT_OBJECTS = [
+  { id: 'cat', kg: 4 }, { id: 'bicycle', kg: 15 }, { id: 'washer', kg: 70 }, { id: 'motorbike', kg: 200 }, { id: 'piano', kg: 300 },
+  { id: 'car', kg: 1000 }, { id: 'van', kg: 3000 }, { id: 'elephant', kg: 5000 }, { id: 'bus', kg: 12000 }, { id: 'whale', kg: 100000 },
+] as const
+export type LiftObject = (typeof LIFT_OBJECTS)[number]['id']
+
+/** L'oggetto più pesante che sta nel volume (almeno uno) e quanti ne servirebbero; sotto il più leggero, niente. */
+export function liftComparison(volumeKg: number): { object: LiftObject; count: number } | null {
+  const o = [...LIFT_OBJECTS].reverse().find((x) => x.kg <= volumeKg)
+  return o ? { object: o.id, count: Math.round(volumeKg / o.kg) } : null
+}
