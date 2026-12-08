@@ -16,6 +16,7 @@
 	import GoalPicker from '../components/GoalPicker.svelte'
 	import InstallBanner from '../components/InstallBanner.svelte'
 	import SummitHero from '../components/SummitHero.svelte'
+	import CoachCard from '../components/CoachCard.svelte'
 	import FocusPicker from '../components/FocusPicker.svelte'
 	import Icon from '../components/Icon.svelte'
 	import MonthGroups from '../components/MonthGroups.svelte'
@@ -132,6 +133,7 @@
 		{#if prog}<div class="row between" style="margin:0 4px 8px"><b class="ellipsis">{prog.name}</b><button class="link small" onclick={() => (editingProg = prog)}>{t('Modifica scheda')}</button></div>{/if}
 		{#if days.length === 0}
 			<div class="empty">{t('Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.')}</div>
+			<CoachCard />
 		{:else}
 			<div class="card list">
 				{#each days as tpl (tpl.uuid)}

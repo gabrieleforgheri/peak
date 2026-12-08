@@ -13,6 +13,9 @@
 	import Workouts from './pages/Workouts.svelte'
 	import Explore from './pages/Explore.svelte'
 	import ExploreProgram from './pages/ExploreProgram.svelte'
+	import Coach from './pages/Coach.svelte'
+	import CoachQuestions from './pages/CoachQuestions.svelte'
+	import CoachReport from './pages/CoachReport.svelte'
 	import Session from './pages/Session.svelte'
 	import Summary from './pages/Summary.svelte'
 	import Me from './pages/Me.svelte'
@@ -83,6 +86,7 @@
 			{:else if tab === 'allenamento'}
 				{#if route.parts[2] === 'riepilogo'}<Summary id={route.parts[1]} />
 				{:else if route.parts[1] === 'esplora'}{#if route.parts[2]}<ExploreProgram id={route.parts[2]} />{:else}<Explore />{/if}
+				{:else if route.parts[1] === 'allenatore'}{#if route.parts[2] === 'domande'}<CoachQuestions redo={route.parts[3] === 'rifai'} />{:else if route.parts[2] === 'report'}<CoachReport />{:else}<Coach />{/if}
 				{:else if route.parts[1]}<Session id={route.parts[1]} />
 				{:else}<Workouts />{/if}
 			{:else if tab === 'me'}
