@@ -1,9 +1,12 @@
-// Foto dei macchinari: ridotta a 640 px sul lato lungo e ricompressa in JPEG (come Utils/ImageStore.swift),
+// Foto dei macchinari: ridotta a 640 px sul lato lungo (1080 quelle dei progressi) e ricompressa in JPEG (come Utils/ImageStore.swift),
 // indirizzata dal suo sha256. Resta in IndexedDB finché non è sul server; poi si legge da lì anche offline.
 
 import * as idb from './idb.ts'
 
 const MAX_SIDE = 640
+// i progressi si guardano a tutto schermo. ponytail: il backup porta le foto in base64 e l'importazione accetta 32 MB (circa 130 foto così);
+// per averne di più sull'account serve un backup con le foto a parte
+const PROGRESS_SIDE = 1080
 // il server accetta fino a 1 MB: 640 px a qualita' 0.75 e' di solito sotto i 100 KB, ma una foto molto ricca di dettagli puo' pesare di piu'
 const MAX_BYTES = 900_000
 const urls = new Map<string, string>()
@@ -16,7 +19,7 @@ const hex = (buf: ArrayBuffer) => [...new Uint8Array(buf)].map((b) => b.toString
  */
 export async function preparePhoto(file: Blob, progress = false): Promise<string> {
 	const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-	const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+	const scale = Math.min(1, (progress ? PROGRESS_SIDE : MAX_SIDE) / Math.max(bmp.width, bmp.height))
 	const canvas = document.createElement('canvas')
 	canvas.width = Math.max(1, Math.round(bmp.width * scale))
 	canvas.height = Math.max(1, Math.round(bmp.height * scale))
