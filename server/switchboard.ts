@@ -260,6 +260,7 @@ export function createSwitchboard(o: Options) {
       log(`forwarding to ${slot}: ${e.message}`)
     })
     res.on('close', () => { if (!res.writableFinished) { gone = true; up.destroy() } })
+    up.flushHeaders() // without this nothing leaves until the body arrives: with a slow client the version closes the "idle" connection and looks down
     req.pipe(up)
   }
 

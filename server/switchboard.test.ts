@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { AddressInfo } from 'node:net'
+import { connect, type AddressInfo } from 'node:net'
 import { createSwitchboard } from './switchboard.ts'
 import { openStore } from './store.ts'
 
@@ -239,6 +239,18 @@ test('a client that leaves halfway is not a fault of the version: it stays up an
     assert.equal(s.children.blue.ready, true, path)
   }
   assert.equal(await errors(), before)
+})
+
+test('a slow client (headers now, body after 7 s) gets its answer, and the version stays up', async () => {
+  await (await call('/api/x')).text() // leaves an idle connection that the version closes after about 5 s
+  const answer = await new Promise<string>((ok, ko) => {
+    const c = connect((s.server.address() as AddressInfo).port, '127.0.0.1')
+    c.on('data', (d) => { ok(String(d)); c.destroy() }).on('error', ko)
+    c.write('POST /api/x HTTP/1.1\r\nhost: x\r\ncontent-length: 2\r\n\r\n')
+    setTimeout(() => c.write('{}'), 7000)
+  })
+  assert.match(answer, /^HTTP\/1\.1 200/)
+  assert.equal(s.children.blue.ready, true)
 })
 
 test('promuovi: i ruoli si scambiano senza riavviare, elenco e percentuale tornano a zero; la nuova giù non si promuove', async () => {
