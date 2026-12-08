@@ -5,6 +5,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normUuid } from '../common/docs.ts'
 import { decodeCursor, feedPage, workoutDetail } from './feed.ts'
+import { profileOf } from './profilo.ts'
 import { HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
@@ -60,6 +61,13 @@ export function createSocialApi(store: Store) {
       if (!bytes) throw notFound()
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-cache', ...SECURITY_HEADERS })
       res.end(bytes)
+      return true
+    }
+
+    const profile = /^\/api\/amici\/(\d+)\/profilo$/.exec(path)
+    if (profile && method === 'GET') {
+      ownerFor(user, Number(profile[1]))
+      sendJson(res, 200, profileOf(store, user.id, store.person(Number(profile[1]))!))
       return true
     }
 

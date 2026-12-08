@@ -272,3 +272,27 @@ test('foto dell\'allenamento: solo agli amici e solo se è una delle sue; mai qu
   put(w.ann, [{ kind: 'workout', uuid: U(204), data: wk }])
   assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(204)}/foto/${w.P1}`, w.ben.h)).status, 404)
 })
+
+test('profilo: numeri dei soli allenamenti visibili, grafico a 12 settimane; vecchi e privati non entrano', async () => {
+  const w = world()
+  const r = await call(`/api/amici/${w.ann.user.id}/profilo`, w.ben.h)
+  assert.equal(r.status, 200)
+  const p = await r.json() as any
+  assertClean('profilo', p)
+  assert.deepEqual([p.id, p.username, p.name], [w.ann.user.id, 'wann', 'WANN'])
+  // due allenamenti visibili (200 e 202): il privato 201 non c'è; serie di lavoro: 2 + 1 (esercizi visibili) + 1
+  assert.equal(p.shared.workouts, 2)
+  assert.equal(p.shared.sets, 4)
+  assert.equal(p.shared.last, Date.parse(iso(NOW - 2 * DAY)))
+  assert.equal(p.weeks.length, 12)
+  assert.equal(p.weeks.reduce((n: number, x: any) => n + x.workouts, 0), 2)
+  assert.deepEqual(Object.keys(p.activity).sort(), ['last', 'sessions30', 'streak', 'volume30'], 'quello che la lega mostra già, non di più')
+  assert.equal(p.muted, false)
+  // silenziare un amico (impostazione dell'utente che chiede) si vede nel suo profilo
+  put(w.eve, [{ kind: 'setting', uuid: 'mutedFriends', data: { value: ['WANN'] } }])
+  assert.equal((await json(`/api/amici/${w.ann.user.id}/profilo`, w.eve.h)).muted, true, 'senza badare alle maiuscole')
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, w.ann.h)).status, 200, 'il proprio')
+  for (const [label, h] of [['sconosciuto', w.cat.h], ['ex amico', w.dan.h]] as const) assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, h)).status, 404, label)
+  assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, {})).status, 401)
+  assert.equal((await call(`/api/amici/99999/profilo`, w.ben.h)).status, 404)
+})
