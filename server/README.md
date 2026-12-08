@@ -96,5 +96,5 @@ Due versioni di Peak online insieme, sullo stesso database, nello stesso contain
 - `secret.key` e `vapid.json`: creati con `flag: 'wx'`, due processi che partono insieme leggono la stessa chiave.
 - `migrateCatalog` all'avvio: letture dentro la transazione, quindi non puo' riscrivere un documento appena cambiato dall'altro processo.
 - File statici (`loadStatic`): letti all'avvio dal checkout di quella versione; per questo ogni versione serve la sua `web/dist`.
-- Nessun rate limiter e nessuna cache di dati del database in `server/` (le sessioni si leggono dal database a ogni richiesta; la cache di 30 s e' solo nello smistatore e decide solo la versione). Il limite delle POST dello smistatore e' per processo.
+- I limiti di richieste (`limit.ts`) sono per processo: ogni versione conta i suoi. Nessuna cache di dati del database in `server/` (le sessioni si leggono dal database a ogni richiesta; la cache di 30 s e' solo nello smistatore e decide solo la versione). Il limite delle POST dello smistatore e' per processo.
 - Coalescenza degli avvisi social (`push.notifySocial`, fase 9): in memoria, per processo. Se due amici agiscono da versioni diverse nella stessa raffica, il proprietario puo' ricevere due avvisi invece di uno (le novita' in `/api/notifications` restano giuste). Da prendere nel database come i timer se diventa un fastidio.

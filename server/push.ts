@@ -1,16 +1,16 @@
-// Web Push per la fine del recupero. Senza dipendenze: il messaggio non ha corpo (il testo lo mette il service
-// worker, tradotto) e si firma con un JWT VAPID (ES256) via node:crypto.
-// Il server tiene l'orario di fine per ogni iscrizione e manda l'avviso con un setTimeout; all'avvio ripianifica.
-// Con due processi sullo stesso database (Blu e verde) ognuno può avere il timer: chi arriva prima «prende» l'avviso
-// azzerando `due_at` nel database (UPDATE ... WHERE due_at = <orario atteso>), gli altri trovano 0 righe e non mandano nulla.
-// ponytail: se Apple scartasse i messaggi senza corpo, aggiungere la cifratura aes128gcm (RFC 8291) con p256dh e auth.
+// Web Push for the end of the rest. No dependencies: the message has no body (the service worker puts the text,
+// translated) and it is signed with a VAPID JWT (ES256) via node:crypto.
+// The server keeps the end time for each subscription and sends the notice with a setTimeout; at startup it plans again.
+// With two processes on the same database (blue and green) each may have the timer: whoever gets there first claims the notice
+// by clearing `due_at` in the database (UPDATE ... WHERE due_at = <expected time>), the others find 0 rows and send nothing.
+// ponytail: if Apple dropped messages without a body, add the aes128gcm encryption (RFC 8291) with p256dh and auth.
 
 import { createPrivateKey, generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Store } from './store.ts'
 
-/** Solo i servizi push dei browser: il server non deve mai chiamare un indirizzo scelto dall'utente. */
+/** Only the browsers' push services: the server must never call an address chosen by the user. */
 const ALLOWED = [/(^|\.)push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/]
 
 export function endpointOk(endpoint: unknown): endpoint is string {
@@ -26,7 +26,7 @@ const b64u = (b: Buffer | string) => Buffer.from(b).toString('base64url')
 export type Send = (endpoint: string, headers: Record<string, string>) => Promise<number>
 const defaultSend: Send = async (endpoint, headers) => (await fetch(endpoint, { method: 'POST', headers, redirect: 'error', signal: AbortSignal.timeout(10_000) })).status
 
-/** Avvisi sociali (mi piace, commenti): un solo avviso per raffica. `delay`: attesa dal primo evento; `cooldown`: pausa minima fra due avvisi allo stesso utente. */
+/** Social notices (likes, comments): a single notice per burst. `delay`: wait from the first event; `cooldown`: minimum pause between two notices to the same user. */
 export interface SocialTiming { delay: number; cooldown: number }
 const SOCIAL_TIMING: SocialTiming = { delay: 60_000, cooldown: 10 * 60_000 }
 
@@ -34,12 +34,12 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
   const file = join(dataDir, 'vapid.json')
   if (!existsSync(file)) {
     const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' })
-    // flag 'wx': se due processi partono insieme scrive solo il primo, e tutti e due leggono la stessa chiave
+    // flag 'wx': if two processes start together only the first writes, and both read the same key
     try { writeFileSync(file, JSON.stringify(privateKey.export({ format: 'jwk' })), { mode: 0o600, flag: 'wx' }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
   }
   const jwk = JSON.parse(readFileSync(file, 'utf8')) as { x: string; y: string; d: string }
   const key: KeyObject = createPrivateKey({ key: { kty: 'EC', crv: 'P-256', ...jwk }, format: 'jwk' })
-  /** La chiave pubblica non compressa (0x04 ‖ x ‖ y), come la vuole pushManager.subscribe. */
+  /** The uncompressed public key (0x04 ‖ x ‖ y), as pushManager.subscribe wants it. */
   const publicKey = b64u(Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x, 'base64url'), Buffer.from(jwk.y, 'base64url')]))
 
   const q = {
@@ -62,18 +62,18 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
 
   async function fire(id: number, endpoint: string, dueAt: number) {
     timers.delete(id)
-    // annullato, ripianificato o già preso dall'altro processo: due_at non è più quello atteso
+    // cancelled, planned again or already claimed by the other process: due_at is no longer the expected one
     if (Number(q.claim.run(id, dueAt).changes) === 0) return
     await deliver(id, endpoint)
   }
 
-  /** Manda il messaggio vuoto a una iscrizione (il testo lo decide il service worker). */
+  /** Sends the empty message to a subscription (the service worker decides the text). */
   async function deliver(id: number, endpoint: string) {
     try {
       const status = await send(endpoint, {
         authorization: `vapid t=${jwt(new URL(endpoint).origin)}, k=${publicKey}`, ttl: '120', urgency: 'high', 'content-length': '0',
       })
-      if (status === 404 || status === 410) q.del.run(id) // iscrizione scaduta: il browser non la riconosce più
+      if (status === 404 || status === 410) q.del.run(id) // expired subscription: the browser no longer recognises it
       else if (status >= 400) console.error('push', status, new URL(endpoint).hostname)
     } catch (e) { console.error('push', String(e)) }
   }
@@ -83,17 +83,17 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
     timers.set(id, setTimeout(() => void fire(id, endpoint, dueAt), Math.max(0, dueAt - now)))
   }
 
-  // avvisi sociali: per utente, un timer in attesa (la raffica si fonde) e l'ora dell'ultimo avviso
+  // social notices: per user, a waiting timer (the burst merges) and the time of the last notice
   const social = new Map<number, { timer?: ReturnType<typeof setTimeout>; last: number }>()
 
   return {
     publicKey,
-    /** `social`: il service worker di questo browser sa mostrare gli avvisi sociali (di base no: li prenderebbe per «recupero finito»). */
+    /** `social`: this browser's service worker can show the social notices (no by default: it would take them for "rest finished"). */
     subscribe(userId: number, endpoint: string, social = false) { q.upsert.run(userId, endpoint, social ? 1 : 0) },
     /**
-     * Qualcuno ha messo un mi piace o un commento a un allenamento di `userId`. Il messaggio e' vuoto: il service worker legge
-     * `GET /api/notifications` e raggruppa. Una raffica da' un solo avviso, `delay` dopo il primo evento e mai prima di `cooldown`
-     * dall'avviso precedente. In memoria: un riavvio perde gli avvisi in attesa (le novita' restano leggibili in `/api/notifications`).
+     * Someone liked or commented a workout of `userId`. The message is empty: the service worker reads
+     * `GET /api/notifications` and groups. A burst gives a single notice, `delay` after the first event and never before `cooldown`
+     * from the previous notice. In memory: a restart loses the waiting notices (the news can still be read in `/api/notifications`).
      */
     notifySocial(userId: number, now = Date.now()) {
       const st = social.get(userId) ?? social.set(userId, { last: 0 }).get(userId)!
@@ -110,7 +110,7 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
       const s = q.find.get(endpoint) as Sub | undefined
       if (s && s.user_id === userId) { clearTimeout(timers.get(s.id)); timers.delete(s.id); q.del.run(s.id) }
     },
-    /** Pianifica l'avviso per `endsAt` (ms). Chi lo chiede deve essere il proprietario dell'iscrizione. */
+    /** Plans the notice for `endsAt` (ms). Who asks must be the owner of the subscription. */
     schedule(userId: number, endpoint: string, endsAt: number, now = Date.now()): boolean {
       const s = q.find.get(endpoint) as Sub | undefined
       if (!s || s.user_id !== userId || !(endsAt > now - 5000) || endsAt > now + 3600_000) return false
@@ -124,7 +124,7 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
       clearTimeout(timers.get(s.id)); timers.delete(s.id)
       q.due.run(null, s.id)
     },
-    /** All'avvio: gli avvisi ancora in attesa si ripianificano, quelli scaduti da più di un minuto si lasciano perdere. */
+    /** At startup: the notices still waiting are planned again, those expired for more than a minute are let go. */
     boot(now = Date.now()) {
       for (const s of q.pending.all() as { id: number; endpoint: string; due_at: number }[]) {
         if (s.due_at < now - 60_000) q.due.run(null, s.id)

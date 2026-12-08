@@ -1,6 +1,6 @@
-// Backup JSON v1 (formato dell'app iPhone: Store/BackupDTO.swift) ⇄ documenti sincronizzati.
-// Compatibilità con l'app: uuid maiuscoli, date ISO a secondi interi, chiavi opzionali omesse se assenti.
-// I record automatici e i flag PR non si importano: si ricalcolano (common/records.ts).
+// Backup JSON v1 (the iPhone app's format: Store/BackupDTO.swift) to and from synced documents.
+// Compatible with the app: uppercase uuids, ISO dates in whole seconds, optional keys left out when absent.
+// Automatic records and PR flags are not imported: they are recomputed (common/records.ts).
 
 import { createHash } from 'node:crypto'
 import {
@@ -16,54 +16,54 @@ import { CATALOG } from './catalog.ts'
 export const BACKUP_VERSION = 1
 const MAX_PHOTO = 1_000_000
 
-/** `seconds`/`distance`: solo nei massimali automatici degli esercizi a durata o distanza (si ricalcolano, in importazione si ignorano). */
+/** `seconds`/`distance`: only in the automatic maxes of duration or distance exercises (recomputed, ignored on import). */
 export interface RecordDTO { uuid: string; date: string; weight: number; reps: number; isEstimated: boolean; note: string; singleArm?: boolean; seconds?: number; distance?: number }
 export interface SetDTO {
   uuid: string; exerciseUUID?: string; weight: number; reps: number; rpe?: number; isWarmup: boolean
   order: number; createdAt: string; isPersonalRecord: boolean; excludedFromRecords?: boolean
-  /** Un braccio solo; assente nei backup vecchi = due braccia. */
+  /** One arm only; absent in old backups = both arms. */
   singleArm?: boolean
-  /** Dalla fase 0, tutti assenti per una serie normale: tipo ('failure' | 'drop'), durata in secondi, distanza in metri. */
+  /** Since phase 0, all absent for a normal set: type ('failure' | 'drop'), duration in seconds, distance in metres. */
   type?: string; seconds?: number; distance?: number
 }
 export interface ExerciseDTO {
   uuid: string; name: string; muscleGroup: string; notes: string; incrementStep: number; sortIndex: number
   isArchived: boolean; createdAt: string; glyph?: string; photo?: string; photoOffset?: number
   isUnilateral?: boolean; restSeconds?: number; catalogID?: string; isHidden?: boolean; isCustom?: boolean
-  /** La figura dei muscoli: solo per i macchinari personalizzati; assenti nei backup vecchi. */
+  /** The muscle figure: only for custom machines; absent in old backups. */
   muscles?: string[]; view?: string; barWeight?: number; weightDisplay?: string; plateLoaded?: boolean; perSide?: boolean; limbs?: string
-  /** Come si misura una serie; assente = peso x ripetizioni. */
+  /** How a set is measured; absent = weight x reps. */
   measure?: string
-  /** L'attrezzo di un esercizio personalizzato; assente = non detto. */
+  /** The equipment of a custom exercise; absent = not said. */
   equipment?: string; records: RecordDTO[]
-  /** Timer di recupero spento per questo macchinario; assente = acceso. */
+  /** Rest timer off for this machine; absent = on. */
   restOff?: boolean
-  /** Unita' solo per questo macchinario ('kg' | 'lb'); assente = quella generale. */
+  /** Unit only for this machine ('kg' | 'lb'); absent = the general one. */
   unit?: string
 }
-/** Una serie prevista (stessi nomi del formato di sync); `weight` assente = null. */
+/** A planned set (same names as the sync format); `weight` absent = null. */
 export interface RowDTO { id: string; type: string; weight?: number; repsMin: number; repsMax: number; seconds?: number; distance?: number }
-/** Riga di scheda; `weight` assente = si mostra l'ultimo usato. `rows`, `rest`, `note`, `superset`: dalla fase 0, assenti = valore di base. */
+/** Template row; `weight` absent = the last one used is shown. `rows`, `rest`, `note`, `superset`: since phase 0, absent = default value. */
 export interface ItemDTO { exerciseUUID: string; sets: number; repsMin: number; repsMax: number; weight?: number; rows?: RowDTO[]; rest?: number; note?: string; superset?: number; today?: string }
 export interface TemplateDTO { uuid: string; name: string; sortIndex: number; createdAt: string; isHidden?: boolean; icon?: string; programID?: string; weekday?: number; items: ItemDTO[] }
 export interface ProgramDTO { uuid: string; name: string; sortIndex: number; createdAt: string; useDays?: boolean }
 export interface WorkoutDTO {
   uuid: string; date: string; endedAt?: string; note: string; focus: string; name: string; sets: SetDTO[]
   template?: string; plan?: ItemDTO[]
-  /** Fino a 3 foto dell'allenamento, JPEG in base64 (come quella degli esercizi); `visibility`: 'friends', assente = solo tu. */
+  /** Up to 3 photos of the workout, JPEG in base64 (like the exercise one); `visibility`: 'friends', absent = only you. */
   photos?: string[]; visibility?: string
-  /** Pause (HEVY 1.14): secondi già chiusi e, se è in pausa, da quando; assenti = nessuna pausa. */
+  /** Pauses (HEVY 1.14): seconds already closed and, if paused, since when; absent = no pause. */
   paused?: number; pausedAt?: string
 }
 export interface BodyWeightDTO { uuid: string; date: string; weight: number; fromHealth: boolean }
-/** Una voce delle misure (stessi nomi del formato di sync); lunghezze in cm, `photo` in base64 come quella degli esercizi. Assente nei backup vecchi. */
+/** A measurements entry (same names as the sync format); lengths in cm, `photo` in base64 like the exercise one. Absent in old backups. */
 export type MeasurementDTO = { uuid: string; date: string; bodyFat?: number; leanMass?: number; note?: string; photo?: string } & { [K in LengthField]?: number }
 export interface BackupFile {
   version: number; exportedAt: string; exercises: ExerciseDTO[]; workouts: WorkoutDTO[]; bodyWeights?: BodyWeightDTO[]
   templates?: TemplateDTO[]; programs?: ProgramDTO[]; measurements?: MeasurementDTO[]
 }
 
-// ---- esportazione ---------------------------------------------------------------------------------------
+// ---- export ---------------------------------------------------------------------------------------------
 
 const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
@@ -82,7 +82,7 @@ const toItemDTOs = (items: TemplateItem[], liveEx: Set<string>): ItemDTO[] =>
     return out
   })
 
-/** `photo(sha)` restituisce i byte del JPEG, o null se non c'è. */
+/** `photo(sha)` returns the bytes of the JPEG, or null if it is not there. */
 export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Uint8Array | null, now = Date.now()): BackupFile {
   const d = split(docs)
   const liveEx = new Set(d.exercises.map((e) => e.uuid))
@@ -195,7 +195,7 @@ export function exportBackup(docs: Iterable<LiveDoc>, photo: (sha: string) => Ui
   return { version: BACKUP_VERSION, exportedAt: isoSec(now), exercises, workouts, bodyWeights, templates, ...(programs.length ? { programs } : {}), ...(measurements.length ? { measurements } : {}) }
 }
 
-/** JSON a chiavi ordinate e indentato, come lo scrive l'app. */
+/** JSON with sorted keys and indented, the way the app writes it. */
 export function serializeBackup(file: BackupFile): string {
   const sort = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(sort)
@@ -204,13 +204,13 @@ export function serializeBackup(file: BackupFile): string {
   return JSON.stringify(sort(file), null, 2)
 }
 
-// ---- lettura ----------------------------------------------------------------------------------------------
+// ---- reading ----------------------------------------------------------------------------------------------
 
 export type ParseResult = { file: BackupFile } | { error: 'invalid' } | { error: 'version'; version: number }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
-/** Lettura tollerante: i campi opzionali dei backup vecchi mancano, quelli essenziali no. */
+/** Tolerant reading: the optional fields of old backups may be missing, the essential ones may not. */
 export function parseBackup(raw: unknown): ParseResult {
   if (!isObj(raw) || typeof raw.version !== 'number') return { error: 'invalid' }
   if (raw.version > BACKUP_VERSION) return { error: 'version', version: raw.version }
@@ -252,7 +252,7 @@ export function parseBackup(raw: unknown): ParseResult {
       equipment: typeof e.equipment === 'string' ? e.equipment : undefined,
     })
   }
-  /** Righe di scheda del file: tollerante, una riga rotta si scarta (non invalida tutto il backup). */
+  /** Template rows of the file: tolerant, a broken row is dropped (it does not invalidate the whole backup). */
   const readItems = (v: unknown): ItemDTO[] | null => {
     if (v === undefined) return []
     if (!Array.isArray(v)) return null
@@ -264,7 +264,7 @@ export function parseBackup(raw: unknown): ParseResult {
       const n = (x: unknown) => (typeof x === 'number' ? x : 0)
       const item: ItemDTO = { exerciseUUID, sets: n(i.sets), repsMin: n(i.repsMin), repsMax: n(i.repsMax), weight: typeof i.weight === 'number' ? i.weight : undefined }
       if (Array.isArray(i.rows)) {
-        // una serie prevista rotta si scarta, come una riga rotta: non invalida il backup
+        // a broken planned set is dropped, like a broken row: it does not invalidate the backup
         const rows = i.rows.flatMap((r): RowDTO[] => isObj(r) ? [{
           id: typeof r.id === 'string' ? r.id : '', type: typeof r.type === 'string' ? r.type : 'normal', weight: typeof r.weight === 'number' ? r.weight : undefined,
           repsMin: n(r.repsMin), repsMax: n(r.repsMax), seconds: typeof r.seconds === 'number' ? r.seconds : undefined, distance: typeof r.distance === 'number' ? r.distance : undefined,
@@ -358,22 +358,22 @@ export function parseBackup(raw: unknown): ParseResult {
   return { file: { version: raw.version, exportedAt: isoSec(exportedAt ?? 0), exercises, workouts, bodyWeights, templates, programs, ...(measurements.length ? { measurements } : {}) } }
 }
 
-// ---- importazione -------------------------------------------------------------------------------------------
+// ---- import --------------------------------------------------------------------------------------------------
 
 export interface ImportPlan {
   put: { kind: Kind; uuid: string; data: DocDataMap[Kind] }[]
   del: { kind: Kind; uuid: string }[]
-  /** Foto nuove da salvare, per sha256. */
+  /** New photos to save, by sha256. */
   photos: Map<string, Uint8Array>
   counts: { exercises: number; workouts: number; sets: number; records: number; bodyWeights: number; templates: number; measurements: number }
-  /** Record automatici senza una serie che li spieghi: scartati. */
+  /** Automatic records without a set that explains them: dropped. */
   orphans: number
-  /** Documenti che non hanno passato la validazione. */
+  /** Documents that did not pass validation. */
   dropped: number
 }
 
 const normName = (s: string) => s.trim().toLowerCase()
-/** Porta nei limiti del validatore: un file con un valore fuori scala perde la precisione, non il documento. */
+/** Brings a value within the validator's limits: a file with a value off the scale loses precision, not the document. */
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v))
 const clampInt = (v: number, min: number, max: number) => clamp(Math.round(v), min, max)
 const cut = (v: string, max: number) => v.slice(0, max)
@@ -386,9 +386,9 @@ function decodePhoto(b64: string | undefined): { sha: string; bytes: Uint8Array 
 }
 
 /**
- * `live`: i documenti vivi dell'utente. `merge`: l'esercizio con uuid noto non si tocca (si aggiungono i
- * massimali mancanti), uno con lo stesso nome ma uuid diverso si unisce a quello esistente, un allenamento
- * già presente si salta. `replace`: tutto ciò che non è un'impostazione sparisce e riparte dal file.
+ * `live`: the user's live documents. `merge`: an exercise with a known uuid is not touched (the missing maxes are
+ * added), one with the same name but a different uuid is merged into the existing one, a workout already
+ * present is skipped. `replace`: everything that is not a setting disappears and starts again from the file.
  */
 export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'merge' | 'replace'): ImportPlan {
   const l = split(live)
@@ -423,7 +423,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
   const liveProg = new Set(l.programs.map((p) => p.uuid))
   const fileProg = new Set((file.programs ?? []).map((p) => p.uuid))
 
-  // file → esistente (o sé stesso)
+  // file to existing one (or itself)
   const exMap = new Map<string, string>()
   const fileSets = new Map<string, SetDTO[]>()
   for (const w of file.workouts) for (const s of w.sets) if (s.exerciseUUID) (fileSets.get(s.exerciseUUID) ?? fileSets.set(s.exerciseUUID, []).get(s.exerciseUUID)!).push(s)
@@ -431,8 +431,8 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
   for (const ex of file.exercises) {
     const group: MuscleGroup = (MUSCLE_GROUPS as readonly string[]).includes(ex.muscleGroup) ? (ex.muscleGroup as MuscleGroup) : 'petto'
     const photo = decodePhoto(ex.photo)
-    // un backup vecchio non ha l'id: lo si ricava dal nome; se resta personalizzato tiene l'icona che vedeva
-    // (un esercizio fatto a mano di proposito non si ricollega al catalogo per nome)
+    // an old backup has no id: it is worked out from the name; if it stays custom it keeps the icon it was showing
+    // (an exercise made by hand on purpose is not linked to the catalog by name)
     const catalog = ex.isCustom ? '' : (ex.catalogID ?? matchByName(CATALOG, ex.name)?.id ?? '')
     const doc = (): ExerciseDoc => ({
       name: cut(ex.name.trim(), 80) || 'Senza nome', muscleGroup: group, notes: cut(ex.notes, 2000),
@@ -466,7 +466,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
     exMap.set(ex.uuid, target)
     if (isNew && add('exercise', ex.uuid, doc(), 'exercises') && photo) plan.photos.set(photo.sha, photo.bytes)
 
-    // massimali: solo quelli manuali; gli automatici si ricalcolano dalle serie
+    // maxes: only the manual ones; the automatic ones are recomputed from the sets
     const sets = fileSets.get(ex.uuid) ?? []
     for (const r of ex.records) {
       if (r.isEstimated) {
@@ -484,9 +484,9 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
     }
   }
 
-  /** Righe del file con l'esercizio riportato a quello vero (unione per nome); quelle senza esercizio spariscono. */
+  /** Rows of the file with the exercise brought to the real one (merge by name); those without an exercise disappear. */
   const mapItems = (items: ItemDTO[] | undefined) => {
-    // gli id delle serie previste sono unici in un piano: uno ripetuto (file toccato a mano) ne prende uno nuovo, non fa scartare il documento
+    // the ids of the planned sets are unique within a plan: a repeated one (file edited by hand) gets a new id, it does not drop the document
     const seen = new Set<string>()
     const mapRows = (rows: RowDTO[]): PlanRow[] => rows.slice(0, MAX_ROWS).map((r) => {
       let id = normUuid(r.id) ?? newUuid()
@@ -520,7 +520,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
       template: w.template ?? '', plan: mapItems(w.plan),
       ...(w.paused ? { paused: clampInt(w.paused, 0, MAX_PAUSED) } : {}), ...(w.pausedAt ? { pausedAt: w.pausedAt } : {}),
     }
-    // le foto non decodificabili si scartano una per una; solo 'friends' vale come visibilità, il resto è «solo tu»
+    // photos that cannot be decoded are dropped one by one; only 'friends' counts as visibility, the rest is "only you"
     const shots = [...new Map((w.photos ?? []).flatMap((b64) => { const p = decodePhoto(b64); return p ? [[p.sha, p] as const] : [] })).values()]
     if (shots.length) Object.assign(workoutDoc, { photos: shots.map((p) => p.sha) })
     if (w.visibility === 'friends') Object.assign(workoutDoc, { visibility: 'friends' })
@@ -561,7 +561,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'mer
   }
   for (const t of file.templates ?? []) {
     if (merge && liveTpl.has(t.uuid)) continue
-    // la scheda generale deve esistere (nel file o già qui), altrimenti il giorno resta senza
+    // the general program must exist (in the file or already here), otherwise the day stays without one
     const program = t.programID && (fileProg.has(t.programID) || liveProg.has(t.programID)) ? t.programID : ''
     const weekday = Number.isInteger(t.weekday) && t.weekday! >= 0 && t.weekday! <= 6 ? t.weekday! : -1
     add('template', t.uuid, { name: cut(t.name.trim(), 80) || 'Senza nome', items: mapItems(t.items), sortIndex: clampInt(t.sortIndex, -1e6, 1e6), createdAt: t.createdAt, hidden: t.isHidden === true, icon: isTemplateIcon(t.icon) ? t.icon : '', program, weekday }, 'templates')

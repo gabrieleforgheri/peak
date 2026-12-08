@@ -1,11 +1,11 @@
-// Login con yG (authentik, OIDC code flow con PKCE) per il browser e per l'app iPhone.
-// Scritto a mano e senza librerie (sull'egg Pelican ogni riavvio è anche un deploy: niente npm all'avvio).
-// Il token arriva dall'endpoint di authentik su TLS: OIDC Core 3.1.3.7 permette di fidarsi del canale al posto
-// della firma, quindi si controllano iss, aud, exp e nonce. Come in yG/lib/oidc.js, `redirect_uri` si costruisce
-// solo da BASE_URL, mai dagli header della richiesta.
+// Sign-in with yG (authentik, OIDC code flow with PKCE) for the browser and for the iPhone app.
+// Written by hand and without libraries (on the Pelican egg every restart is also a deploy: no npm at startup).
+// The token comes from authentik's endpoint over TLS: OIDC Core 3.1.3.7 allows trusting the channel instead of the
+// signature, so iss, aud, exp and nonce are checked. As in yG/lib/oidc.js, `redirect_uri` is built
+// only from BASE_URL, never from the request headers.
 //
-// CHI ENTRA: il gruppo `svc-peak`, ricontrollato qui sul claim `groups`. L'application su authentik non ha una
-// policy sul gruppo, di proposito: un utente normale non deve vedere pagine di authentik tranne il login.
+// WHO GETS IN: the group `svc-peak`, checked again here on the `groups` claim. The application on authentik has no
+// policy on the group, on purpose: a normal user must not see authentik pages other than the sign-in.
 
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -73,7 +73,7 @@ class OidcError extends Error {}
 export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string) {
   mkdirSync(dataDir, { recursive: true })
   const keyFile = join(dataDir, 'secret.key')
-  // flag 'wx': due processi che partono insieme (Blu e verde) devono leggere la stessa chiave, non una ciascuno
+  // flag 'wx': two processes starting together (blue and green) must read the same key, not one each
   if (!existsSync(keyFile)) try { writeFileSync(keyFile, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
   const key = Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex')
   const secure = !!cfg?.baseUrl.startsWith('https:')
@@ -137,18 +137,18 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     if (!r.ok || !body.id_token) throw new Error(body.error ?? `token ${r.status}`)
     const claims = JSON.parse(Buffer.from(body.id_token.split('.')[1] ?? '', 'base64url').toString('utf8')) as Claims
     const aud = Array.isArray(claims.aud) ? claims.aud : [claims.aud]
-    if (claims.iss !== d.issuer || !aud.includes(cfg!.clientId)) throw new OidcError('token di un altro emittente')
-    if (typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() || claims.nonce !== nonce) throw new OidcError('token scaduto o riusato')
+    if (claims.iss !== d.issuer || !aud.includes(cfg!.clientId)) throw new OidcError('token from another issuer')
+    if (typeof claims.exp !== 'number' || claims.exp * 1000 < Date.now() || claims.nonce !== nonce) throw new OidcError('token expired or reused')
     return claims
   }
 
-  // ---- codici one-shot per l'app ----
+  // ---- one-time codes for the app ----
   const codes = new Map<string, { userId: number; challenge: string; name: string; confirmed: boolean; exp: number }>()
-  /** state già risposto → codice in attesa. Safari può caricare il callback due volte: il secondo caricamento
-   *  spenderebbe di nuovo il code di authentik e fallirebbe coprendo la pagina di conferma. */
+  /** state already answered, to the code waiting for it. Safari can load the callback twice: the second load
+   *  would spend authentik's code again and fail, covering the confirmation page. */
   const answered = new Map<string, string>()
   function newCode(userId: number, challenge: string, name: string, confirmed: boolean, now = Date.now()): string {
-    for (const [k, v] of codes) if (v.exp < now || v.userId === userId) codes.delete(k) // un codice per utente
+    for (const [k, v] of codes) if (v.exp < now || v.userId === userId) codes.delete(k) // one code per user
     if (codes.size >= 1000) codes.delete(codes.keys().next().value!)
     const code = b64(randomBytes(32))
     codes.set(code, { userId, challenge, name, confirmed, exp: now + CODE_MS })
@@ -164,12 +164,12 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     res.end()
   }
 
-  /** Gestisce /auth/*. Restituisce false se il percorso non è suo. */
+  /** Handles /auth/*. Returns false if the path is not its own. */
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
     const t = T[langOf(req)]
     const method = req.method ?? 'GET'
 
-    // Scorciatoia di sviluppo: solo senza OIDC, solo dal loopback e mai dietro un proxy (X-Forwarded-For).
+    // Development shortcut: only without OIDC, only from loopback and never behind a proxy (X-Forwarded-For).
     const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') && !req.headers['x-forwarded-for']
     if (path === '/auth/dev' && method === 'GET' && !cfg && local) {
       const user = store.upsertUser('dev', 'dev@example.com', 'dev', 'Dev')
@@ -207,7 +207,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         page(req, res, status, t.failed, text, [['/auth/login', t.retry], [HOME, t.back]])
       }
       if (!cfg) { redirect(res, '/auth/login', [clear]); return true }
-      // ritorno da un login lasciato a metà in un'altra scheda: si riparte
+      // back from a sign-in left halfway in another tab: start again
       if (!flow || query.get('state') !== flow.state) { redirect(res, '/auth/login', [clear]); return true }
       if (query.get('error')) { fail(query.get('error_description') ?? query.get('error') ?? '', 403); return true }
       const again = flow.app ? answered.get(flow.state) : undefined
@@ -224,7 +224,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         }
         const user = store.upsertUser(claims.sub, claims.email ?? '', claims.preferred_username ?? '', claims.name ?? claims.preferred_username ?? '')
         if (flow.app) {
-          // Si chiede sempre, mai in silenzio: qualunque app può avviare questo flusso su un telefono dove il login è già aperto.
+          // Always ask, never silently: any app can start this flow on a phone where the sign-in is already open.
           const name = flow.name ?? 'iPhone'
           const code = newCode(user.id, flow.app, name, false)
           for (const [k, v] of answered) if (!codes.has(v)) answered.delete(k)
@@ -236,13 +236,13 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         const token = store.createSession(user.id, cfg.sessionDays)
         redirect(res, '/', [clear, cookie(SESSION, token, '/', Math.round(cfg.sessionDays * 86_400))])
       } catch (err) {
-        // non 502: Cloudflare mostrerebbe la sua pagina al posto della nostra
+        // not 502: Cloudflare would show its own page instead of ours
         fail(err instanceof OidcError ? err.message : t.down[1], err instanceof OidcError ? 400 : 503)
       }
       return true
     }
 
-    // il bottone della pagina di conferma: solo un form inviato da questo sito
+    // the button of the confirmation page: only a form sent from this site
     if (path === '/auth/app/confirm' && method === 'POST') {
       const form = new URLSearchParams((await readBody(req, 4096)).toString('utf8'))
       const code = form.get('code') ?? ''
@@ -258,16 +258,16 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
 
     if (path === '/auth/app/token' && method === 'POST') {
       let body: Record<string, unknown> = {}
-      try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')) } catch { /* vuoto → codice errato */ }
+      try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')) } catch { /* empty: wrong code */ }
       const code = typeof body.code === 'string' ? body.code : ''
       const verifier = typeof body.verifier === 'string' ? body.verifier : ''
       const entry = codes.get(code)
-      if (entry) codes.delete(code) // monouso, giusto o sbagliato
+      if (entry) codes.delete(code) // one use only, right or wrong
       const proof = verifier.length >= 43 && verifier.length <= 128 ? createHash('sha256').update(verifier).digest('base64url') : ''
       const user = entry?.confirmed && entry.exp > Date.now() && proof === entry.challenge ? store.userById(entry.userId) : undefined
       res.setHeader('cache-control', 'no-store')
-      if (!user || !entry) { res.writeHead(400, { 'content-type': 'application/json' }); res.end('{"error":"codice"}'); return true }
-      // un nuovo login dallo stesso dispositivo sostituisce il suo token
+      if (!user || !entry) { res.writeHead(400, { 'content-type': 'application/json' }); res.end('{"error":"code"}'); return true }
+      // a new sign-in from the same device replaces its token
       const token = store.createDevice(user.id, `Peak · ${entry.name}`)
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       const name = user.name || user.username
@@ -275,7 +275,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       return true
     }
 
-    // Solo la sessione di Peak: quella di yrb4g.com resta aperta.
+    // Only Peak's session: the yrb4g.com one stays open.
     if (path === '/auth/logout' && method === 'GET') {
       const token = cookies(req)[SESSION]
       if (token) store.deleteSession(token)
@@ -287,8 +287,8 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
   }
 
   /**
-   * Chi fa la richiesta. API: token del dispositivo (Bearer) oppure cookie con `Sec-Fetch-Site: same-origin`
-   * (il cookie è Lax, quindi arriverebbe anche da un link di un altro sito). Pagina: solo il cookie.
+   * Who is making the request. API: device token (Bearer) or cookie with `Sec-Fetch-Site: same-origin`
+   * (the cookie is Lax, so it would also arrive from a link on another site). Page: only the cookie.
    */
   function userOf(req: IncomingMessage, mode: 'api' | 'page'): { user: User; via: 'device' | 'cookie'; deviceId?: number } | null {
     const bearer = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))

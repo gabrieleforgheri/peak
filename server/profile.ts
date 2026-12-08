@@ -1,7 +1,7 @@
-// Profilo di un amico (9.4) e confronto con lui (9.5). I numeri dell'amico si calcolano SOLO sui suoi allenamenti visibili
-// (finiti, 'friends'): quelli vecchi o privati non entrano, quindi il profilo non mostra niente che non sia già mostrabile.
-// I numeri di chi chiede (nel confronto) si calcolano su tutti i suoi allenamenti finiti. Si usano le funzioni di
-// common/statistics.ts e common/exercise-stats.ts, le stesse di web e iPhone.
+// Profile of a friend (9.4) and comparison with them (9.5). The friend's numbers are computed ONLY on their visible workouts
+// (finished, 'friends'): old or private ones do not enter, so the profile shows nothing that could not be shown already.
+// The numbers of who asks (in the comparison) are computed on all their finished workouts. The functions are those of
+// common/statistics.ts and common/exercise-stats.ts, the same as web and iPhone.
 
 import type { LiveDoc } from '../common/docs.ts'
 import type { Measure } from '../common/domain.ts'
@@ -16,8 +16,8 @@ export const PERIODS = [7, 30, 90, 365, 0] as const
 interface Side { digests: WorkoutDigest[]; lk: Lookup; sets: Map<string, ExSet[]>; exercises: LiveDoc<'exercise'>[]; workouts: number }
 
 /**
- * Gli allenamenti di un utente da mostrare a chi li guarda. `all`: tutti i finiti (per chi guarda i propri numeri);
- * altrimenti solo i visibili agli amici e solo gli esercizi non nascosti né archiviati.
+ * A user's workouts to show to whoever is looking. `all`: all the finished ones (for who looks at their own numbers);
+ * otherwise only those visible to friends and only the exercises that are neither hidden nor archived.
  */
 function sideOf(store: Store, owner: number, all: boolean): Side {
   const exercises = store.docsOfKind(owner, 'exercise')
@@ -46,7 +46,7 @@ function sideOf(store: Store, owner: number, all: boolean): Side {
   return { digests, lk, sets, exercises, workouts: workouts.length }
 }
 
-/** Gli username silenziati da `me` (impostazione `mutedFriends`), in minuscolo. */
+/** The usernames muted by `me` (setting `mutedFriends`), in lowercase. */
 export const mutedBy = (store: Store, me: number): Set<string> => {
   const v = store.setting(me, 'mutedFriends')
   return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').map((x) => x.toLowerCase()) : [])
@@ -57,9 +57,9 @@ export function profileOf(store: Store, me: number, p: Person, now = Date.now())
   const days = side.digests.map((d) => d.date)
   return {
     ...personOf(p),
-    // quello che la lega mostra già (activityOf): non cresce
+    // what the league already shows (activityOf): it does not grow
     activity: activityOf(store.live(p.id), now),
-    // i numeri degli allenamenti che ha scelto di mostrare, e le ultime 12 settimane per il grafico
+    // the numbers of the workouts they chose to show, and the last 12 weeks for the chart
     shared: { workouts: side.workouts, sets: side.digests.reduce((n, d) => n + d.sets, 0), first: days.length ? Math.min(...days) : null, last: days.length ? Math.max(...days) : null },
     weeks: weeklyActivity(side.digests, 12, now),
     muted: mutedBy(store, me).has(p.username.toLowerCase()),
@@ -70,11 +70,11 @@ const slimRecords = (sets: ExSet[], measure: Measure | undefined) =>
   personalRecords(sets, measure).map((r) => ({ kind: r.kind, value: r.value, weight: r.weight, reps: r.reps, ...(r.seconds !== undefined ? { seconds: r.seconds } : {}), ...(r.distance !== undefined ? { distance: r.distance } : {}) }))
 
 export function compareWith(store: Store, me: Person, friend: Person, days: number, now = Date.now()) {
-  const mine = sideOf(store, me.id, true), his = sideOf(store, friend.id, false)
+  const mine = sideOf(store, me.id, true), theirs = sideOf(store, friend.id, false)
   const span = days > 0 ? days : 3650
   const from = periodRanges(span, now).current[0]
   const inPeriod = (sets: ExSet[]) => sets.filter((s) => dayKey(s.workoutDate) >= from)
-  // esercizi in comune: stessa voce del catalogo e stesso tipo di misura (altrimenti i numeri non si confrontano)
+  // exercises in common: same catalog entry and same measure type (otherwise the numbers do not compare)
   const byCatalog = (side: Side) => {
     const out = new Map<string, { name: string; measure: Measure | undefined; sets: ExSet[] }>()
     for (const e of side.exercises) {
@@ -86,7 +86,7 @@ export function compareWith(store: Store, me: Person, friend: Person, days: numb
     }
     return out
   }
-  const a = byCatalog(mine), b = byCatalog(his)
+  const a = byCatalog(mine), b = byCatalog(theirs)
   const exercises = [...a].flatMap(([catalog, x]) => {
     const y = b.get(catalog)
     if (!y || x.measure !== y.measure) return []
@@ -100,8 +100,8 @@ export function compareWith(store: Store, me: Person, friend: Person, days: numb
     }]
   }).sort((p, q) => q.sets - p.sets || (p.catalog < q.catalog ? -1 : 1)).slice(0, 100).map(({ sets: _s, ...rest }) => rest)
   return {
-    days, with: { ...personOf(friend), shared: his.workouts },
-    me: comparePeriods(mine.digests, span, now).current, friend: comparePeriods(his.digests, span, now).current,
+    days, with: { ...personOf(friend), shared: theirs.workouts },
+    me: comparePeriods(mine.digests, span, now).current, friend: comparePeriods(theirs.digests, span, now).current,
     exercises,
   }
 }

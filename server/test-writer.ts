@@ -1,5 +1,5 @@
-// Usato da store-rev.test.ts: un processo a parte che scrive nello stesso database (come la seconda versione di «Blu e verde»).
-// Uso: node server/test-writer.ts <cartella dati> <id utente> <quanti> <prefisso uuid>
+// Used by store-rev.test.ts: a separate process writing to the same database (like the second version of blue and green).
+// Usage: node server/test-writer.ts <data folder> <user id> <count> <uuid prefix>
 import { openStore } from './store.ts'
 
 const [dir, user, count, prefix] = process.argv.slice(2)

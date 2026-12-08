@@ -1,12 +1,12 @@
-// Gli allenamenti che un amico ha scelto di mostrare (visibilità 'friends'): feed, dettaglio, profilo, confronto.
-// Regole, tutte valutate a ogni richiesta (mai in cache):
-//  - esce solo un allenamento finito, vivo, con `visibility: 'friends'`, e solo a chi è amico di chi l'ha fatto (o a lui);
-//  - i campi che escono sono elencati uno per uno qui: mai uno spread di un documento;
-//  - non escono mai: note di scheda/esercizio/`today`, recupero, rpe, ora delle serie, battito, kcal, peso corporeo (il volume
-//    è peso x ripetizioni, mai col peso corporeo), sesso, anno di nascita, esercizi nascosti o archiviati, foto dei progressi.
-//    L'unico testo libero è la descrizione dell'allenamento (`note`), che l'autore scrive per essere letta.
-// ponytail: per il dettaglio si rilegge l'archivio dell'autore (servono i record); il feed legge solo serie ed esercizi
-// degli allenamenti della pagina. Una cache per utente se gli utenti diventano centinaia.
+// The workouts a friend chose to show (visibility 'friends'): feed, detail, profile, comparison.
+// Rules, all evaluated at every request (never cached):
+//  - only a workout that is finished, alive and with `visibility: 'friends'` gets out, and only to friends of who did it (or to them);
+//  - the fields that get out are listed one by one here: never a spread of a document;
+//  - never out: program/exercise/`today` notes, rest, rpe, time of the sets, heart rate, kcal, body weight (the volume is
+//    weight x reps, never with body weight), sex, year of birth, hidden or archived exercises, progress photos.
+//    The only free text is the workout description (`note`), which the author writes to be read.
+// ponytail: the detail reads the author's archive again (the records are needed); the feed reads only sets and exercises
+// of the workouts of the page. A cache per user if the users become hundreds.
 
 import { normUuid, split, type ExerciseDoc, type LiveDoc, type WorkoutDoc } from '../common/docs.ts'
 import type { Measure } from '../common/domain.ts'
@@ -19,10 +19,10 @@ import type { Person, Store } from './store.ts'
 export const FEED_PAGE = 20
 const CATALOG_BY_ID = new Map(CATALOG.map((e) => [e.id, e]))
 
-/** Gli esercizi che si possono mostrare: non archiviati, non nascosti (la stessa regola di social.ts). */
+/** The exercises that can be shown: not archived, not hidden (the same rule as social.ts). */
 export const shown = (e: LiveDoc<'exercise'>): boolean => !e.data.isArchived && !e.data.hidden
 
-/** I muscoli di un esercizio: quelli della voce del catalogo, o i propri se è personalizzato. */
+/** The muscles of an exercise: those of the catalog entry, or its own if it is custom. */
 export const musclesOfExercise = (e: ExerciseDoc): readonly Muscle[] => (e.catalog ? CATALOG_BY_ID.get(e.catalog)?.muscles ?? [] : e.muscles)
 
 export interface Lookup extends StatsLookup {
@@ -39,8 +39,8 @@ export function lookupOf(exercises: LiveDoc<'exercise'>[]): Lookup {
 }
 
 /**
- * Durata in secondi: fine meno inizio, meno le pause se il documento le dichiara. 0 se non si sa.
- * ponytail: da sostituire con la funzione comune della durata (common/stats.ts) quando arriva.
+ * Duration in seconds: end minus start, minus the pauses if the document declares them. 0 if unknown.
+ * ponytail: to be replaced by the common duration function (common/stats.ts) when it arrives.
  */
 export function durationOf(w: WorkoutDoc): number {
   const paused = (w as { paused?: unknown }).paused
@@ -49,19 +49,19 @@ export function durationOf(w: WorkoutDoc): number {
 }
 
 /**
- * Il carico sollevato che si può mostrare: peso x ripetizioni per i tipi dove il peso è un carico (peso e ripetizioni, zavorra).
- * Mai (corpo + zavorra) né (corpo - aiuto): ricostruirebbero il peso corporeo.
+ * The load lifted that can be shown: weight x reps for the types where the weight is a load (weight and reps, added weight).
+ * Never (body + added) nor (body - assistance): they would give the body weight away.
  */
 export const plainVolume = (s: { weight: number; reps: number }, measure: Measure | undefined): number =>
   measure === undefined || measure === 'weighted' ? s.weight * s.reps : 0
 
 export const personOf = (p: Person) => ({ id: p.id, username: p.username, name: p.name })
 
-// ---- cursore -------------------------------------------------------------------------------------------
+// ---- cursor --------------------------------------------------------------------------------------------
 
 export interface Cursor { date: string; owner: number; uuid: string }
 export const encodeCursor = (c: Cursor): string => Buffer.from(JSON.stringify([c.date, c.owner, c.uuid])).toString('base64url')
-/** `null` se non è un cursore valido (la richiesta riparte dall'inizio solo se manca, non se è rotto: la rotta risponde 400). */
+/** `null` if it is not a valid cursor (the request starts from the beginning only if it is missing, not if it is broken: the route answers 400). */
 export function decodeCursor(text: string): Cursor | null {
   try {
     const [date, owner, uuid] = JSON.parse(Buffer.from(text, 'base64url').toString('utf8')) as unknown[]
@@ -71,20 +71,20 @@ export function decodeCursor(text: string): Cursor | null {
   } catch { return null }
 }
 
-// ---- elenco --------------------------------------------------------------------------------------------
+// ---- list ----------------------------------------------------------------------------------------------
 
 export interface FeedItem {
   owner: { id: number; username: string; name: string }
   uuid: string; name: string; note?: string; date: string; endedAt: string
-  /** Durata in secondi. */
+  /** Duration in seconds. */
   seconds: number
-  /** Serie di lavoro (riscaldamento escluso) e carico sollevato in kg x ripetizioni. */
+  /** Working sets (warm-up excluded) and load lifted in kg x reps. */
   sets: number; volume: number
-  /** I primi tre esercizi nell'ordine in cui si sono fatti, e quanti altri ce ne sono. */
+  /** The first three exercises in the order they were done, and how many more there are. */
   exercises: { catalog: string; name: string }[]; more: number
-  /** Gli sha256 delle foto (fino a 3): si leggono da `GET /api/friends/<id>/workouts/<uuid>/photos/<sha>`. */
+  /** The sha256 of the photos (up to 3): read from `GET /api/friends/<id>/workouts/<uuid>/photos/<sha>`. */
   photos: string[]
-  /** I mi piace (solo di chi e' amico del proprietario) e il numero di commenti. */
+  /** The likes (only from friends of the owner) and the number of comments. */
   likes: { n: number; me: boolean }; commentCount: number
 }
 
@@ -93,7 +93,7 @@ const NO_SOCIAL: Social = { likes: { n: 0, me: false, recent: [] }, comments: 0 
 
 const byOrder = (a: LiveDoc<'set'>, b: LiveDoc<'set'>) => a.data.order - b.data.order || (a.uuid < b.uuid ? -1 : 1)
 
-/** Le serie che si mostrano di un allenamento: esercizio visibile, in ordine. */
+/** The sets shown of a workout: visible exercise, in order. */
 export function shownSets(sets: LiveDoc<'set'>[], lk: Lookup): LiveDoc<'set'>[] {
   return sets.filter((s) => s.data.exercise !== null && lk.shown.has(s.data.exercise)).sort(byOrder)
 }
@@ -115,8 +115,8 @@ export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveD
 }
 
 /**
- * Una pagina di allenamenti visibili dei `owners` (già verificati come amici di chi chiede: tocca a chi chiama), dal più recente.
- * `next` è il cursore per la pagina dopo, o null se non ce n'è.
+ * A page of visible workouts of the `owners` (already checked as friends of who asks: that is up to the caller), newest first.
+ * `next` is the cursor for the next page, or null if there is none.
  */
 export function feedPage(store: Store, viewer: number, owners: Person[], cursor: Cursor | null): { items: FeedItem[]; next: string | null } {
   const rows = owners.flatMap((o) => store.workoutsOf(o.id, FEED_PAGE + 1, cursor ?? undefined).map((r) => ({ o, ...r })))
@@ -134,21 +134,21 @@ export function feedPage(store: Store, viewer: number, owners: Person[], cursor:
 }
 
 
-// ---- dettaglio di un allenamento ------------------------------------------------------------------------
+// ---- detail of a workout --------------------------------------------------------------------------------
 
 export interface DetailSet { weight: number; reps: number; warmup?: true; type?: string; seconds?: number; distance?: number; singleArm?: true; record?: true }
 export interface DetailExercise { catalog: string; name: string; group: string; measure?: Measure; muscles: readonly Muscle[]; sets: DetailSet[] }
-/** Quello che serve per ricopiare l'allenamento come scheda: esercizio, serie e ripetizioni, mai pesi, note o recuperi. */
+/** What is needed to copy the workout as a program: exercise, sets and reps, never weights, notes or rests. */
 export interface CopyRow { catalog: string; name: string; group: string; measure?: Measure; muscles?: readonly Muscle[]; sets: number; repsMin: number; repsMax: number }
 export interface DetailComment { id: number; user: { id: number; username: string; name: string }; text: string; date: number; mine: boolean; canDelete: boolean }
 export interface Detail extends FeedItem {
-  /** Gli ultimi che hanno messo mi piace (al massimo 3). */
+  /** The last people who liked it (at most 3). */
   recentLikes: { username: string; name: string }[]
   comments: DetailComment[]
   exercises: DetailExercise[]
-  /** Serie per muscolo (1 al principale, mezza ai secondari) e per gruppo, riscaldamento escluso. */
+  /** Sets per muscle (1 to the main one, half to the secondary ones) and per group, warm-up excluded. */
   muscles: Record<string, number>; groups: Record<string, number>
-  /** I record battuti in questo allenamento. */
+  /** The records broken in this workout. */
   records: { catalog: string; name: string; weight: number; reps: number; seconds?: number; distance?: number }[]
   copy: { name: string; rows: CopyRow[] }
 }

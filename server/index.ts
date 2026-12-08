@@ -1,5 +1,5 @@
-// Peak: server unico (node:http, node:sqlite, nessuna dipendenza). Serve il client compilato (web/dist),
-// l'API per web e iPhone e il login con yG. Sull'egg Pelican ogni riavvio è anche un deploy: git pull e questo file.
+// Peak: a single server (node:http, node:sqlite, no dependencies). It serves the built client (web/dist),
+// the API for web and iPhone and the sign-in with yG. On the Pelican egg every restart is also a deploy: git pull and this file.
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createHash } from 'node:crypto'
@@ -22,7 +22,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.map': 'application/json',
 }
 
-/** Il commit di questa cartella. In una cartella di `git worktree` (le versioni di «Blu e verde») `.git` è un file che rimanda al vero. */
+/** The commit of this folder. In a `git worktree` folder (the versions of blue and green) `.git` is a file that points to the real one. */
 export function commitOf(root = ROOT): string {
   try {
     let gitDir = join(root, '.git')
@@ -41,7 +41,7 @@ export function commitOf(root = ROOT): string {
   } catch { return 'sconosciuto' }
 }
 
-/** I file di web/dist in memoria, letti una volta: il percorso della richiesta non tocca mai il disco. */
+/** The files of web/dist in memory, read once: the path of the request never touches the disk. */
 function loadStatic(dir: string): Map<string, { body: Buffer; type: string; cache: string }> {
   const out = new Map<string, { body: Buffer; type: string; cache: string }>()
   const walk = (d: string, prefix: string) => {
@@ -61,9 +61,9 @@ function loadStatic(dir: string): Map<string, { body: Buffer; type: string; cach
 }
 
 /**
- * Cloudflare tiene in cache js, css e immagini senza hash (per ore, ignorando il nostro `no-cache`): dopo un
- * aggiornamento la pagina nuova trovava lo script vecchio. Nelle pagine ogni file locale senza hash (welcome.js,
- * .css, .mp4, icone) si chiama con `?v=<hash del contenuto>`: cambia il file, cambia l'indirizzo, e arriva subito.
+ * Cloudflare caches js, css and images without a hash (for hours, ignoring our `no-cache`): after an update the new page
+ * found the old script. In the pages every local file without a hash (welcome.js, .css, .mp4, icons) is called with
+ * `?v=<hash of the content>`: the file changes, the address changes, and it arrives at once.
  */
 function versionLinks(files: Map<string, { body: Buffer; type: string; cache: string }>) {
   for (const [url, page] of files) {
@@ -79,14 +79,14 @@ function versionLinks(files: Map<string, { body: Buffer; type: string; cache: st
 
 export interface AppOptions {
   dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string
-  /** Per i test: al posto della vera chiamata al servizio push. */ send?: Send
-  /** Per i test: attesa e pausa degli avvisi sociali, in ms. */ socialTiming?: { delay: number; cooldown: number }
+  /** For the tests: instead of the real call to the push service. */ send?: Send
+  /** For the tests: delay and cooldown of the social notices, in ms. */ socialTiming?: { delay: number; cooldown: number }
 }
 
-/** Costruisce il server senza metterlo in ascolto (i test lo avviano su una porta a caso). */
+/** Builds the server without listening (the tests start it on a random port). */
 export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, 'web/dist'), send, socialTiming }: AppOptions) {
   const store = openStore(dataDir)
-  store.migrateCatalog() // collega al catalogo gli esercizi che non hanno ancora l'id (una volta per esercizio)
+  store.migrateCatalog() // links to the catalog the exercises that have no id yet (once per exercise)
   const auth = createAuth(store, loadAuthConfig(env), dataDir)
   const baseUrl = (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, '')
   const push = createPush(store, dataDir, baseUrl, send, socialTiming)
@@ -99,19 +99,19 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
     const { path, query } = modernize(res, url)
     if (await auth.handle(req, res, path, query)) return
     if (await api(req, res, path, query)) return
-    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'metodo')
+    if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'method')
 
-    // la pagina dell'app solo con una sessione: senza, al benvenuto (con «Accedi con yG»). Il resto (asset, manifest, sw) è pubblico.
+    // the app page only with a session: without it, to the welcome page (with "Sign in with yG"). The rest (assets, manifest, sw) is public.
     const isShell = path === '/' || path === '/index.html'
     const me = auth.userOf(req, 'page')
     const go = (to: string, setCookie?: string) => {
       res.writeHead(302, { location: to, 'cache-control': 'no-store', ...(setCookie ? { 'set-cookie': setCookie } : {}), ...SECURITY_HEADERS })
       res.end()
     }
-    // il link d'invito: con la sessione va dritto all'app, senza si ricorda il codice (un'ora) e lo riprende dopo il login
+    // the invite link: with a session it goes straight to the app, without one the code is remembered (an hour) and picked up after the sign-in
     const invite = /^\/invite\/([A-Za-z0-9_-]{20,64})$/.exec(path)
     if (invite) return me ? go(`/#/invite/${invite[1]}`) : go('/welcome.html', auth.cookie('peak_invite', invite[1], '/', 3600))
-    // il link di una scheda condivisa: stessa strada (con la sessione all'app, senza si ricorda un'ora); il piano si legge anche senza account da /api/c/<token>
+    // the link of a shared program: same way (with a session to the app, without one it is remembered for an hour); the plan can be read without an account from /api/c/<token>
     const SHARE_TOKEN = /^\d{1,12}\.[A-Za-z0-9_-]{43}$/
     const shared = /^\/shared\/([^/]{1,80})$/.exec(path)
     if (shared && SHARE_TOKEN.test(shared[1])) return me ? go(`/#/shared/${shared[1]}`) : go('/welcome.html', auth.cookie('peak_shared', shared[1], '/', 3600))
@@ -126,7 +126,7 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
       res.end()
       return
     }
-    // il catalogo per i client (l'iPhone se lo tiene aggiornato): pubblico, con ETag
+    // the catalog for the clients (the iPhone keeps it up to date): public, with an ETag
     if (path === '/catalog.json') {
       const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', etag: CATALOG_ETAG, ...SECURITY_HEADERS }
       if (req.headers['if-none-match'] === CATALOG_ETAG) { res.writeHead(304, headers); return void res.end() }
@@ -135,10 +135,10 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
     }
     const file = files.get(isShell ? '/index.html' : path)
     if (!file) {
-      if (files.size === 0) throw new HttpError(503, 'client non compilato: npm run build')
-      throw new HttpError(404, 'non trovato')
+      if (files.size === 0) throw new HttpError(503, 'client not built: npm run build')
+      throw new HttpError(404, 'not found')
     }
-    // Safari riproduce un video solo se il server sa rispondere a un intervallo di byte (Range)
+    // Safari plays a video only if the server can answer a byte range (Range)
     const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '')
     if (range && file.type === 'video/mp4') {
       const size = file.body.length
@@ -155,7 +155,7 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
       return void res.end(req.method === 'HEAD' ? undefined : file.body.subarray(start, end + 1))
     }
     res.writeHead(200, {
-      // sw.js mai in cache, nemmeno su Cloudflare (che ignora `no-cache` sui .js): un aggiornamento deve arrivare subito
+      // sw.js never cached, not even on Cloudflare (which ignores `no-cache` on .js): an update must arrive at once
       'content-type': file.type, 'cache-control': isShell || path === '/sw.js' ? 'no-store' : file.cache,
       ...(file.type === 'video/mp4' ? { 'accept-ranges': 'bytes' } : {}),
       'content-security-policy': APP_CSP, ...SECURITY_HEADERS,
@@ -168,7 +168,7 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
     route(req, res).catch((err) => {
       if (res.headersSent) return void res.end()
       if (err instanceof HttpError) return sendJson(res, err.status, { error: err.message })
-      console.error('errore', req.method, req.url, err)
+      console.error('error', req.method, req.url, err)
       sendJson(res, 500, { error: 'errore interno' })
     })
   })
@@ -206,14 +206,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   push.boot()
   const port = Number(process.env.PORT ?? process.env.SERVER_PORT ?? 3016)
   server.listen(port, '0.0.0.0', () => {
-    // La stringa «Server avviato» è quella che Wings cerca per segnare il server come avviato (egg 1): non cambiarla.
+    // The string «Server avviato» is what Wings looks for to mark the server as started (egg 1): do not change it.
     console.log(`Server avviato sulla porta ${port} (commit ${commitOf()})`)
   })
-  const tick = () => setTimeout(() => { try { nightly() } catch (e) { console.error('notturno', e) } tick() }, msUntil(4)).unref()
+  const tick = () => setTimeout(() => { try { nightly() } catch (e) { console.error('nightly', e) } tick() }, msUntil(4)).unref()
   tick()
-  // il portale per yG: una porta a parte, che NPM non pubblica (solo se YG_PORTAL_TOKEN è impostato)
+  // the portal for yG: a separate port, which NPM does not publish (only if YG_PORTAL_TOKEN is set)
   const portalPort = Number(process.env.PORTAL_PORT ?? 3017)
-  portal?.listen(portalPort, '0.0.0.0', () => console.log(`Portale per yG sulla porta ${portalPort}`))
+  portal?.listen(portalPort, '0.0.0.0', () => console.log(`Portal for yG on port ${portalPort}`))
   // child of the switchboard: the role changes without a restart (promotion), and if the switchboard disappears the child exits
   process.on('message', (m: { role?: string; ruolo?: string }) => {
     const role = m?.role ?? (m?.ruolo === 'nuovo' ? 'new' : m?.ruolo === 'attivo' ? 'active' : undefined)

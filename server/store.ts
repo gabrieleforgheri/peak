@@ -1,6 +1,6 @@
-// SQLite (node:sqlite, WAL): utenti, sessioni, dispositivi, documenti sincronizzati, foto.
-// Più processi possono aprire lo stesso file (le due versioni di «Blu e verde»): il contatore `rev` sta nel database,
-// si incrementa nella stessa transazione IMMEDIATE della scrittura, e `pull` legge documenti e rev in una sola transazione.
+// SQLite (node:sqlite, WAL): users, sessions, devices, synced documents, photos.
+// Several processes can open the same file (the two versions of blue and green): the `rev` counter lives in the database,
+// it goes up in the same IMMEDIATE transaction as the write, and `pull` reads documents and rev in a single transaction.
 
 import { DatabaseSync } from 'node:sqlite'
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
@@ -32,9 +32,9 @@ CREATE INDEX IF NOT EXISTS docs_rev ON docs(user_id, rev);
 CREATE TABLE IF NOT EXISTS photos (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, sha TEXT NOT NULL, data BLOB NOT NULL,
   created_at INTEGER NOT NULL, UNIQUE(user_id, sha));
--- le serie di un allenamento (feed e dettaglio degli amici): indice sull'espressione JSON, solo sulle serie vive
+-- the sets of a workout (friends' feed and detail): index on the JSON expression, only on live sets
 CREATE INDEX IF NOT EXISTS docs_set_wk ON docs(user_id, json_extract(data, '$.workout')) WHERE kind = 'set' AND deleted = 0;
--- fase 9: mi piace e commenti stanno fuori dai documenti personali (di chi li scrive e di chi li riceve); si cancellano con l'utente
+-- phase 9: likes and comments live outside the personal documents (of who writes them and of who gets them); they go away with the user
 CREATE TABLE IF NOT EXISTS likes (
   owner INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, workout TEXT NOT NULL,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE INDEX IF NOT EXISTS comments_wk ON comments(owner, workout, id);
 CREATE INDEX IF NOT EXISTS comments_user ON comments(user_id);
 CREATE INDEX IF NOT EXISTS comments_new ON comments(owner, created_at);
--- condivisioni di una scheda o di un giorno: del token si tiene solo l'hash; sparisce con l'utente e con il documento condiviso
+-- shares of a program or a day: only the hash of the token is kept; they go away with the user and with the shared document
 CREATE TABLE IF NOT EXISTS shares (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind TEXT NOT NULL CHECK (kind IN ('template', 'program')), uuid TEXT NOT NULL, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
@@ -66,12 +66,12 @@ CREATE TABLE IF NOT EXISTS rev_counter (id INTEGER PRIMARY KEY CHECK (id = 1), r
 INSERT OR IGNORE INTO rev_counter (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM docs;
 `
 
-/** Le due ricerche per token, uguali per il server e per lo smistatore (che le legge in sola lettura). */
+/** The two lookups by token, the same for the server and for the switchboard (which reads them read-only). */
 export const SESSION_USER_SQL = 'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
 export const DEVICE_USER_SQL = 'SELECT u.*, d.id AS device_id, d.used_at AS used_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?'
 
 export interface User { id: number; sub: string; email: string; username: string; name: string }
-/** Chi si mostra agli altri: l'username di yG, mai l'email. */
+/** Who is shown to others: the yG username, never the email. */
 export interface Person { id: number; username: string; name: string }
 export type FriendState = 'none' | 'friends' | 'sent' | 'received'
 export interface Device { id: number; name: string; created_at: number; used_at: number | null }
@@ -83,28 +83,28 @@ export interface PushResult {
 }
 
 const DAY = 86_400_000
-/** `format` viene dal client e non e' fidato: conta solo un intero > 1, altrimenti 1 (il client piu' vecchio). */
+/** `format` comes from the client and is not trusted: only an integer > 1 counts, otherwise 1 (the oldest client). */
 const formatOf = (format: unknown): number => (Number.isInteger(format) && (format as number) > 1 ? (format as number) : 1)
-/** Il client con questo formato conosce il tipo? */
+/** Does the client with this format know the kind? */
 const knowsKind = (kind: Kind, format: number): boolean => (KIND_FORMAT[kind] ?? 1) <= format
 export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
-/** Una m dal futuro bloccherebbe per sempre il documento: si rifiuta oltre due giorni. */
+/** An `m` from the future would lock the document forever: it is refused beyond two days. */
 const MAX_FUTURE_MS = 2 * DAY
 
 export function openStore(dataDir: string) {
   mkdirSync(dataDir, { recursive: true })
   const db = new DatabaseSync(join(dataDir, 'peak.db'))
-  db.exec('PRAGMA busy_timeout = 5000') // prima di tutto il resto: due processi che aprono insieme si aspettano
+  db.exec('PRAGMA busy_timeout = 5000') // before anything else: two processes opening together wait for each other
   db.exec('PRAGMA journal_mode = WAL')
   db.exec('PRAGMA foreign_keys = ON')
   db.exec(SCHEMA)
-  // le iscrizioni push nate prima della fase 9 non vogliono gli avvisi sociali: il loro service worker li mostrerebbe come «recupero finito»
+  // push subscriptions born before phase 9 do not want the social notices: their service worker would show them as "rest finished"
   if (!(db.prepare('PRAGMA table_info(push_subs)').all() as { name: string }[]).some((c) => c.name === 'social')) {
     db.exec('ALTER TABLE push_subs ADD COLUMN social INTEGER NOT NULL DEFAULT 0')
   }
-  // A ogni apertura il contatore si porta almeno alla rev più alta dei documenti: una versione di prima (rev in memoria) può averne
-  // scritte di più mentre il database era qui; senza questo, tornando avanti si riassegnerebbero rev già usate. Una volta per apertura.
+  // At every opening the counter is brought at least to the highest rev of the documents: an earlier version (rev in memory) may have
+  // written more while the database was here; without this, moving forward again would reuse revs already given. Once per opening.
   db.exec('UPDATE rev_counter SET rev = MAX(rev, (SELECT COALESCE(MAX(rev), 0) FROM docs)) WHERE id = 1')
   const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (version() < 1) db.exec('PRAGMA user_version = 1')
@@ -136,13 +136,13 @@ export function openStore(dataDir: string) {
     insertPhoto: db.prepare('INSERT OR IGNORE INTO photos (user_id, sha, data, created_at) VALUES (?, ?, ?, ?)'),
     getPhoto: db.prepare('SELECT data FROM photos WHERE user_id = ? AND sha = ?'),
     countPhotos: db.prepare('SELECT COUNT(*) AS n FROM photos WHERE user_id = ?'),
-    // `$.photo`: esercizi e misure; `$.photos[*]`: gli allenamenti (fino a 3)
+    // `$.photo`: exercises and measurements; `$.photos[*]`: workouts (up to 3)
     sweepPhotos: db.prepare(`DELETE FROM photos WHERE created_at < ? AND NOT EXISTS (
       SELECT 1 FROM docs d WHERE d.user_id = photos.user_id AND d.deleted = 0
       AND (json_extract(d.data, '$.photo') = photos.sha
         OR (d.kind = 'workout' AND EXISTS (SELECT 1 FROM json_each(d.data, '$.photos') j WHERE j.value = photos.sha))))`),
-    // gli allenamenti che un amico può vedere: finiti e con visibilità 'friends' (si legge per chiave primaria: gli allenamenti di un utente sono poche centinaia).
-    // Ordine: data, poi uuid, dal più recente. ?2 = data del cursore ('' = dall'inizio), ?3 = uuid-limite (vedi workoutsOf)
+    // the workouts a friend can see: finished and with visibility 'friends' (read by primary key: a user's workouts are a few hundred).
+    // Order: date, then uuid, newest first. ?2 = date of the cursor ('' = from the start), ?3 = boundary uuid (see workoutsOf)
     friendWorkouts: db.prepare(`SELECT uuid, data FROM docs WHERE user_id = ?1 AND kind = 'workout' AND deleted = 0
       AND json_extract(data, '$.visibility') = 'friends' AND json_extract(data, '$.endedAt') IS NOT NULL
       AND (?2 = '' OR json_extract(data, '$.date') < ?2 OR (json_extract(data, '$.date') = ?2 AND uuid < ?3))
@@ -204,8 +204,8 @@ export function openStore(dataDir: string) {
   })
 
   /**
-   * Un client vecchio non manda i campi nati dopo di lui (`catalog`, `hidden`): non devono sparire. Si tiene il valore del
-   * server; per un esercizio nuovo senza `catalog` lo si ricava dal nome.
+   * An old client does not send the fields born after it (`catalog`, `hidden`): they must not disappear. The server's value is
+   * kept; for a new exercise without `catalog` it is worked out from the name.
    */
   const keepMissing = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, row: Record<string, unknown> | undefined) => {
     const before = row?.data ? (JSON.parse(row.data as string) as Record<string, unknown>) : null
@@ -218,9 +218,9 @@ export function openStore(dataDir: string) {
   }
 
   /**
-   * Un client con `format` N non conosce i campi nati dopo N (`FIELD_FORMAT`), quindi la loro assenza non vuol dire «valore di base»:
-   * si tiene quello salvato. Nelle righe di scheda e di piano le serie previste (`rows`) solo se l'obiettivo e' invariato. Le righe si
-   * abbinano per esercizio, l'n-esima con l'n-esima: così riordinare o togliere righe non sposta i campi su un altro esercizio.
+   * A client with `format` N does not know the fields born after N (`FIELD_FORMAT`), so their absence does not mean "default value":
+   * the saved one is kept. In template and plan rows the planned sets (`rows`) only if the target is unchanged. Rows are matched by
+   * exercise, the n-th with the n-th: so reordering or removing rows does not move the fields to another exercise.
    */
   const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null, format: number) => {
     if (!before) return
@@ -243,11 +243,11 @@ export function openStore(dataDir: string) {
   }
 
   const currentRev = () => Number((q.curRev.get() as { rev: number }).rev)
-  /** Sempre dentro `tx` (BEGIN IMMEDIATE): chi scrive è uno solo alla volta, anche fra processi. */
+  /** Always inside `tx` (BEGIN IMMEDIATE): only one writer at a time, across processes too. */
   const write = (userId: number, kind: Kind, uuid: string, data: unknown, m: number, deleted: boolean) => {
     const rev = Number((q.nextRev.get() as { rev: number }).rev)
     q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, rev, deleted ? 1 : 0)
-    // una scheda o un giorno cancellati non hanno piu' un link
+    // a deleted program or day no longer has a link
     if (deleted && (kind === 'template' || kind === 'program')) q.delDocShares.run(userId, kind, uuid)
     if (deleted && kind === 'workout') { q.delWorkoutSocialL.run(userId, uuid); q.delWorkoutSocialC.run(userId, uuid) }
   }
@@ -257,10 +257,10 @@ export function openStore(dataDir: string) {
     close: () => db.close(),
     get rev() { return currentRev() },
 
-    // ---- utenti e sessioni ----
+    // ---- users and sessions ----
     userById: (id: number) => q.userById.get(id) as unknown as User | undefined,
     userBySub: (sub: string) => q.userBySub.get(sub) as unknown as User | undefined,
-    /** Per sub; se non c'è, per email (il sub può cambiare fra provider authentik). Mai crea. */
+    /** By sub; if missing, by email (the sub can change between authentik providers). Never creates. */
     findUser(sub: string, email: string): User | undefined {
       return (q.userBySub.get(sub) as unknown as User | undefined)
         ?? (email ? (q.userByEmail.get(email) as unknown as User | undefined) : undefined)
@@ -295,15 +295,15 @@ export function openStore(dataDir: string) {
     listDevices: (userId: number) => q.listDevices.all(userId) as unknown as Device[],
     deleteDevice: (userId: number, id: number) => Number(q.delDevice.run(id, userId).changes) > 0,
 
-    // ---- amici ----
-    /** Com'è il rapporto di `me` con `other`. */
+    // ---- friends ----
+    /** How `me` stands with `other`. */
     friendState(me: number, other: number): FriendState {
       const r = q.pair.get(me, other, other, me) as { a: number; status: string } | undefined
       // the column keeps its Italian values ('richiesta', 'amici'): two versions share this database, and the old one reads them
       return !r ? 'none' : r.status === 'amici' ? 'friends' : r.a === me ? 'sent' : 'received'
     },
     areFriends(x: number, y: number): boolean { return this.friendState(x, y) === 'friends' },
-    /** Richiesta di amicizia; se l'altro l'aveva già fatta a te, siete amici. Ritorna lo stato che ne risulta. */
+    /** Friend request; if the other had already sent you one, you are friends. Returns the resulting status. */
     requestFriend(from: number, to: number, now = Date.now()): FriendState {
       if (from === to || !q.userById.get(to)) return 'none'
       return tx(() => {
@@ -314,9 +314,9 @@ export function openStore(dataDir: string) {
       })
     },
     acceptFriend: (me: number, other: number) => Number(q.acceptFriend.run(other, me).changes) > 0,
-    /** Rifiuta, annulla o toglie dagli amici: in ogni caso la coppia sparisce. */
+    /** Declines, cancels or removes a friend: in every case the pair disappears. */
     removeFriend(me: number, other: number) {
-      // toglierlo dagli amici porta via anche i mi piace e i commenti dell'uno sui allenamenti dell'altro
+      // removing a friend also takes away the likes and comments of each on the other's workouts
       return tx(() => { q.delPairLikes.run(me, other); q.delPairComments.run(me, other); return Number(q.delPair.run(me, other, other, me).changes) > 0 })
     },
     friends: (me: number) => ({
@@ -325,21 +325,21 @@ export function openStore(dataDir: string) {
       sent: q.sentTo.all(me) as unknown as Person[],
     }),
     person: (id: number) => (q.userById.get(id) as unknown as User | undefined),
-    /** Per username: esatto, oppure l'inizio (almeno 3 caratteri). Solo chi ha già usato Peak, al massimo 10. */
+    /** By username: exact, or the beginning (at least 3 characters). Only people who have used Peak, at most 10. */
     searchUsers(me: number, text: string): Person[] {
       const t = text.trim().replace(/^@/, '')
       if (t.length < 2) return []
       const prefix = t.length >= 3 ? t.replace(/[\\%_]/g, '\\$&') + '%' : '\u0000'
       return (q.findUsers.all(me, t, prefix) as unknown as User[]).map((u) => ({ id: u.id, username: u.username, name: u.name }))
     },
-    /** Un invito monouso: in chiaro solo qui, nel database c'è l'hash. Ne restano al massimo 20 per utente. */
+    /** A one-time invite: in clear only here, the database has the hash. At most 20 are kept per user. */
     createInvite(userId: number, now = Date.now()): { code: string; expiresAt: number } {
       const code = newToken()
       const expiresAt = now + 7 * DAY
       tx(() => { q.insertInvite.run(hash(code), userId, expiresAt); q.delOldInvites.run(now, userId, userId) })
       return { code, expiresAt }
     },
-    /** Usa un invito: chi lo apre e chi l'ha fatto diventano amici, il codice si consuma. `null` se non vale più o è il proprio. */
+    /** Uses an invite: who opens it and who made it become friends, the code is used up. `null` if it is no longer valid or is your own. */
     useInvite(code: string, me: number, now = Date.now()): Person | null {
       return tx(() => {
         const row = q.getInvite.get(hash(code)) as { user_id: number; expires_at: number } | undefined
@@ -355,7 +355,7 @@ export function openStore(dataDir: string) {
       })
     },
 
-    /** Toglie sessioni e dispositivi a chi non è fra le email date. Non tocca mai utenti o dati. */
+    /** Takes sessions and devices away from whoever is not among the given emails. Never touches users or data. */
     revokeAccessExcept(emails: Iterable<string>): { users: number } {
       const keep = new Set([...emails].map((e) => e.trim().toLowerCase()).filter(Boolean))
       let users = 0
@@ -370,27 +370,27 @@ export function openStore(dataDir: string) {
       return { users }
     },
 
-    // ---- documenti ----
+    // ---- documents ----
     /**
-     * `format` (1 se manca): un client non riceve i tipi nati dopo di lui (`KIND_FORMAT`). Il suo cursore salta
-     * comunque quelle revisioni: se poi si aggiorna deve rileggere tutto da 0 (lo fanno web e iPhone).
-     * Documenti e rev in una sola lettura: il client non riceve mai una rev più alta dei documenti che ha visto.
+     * `format` (1 if missing): a client does not receive the kinds born after it (`KIND_FORMAT`). Its cursor skips those
+     * revisions anyway: if it updates later it must read everything again from 0 (web and iPhone do).
+     * Documents and rev in a single read: the client never gets a rev higher than the documents it has seen.
      */
     pull(userId: number, after: number, format?: unknown): { rev: number; docs: WireDoc[] } {
       const f = formatOf(format)
       db.exec('BEGIN')
       try {
         const rev = currentRev()
-        // cursore oltre la revisione del server: database ripristinato da un backup, il client deve rileggere tutto
+        // cursor beyond the server's revision: database restored from a backup, the client must read everything again
         const docs = (q.pull.all(userId, after > rev ? 0 : after) as Record<string, unknown>[]).filter((r) => knowsKind(r.kind as Kind, f))
         return { rev, docs: docs.map(toWire) }
       } finally { db.exec('COMMIT') }
     },
 
     /**
-     * Ultimo scrittore vince su `m` (a parità vince chi arriva dopo). Un documento perso torna al client in
-     * `rejected` con la versione del server: senza, un client col cursore già oltre non la vedrebbe mai.
-     * `format`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
+     * Last writer wins on `m` (on a tie, whoever arrives later). A document that lost goes back to the client in
+     * `rejected` with the server's version: without it, a client whose cursor is already past it would never see it.
+     * `format`: the number the client sends next to the documents (see `keepNew`).
      */
     push(userId: number, docs: WireDoc[], now = Date.now(), format?: unknown): PushResult {
       const f = formatOf(format)
@@ -404,7 +404,7 @@ export function openStore(dataDir: string) {
           if (!uuid) { reject('uuid'); continue }
           if (!Number.isInteger(d.m) || d.m < 0) { reject('m'); continue }
           if (typeof d.deleted !== 'boolean') { reject('deleted'); continue }
-          // un orologio avanti non deve far perdere il documento: la `m` troppo nel futuro si porta a adesso
+          // a clock running ahead must not lose the document: an `m` too far in the future is brought to now
           if (d.m > now + MAX_FUTURE_MS) d = { ...d, m: now }
           let data: unknown = null
           if (!d.deleted) {
@@ -413,7 +413,7 @@ export function openStore(dataDir: string) {
             data = parsed.data
           }
           const row = q.getDoc.get(userId, d.kind, uuid) as Record<string, unknown> | undefined
-          // anche il rifiutato è una pull: un tipo che il client non conosce non gli si manda (resta scartato dal giro, il server tiene il suo)
+          // a rejected document is a pull too: a kind the client does not know is not sent to it (it drops out of the round, the server keeps its own)
           if (row && d.m < Number(row.m)) { if (knowsKind(d.kind, f)) out.rejected.push(toWire(row)); continue }
           if (data) {
             const raw = d.data as Record<string, unknown>
@@ -422,31 +422,31 @@ export function openStore(dataDir: string) {
           }
           write(userId, d.kind, uuid, data, d.m, d.deleted)
         }
-        out.rev = currentRev() // dentro la transazione: è la rev di questa scrittura, non di un'altra arrivata dopo
+        out.rev = currentRev() // inside the transaction: it is the rev of this write, not of another one that came later
       })
       return out
     },
 
     /**
-     * Collega al catalogo gli esercizi che non hanno mai avuto il campo `catalog` (per nome), e a quelli che restano
-     * personalizzati fissa l'icona. Una volta sola per esercizio: poi il campo c'è, anche vuoto. Ritorna quanti ne ha toccati.
+     * Links to the catalog the exercises that never had the `catalog` field (by name), and fixes the icon of those that stay
+     * custom. Only once per exercise: afterwards the field is there, even if empty. Returns how many it touched.
      */
     migrateCatalog(now = Date.now()): number {
       type Row = { user_id: number; uuid: string; data: string; m: number }
-      // le letture stanno dentro la transazione: un altro processo non può scrivere fra la lettura e la riscrittura
+      // the reads are inside the transaction: another process cannot write between the read and the rewrite
       let rows: Row[] = []
       tx(() => {
         rows = db.prepare("SELECT user_id, uuid, data, m FROM docs WHERE kind = 'exercise' AND deleted = 0 AND json_extract(data, '$.catalog') IS NULL").all() as Row[]
         for (const r of rows) {
           const data = JSON.parse(r.data) as Record<string, unknown>
           data.catalog = matchByName(CATALOG, String(data.name))?.id ?? ''
-          // un personalizzato tiene l'icona che vedeva, dedotta dal nome: da ora in poi un'icona vuota resta vuota
+          // a custom one keeps the icon it was showing, guessed from the name: from now on an empty icon stays empty
           if (!data.catalog && !isGlyph(data.glyph as string)) data.glyph = suggestedGlyph(String(data.name), data.muscleGroup as MuscleGroup)
           write(r.user_id, 'exercise', r.uuid, data, Math.max(Number(r.m) + 1, now), false)
         }
       })
-      // una volta per database (versione 2): prima un'icona vuota voleva dire «dedotta dal nome», ora «nessuna». Fissa anche
-      // quelle degli esercizi collegati da una 3.0 di prima, che il giro sopra non rivede.
+      // once per database (version 2): an empty icon used to mean "guessed from the name", now it means "none". Also fixes
+      // those of the exercises linked by an earlier 3.0, which the loop above does not look at again.
       if (version() >= 2) return rows.length
       let blank: Row[] = []
       tx(() => {
@@ -462,25 +462,25 @@ export function openStore(dataDir: string) {
     },
 
     /**
-     * Gli allenamenti di `owner` che i suoi amici possono vedere (finiti, visibilità 'friends'), dal più recente. Non controlla
-     * l'amicizia: chi chiama l'ha già fatto. `after`: il cursore del feed (data, proprietario, uuid): restano quelli che lo seguono
-     * nell'ordine (data, proprietario, uuid) decrescente.
+     * The workouts of `owner` that their friends can see (finished, visibility 'friends'), newest first. It does not check the
+     * friendship: the caller already did. `after`: the feed cursor (date, owner, uuid): what is left is what follows it
+     * in descending order of (date, owner, uuid).
      */
     workoutsOf(owner: number, limit: number, after?: { date: string; owner: number; uuid: string }): { uuid: string; data: WorkoutDoc }[] {
       const bound = !after ? '' : after.owner === owner ? after.uuid : after.owner > owner ? '\uffff' : ''
       return (q.friendWorkouts.all(owner, after?.date ?? '', bound, limit) as { uuid: string; data: string }[]).map((r) => ({ uuid: r.uuid, data: JSON.parse(r.data) as WorkoutDoc }))
     },
-    /** Un solo allenamento, se è visibile agli amici (finito, 'friends', vivo). Altrimenti null. */
+    /** A single workout, if friends can see it (finished, 'friends', alive). Otherwise null. */
     friendWorkout(owner: number, uuid: string): WorkoutDoc | null {
       const r = q.friendWorkout.get(owner, uuid) as { data: string } | undefined
       return r ? (JSON.parse(r.data) as WorkoutDoc) : null
     },
     setsOfWorkout: (owner: number, uuid: string) =>
       (q.setsOfWorkout.all(owner, uuid) as { uuid: string; data: string }[]).map((r) => ({ kind: 'set' as const, uuid: r.uuid, data: JSON.parse(r.data) as SetDoc })),
-    /** I documenti vivi di un tipo di un utente (senza `upgradeDoc`: servono solo i campi che ci sono sempre). */
+    /** The live documents of one kind of a user (without `upgradeDoc`: only the fields that are always there are needed). */
     docsOfKind: <K extends Kind>(owner: number, kind: K) =>
       (q.docsOfKind.all(owner, kind) as { uuid: string; data: string }[]).map((r) => ({ kind, uuid: r.uuid, data: upgradeDoc(kind, JSON.parse(r.data)) as DocDataMap[K] }) as LiveDoc<K>),
-    /** Il valore di un'impostazione dell'utente, o `undefined` se non l'ha mai toccata. */
+    /** The value of a user's setting, or `undefined` if they never touched it. */
     setting(owner: number, key: string): unknown {
       const r = q.getDoc.get(owner, 'setting', key) as { data: string | null; deleted: number } | undefined
       return r && !r.deleted && r.data ? (JSON.parse(r.data) as { value: unknown }).value : undefined
@@ -493,7 +493,7 @@ export function openStore(dataDir: string) {
     },
     hasData: (userId: number) => q.hasData.get(userId) !== undefined,
 
-    /** Applica un piano d'importazione (o il catalogo) in una transazione, con `m` sempre in avanti. */
+    /** Applies an import plan (or the catalog) in one transaction, with `m` always moving forward. */
     applyPlan(userId: number, plan: Pick<ImportPlan, 'put' | 'del' | 'photos'>, now = Date.now()) {
       tx(() => {
         const next = (kind: Kind, uuid: string) => {
@@ -506,7 +506,7 @@ export function openStore(dataDir: string) {
       })
     },
 
-    /** Scrive un solo documento lato server (es. lastExportDate). */
+    /** Writes a single document from the server side (e.g. lastExportDate). */
     setSetting(userId: number, key: string, value: unknown, now = Date.now()) {
       tx(() => {
         const row = q.getDoc.get(userId, 'setting', key) as { m: number } | undefined
@@ -514,9 +514,9 @@ export function openStore(dataDir: string) {
       })
     },
 
-    // ---- mi piace e commenti (fase 9.2) ----
-    // Le righe di chi non e' (piu') amico del proprietario non si leggono mai: l'amicizia si ricontrolla a ogni richiesta.
-    /** Per ogni allenamento: quanti mi piace e commenti, se c'e' il tuo, gli ultimi che l'hanno messo. */
+    // ---- likes and comments (phase 9.2) ----
+    // The rows of whoever is not (or no longer) a friend of the owner are never read: the friendship is checked again at every request.
+    /** For each workout: how many likes and comments, whether yours is there, the last people who liked it. */
     socialOf(owner: number, viewer: number, uuids: string[]) {
       const out = new Map<string, { likes: { n: number; me: boolean; recent: { username: string; name: string }[] }; comments: number }>()
       if (!uuids.length) return out
@@ -535,41 +535,41 @@ export function openStore(dataDir: string) {
       }
       return out
     },
-    /** Mette il mi piace (di nuovo = niente). `true` se e' nuovo. */
+    /** Adds the like (again = nothing). `true` if it is new. */
     addLike: (owner: number, workout: string, user: number, now = Date.now()) => Number(q.insertLike.run(owner, workout, user, now).changes) > 0,
     removeLike: (owner: number, workout: string, user: number) => Number(q.delLike.run(owner, workout, user).changes) > 0,
     commentCount: (owner: number, workout: string) => Number((q.countComments.get(owner, workout) as { n: number }).n),
     addComment: (owner: number, workout: string, user: number, body: string, now = Date.now()) =>
       Number(q.insertComment.run(owner, workout, user, body, now).lastInsertRowid),
-    /** Tutti i commenti di un allenamento, dal piu' vecchio, solo di chi e' ancora amico del proprietario (o lui). */
+    /** All the comments of a workout, oldest first, only from whoever is still a friend of the owner (or the owner). */
     commentsOf(owner: number, workout: string, viewer: number) {
       const ok = new Set([owner, ...(q.friendsOf.all(owner) as unknown as Person[]).map((p) => p.id)])
       return (q.commentsOf.all(owner, workout) as { id: number; user_id: number; body: string; created_at: number; username: string; name: string }[])
         .filter((r) => ok.has(r.user_id))
         .map((r) => ({ id: r.id, user: { id: r.user_id, username: r.username, name: r.name }, text: r.body, date: r.created_at, mine: r.user_id === viewer, canDelete: r.user_id === viewer || owner === viewer }))
     },
-    /** Toglie un commento: lo puo' fare chi l'ha scritto o il proprietario dell'allenamento. */
+    /** Removes a comment: who wrote it or the owner of the workout can do it. */
     deleteComment(owner: number, workout: string, id: number, by: number): boolean {
       const c = q.getComment.get(id, owner, workout) as { id: number; user_id: number } | undefined
       if (!c || (c.user_id !== by && owner !== by)) return false
       q.delComment.run(id)
       return true
     },
-    /** Quando hai letto le novita' l'ultima volta (ms), 0 se mai. */
+    /** When you last read the notifications (ms), 0 if never. */
     seenAt: (user: number) => Number((q.getSeen.get(user) as { seen_at: number } | undefined)?.seen_at ?? 0),
     markSeen: (user: number, now = Date.now()) => void q.putSeen.run(user, now),
-    /** Mi piace e commenti arrivati sui tuoi allenamenti dopo `since`, di altri (mai i tuoi): grezzi, li filtra chi chiama. */
+    /** Likes and comments on your workouts that arrived after `since`, from others (never yours): raw, the caller filters them. */
     socialSince(owner: number, since: number) {
       type Ev = { workout: string; user_id: number; created_at: number; username: string; name: string }
       return { likes: q.newLikes.all(owner, since) as Ev[], comments: q.newComments.all(owner, since) as Ev[] }
     },
-    /** Toglie tutto il sociale di un utente (mi piace e commenti fatti e ricevuti, link condivisi): per la cancellazione dell'account. */
+    /** Removes everything social of a user (likes and comments made and received, shared links): for deleting the account. */
     purgeSocial(user: number) { tx(() => { q.delUserLikes.run(user); q.delUserComments.run(user); db.prepare('DELETE FROM notif_seen WHERE user_id = ?').run(user); db.prepare('DELETE FROM shares WHERE user_id = ?').run(user) }) },
 
-    // ---- condivisioni con link (fase 9.7) ----
+    // ---- shares with a link (phase 9.7) ----
     /**
-     * Crea il link di una scheda o di un giorno: `<id>.<casuale>`. Il casuale esiste solo qui, nel database c'e' il suo hash.
-     * `null` se ne hai gia' `max`.
+     * Creates the link of a program or a day: `<id>.<random>`. The random part exists only here, the database has its hash.
+     * `null` if you already have `max`.
      */
     createShare(user: number, kind: 'template' | 'program', uuid: string, max: number, now = Date.now()): { id: number; token: string } | null {
       return tx(() => {
@@ -581,25 +581,25 @@ export function openStore(dataDir: string) {
     },
     listShares: (user: number) => (q.listShares.all(user) as { id: number; kind: 'template' | 'program'; uuid: string; created_at: number }[]),
     revokeShare: (user: number, id: number) => Number(q.delShare.run(id, user).changes) > 0,
-    /** Il link aperto da chiunque: confronto dell'hash a tempo costante. `null` per ogni link non valido, revocato o sconosciuto. */
+    /** The link opened by anyone: constant-time comparison of the hash. `null` for every link that is invalid, revoked or unknown. */
     findShare(token: string): { userId: number; kind: 'template' | 'program'; uuid: string } | null {
       const m = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(token)
       const row = m ? (q.getShare.get(Number(m[1])) as { user_id: number; kind: 'template' | 'program'; uuid: string; token_hash: string } | undefined) : undefined
-      // anche senza riga si confronta qualcosa: il tempo non dice se l'id esiste
+      // something is compared even without a row: the time does not tell whether the id exists
       const stored = Buffer.from(row?.token_hash ?? '0'.repeat(64), 'hex')
       const given = Buffer.from(m ? hash(m[2]) : '0'.repeat(64), 'hex')
       const same = timingSafeEqual(stored, given)
       return row && m && same ? { userId: row.user_id, kind: row.kind, uuid: row.uuid } : null
     },
 
-    // ---- foto ----
+    // ---- photos ----
     savePhoto: (userId: number, sha: string, bytes: Uint8Array, now = Date.now()) => void q.insertPhoto.run(userId, sha, bytes, now),
     getPhoto: (userId: number, sha: string) => (q.getPhoto.get(userId, sha) as { data: Uint8Array } | undefined)?.data ?? null,
     photoCount: (userId: number) => Number((q.countPhotos.get(userId) as { n: number }).n),
-    /** Foto che nessun esercizio vivo richiama e più vecchie di 24 h. */
+    /** Photos that no live exercise refers to and older than 24 h. */
     sweepPhotos: (now = Date.now()) => Number(q.sweepPhotos.run(now - DAY).changes),
 
-    /** Copia coerente del database per il backup di Pelican (VACUUM INTO rifiuta un file esistente). */
+    /** Consistent copy of the database for Pelican's backup (VACUUM INTO refuses an existing file). */
     backupTo(path: string) { db.exec(`VACUUM INTO '${path.replace(/'/g, "''")}'`) },
   }
 }

@@ -1,6 +1,6 @@
-// Condividere una scheda o un giorno con un link (9.7). Il link porta un token casuale: nel database c'è solo il suo hash,
-// si legge senza account, si revoca. Chi lo apre vede solo il piano (esercizi, serie, ripetizioni) e il nome di chi l'ha fatto:
-// niente pesi, note, recuperi, superset, righe previste, esercizi nascosti o archiviati, altro sul proprietario.
+// Sharing a program or a day with a link (9.7). The link carries a random token: the database only has its hash,
+// it is read without an account, it can be revoked. Who opens it only sees the plan (exercises, sets, reps) and the name of who made it:
+// no weights, notes, rests, supersets, planned rows, hidden or archived exercises, nothing else about the owner.
 
 import { isoSec, newUuid, parseDoc, type ExerciseDoc, type Kind, type LiveDoc, type TemplateDoc } from '../common/docs.ts'
 import type { Measure } from '../common/domain.ts'
@@ -15,7 +15,7 @@ const MAX_DAYS = 30
 
 export interface PlanRow { catalog: string; name: string; group: string; measure?: Measure; muscles?: readonly Muscle[]; sets: number; repsMin: number; repsMax: number }
 export interface PlanDay { name: string; weekday: number; rows: PlanRow[] }
-/** Quello che esce dal link pubblico. */
+/** What gets out of the public link. */
 export interface SharedPlan { kind: 'template' | 'program'; name: string; from: string; useDays?: boolean; days: PlanDay[] }
 
 const dayOf = (t: TemplateDoc, lk: ReturnType<typeof lookupOf>): PlanDay => ({
@@ -26,7 +26,7 @@ const dayOf = (t: TemplateDoc, lk: ReturnType<typeof lookupOf>): PlanDay => ({
   }),
 })
 
-/** Il piano condiviso, letto adesso dai documenti del proprietario; `null` se la scheda o il giorno non esistono più. */
+/** The shared plan, read now from the owner's documents; `null` if the program or the day no longer exist. */
 export function planOf(store: Store, share: { userId: number; kind: 'template' | 'program'; uuid: string }): SharedPlan | null {
   const owner = store.person(share.userId)
   if (!owner) return null
@@ -46,8 +46,8 @@ export function planOf(store: Store, share: { userId: number; kind: 'template' |
 }
 
 /**
- * Importa un piano nell'account di `user` come documenti normali: una scheda per giorno (e la scheda generale se era un
- * programma), e gli esercizi che mancano (dal catalogo, o personalizzati). Gli esercizi che hai già si riusano.
+ * Imports a plan into the account of `user` as normal documents: a template per day (and the general program if it was a
+ * program), and the missing exercises (from the catalog, or custom). The exercises you already have are reused.
  */
 export function importPlan(store: Store, user: number, plan: SharedPlan, now = Date.now()) {
   const mine = store.docsOfKind(user, 'exercise')
@@ -61,7 +61,7 @@ export function importPlan(store: Store, user: number, plan: SharedPlan, now = D
       : all.find((e) => !e.data.catalog && e.data.name.trim().toLowerCase() === row.name.trim().toLowerCase())
     if (same) return same.uuid
     const entry = row.catalog ? CATALOG_BY_ID.get(row.catalog) : undefined
-    // una voce di catalogo che questo server non conosce diventa un esercizio personalizzato con quel nome
+    // a catalog entry this server does not know becomes a custom exercise with that name
     const data: ExerciseDoc = {
       name: (entry ? (language === 'en' ? entry.en : entry.it) : row.name).slice(0, 80) || 'Senza nome', muscleGroup: (entry?.group ?? row.group) as ExerciseDoc['muscleGroup'],
       notes: '', incrementStep: entry?.step ?? 2.5, sortIndex: mine.length + created.length, isArchived: false, createdAt: isoSec(now),
@@ -83,10 +83,10 @@ export function importPlan(store: Store, user: number, plan: SharedPlan, now = D
     put.push({ kind: 'template', uuid, data: { name: day.name, items, sortIndex: base + i, createdAt: isoSec(now), hidden: false, icon: '', program: programUuid, weekday: day.weekday } })
     return uuid
   })
-  // tutto passa da parseDoc, come ogni documento in ingresso
+  // everything goes through parseDoc, like every incoming document
   const checked = put.map((p) => {
     const parsed = parseDoc(p.kind, p.uuid, p.data)
-    if ('error' in parsed) throw new Error(`importazione: ${p.kind} ${parsed.error}`)
+    if ('error' in parsed) throw new Error(`import: ${p.kind} ${parsed.error}`)
     return { kind: p.kind, uuid: p.uuid, data: parsed.data }
   })
   store.applyPlan(user, { put: checked, del: [], photos: new Map() }, now)
