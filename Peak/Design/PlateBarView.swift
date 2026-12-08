@@ -66,7 +66,7 @@ struct PlateBarView: View {
             let weight = Fmt.weight(group.plate, unit: unit, includeSymbol: false)
             return group.count > 1 ? "\(group.count) × \(weight)" : weight
         }
-        return parts.joined(separator: " + ") + " \(unit.symbol) per lato"
+        return parts.joined(separator: " + ") + " \(unit.symbol) per lato".tr
     }
 
     private func plateShape(_ plate: Double) -> some View {

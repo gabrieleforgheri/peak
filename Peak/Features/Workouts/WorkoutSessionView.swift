@@ -106,6 +106,29 @@ struct WorkoutSessionView: View {
         workout.templateUUID.flatMap { id in templates.first { $0.uuid == id } }
     }
 
+    /// Sopra la tastiera. Non è un `ToolbarItem(placement: .keyboard)`: quello galleggia sopra i campi e copre la riga che si scrive.
+    private var keyboardBar: some View {
+        HStack {
+            if let key = focus, key.field == .weight, let exercise = freshKnown()[key.exercise] {
+                Button {
+                    drafts.flush()
+                    focus = nil
+                    platesTarget = PlatesTarget(exercise: exercise, row: key.row, total: rowWeight(exercise, key.row) ?? 0)
+                } label: { Label("Dischi", systemImage: "circle.grid.2x1").frame(minHeight: 44) }
+                .accessibilityHint("Mostra i dischi per questo peso")
+            }
+            Spacer()
+            Button {
+                drafts.flush()
+                focus = nil
+            } label: { Text("Fine").frame(minWidth: 44, minHeight: 44) }
+        }
+        .font(Theme.Text.headline)
+        .tint(settings.accentColor)
+        .padding(.horizontal, Theme.Space.l)
+        .background(.ultraThinMaterial)
+    }
+
     var body: some View {
         // Una volta sola per ridisegno: il dizionario degli esercizi e la lista di oggi (decodifica il piano e ordina le serie).
         let known = exerciseByUUID
@@ -217,6 +240,14 @@ struct WorkoutSessionView: View {
                 .animation(.easeOut(duration: reduceMotion ? 0.15 : 0.22), value: workout.setList.count)
             }
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of: focus) {
+                // iOS scorre prima che compaia `keyboardBar`: finita l'animazione, quel poco che manca a vedere il campo intero
+                guard let key = focus else { return }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    if focus == key { withAnimation(reduceMotion ? nil : .snappy) { proxy.scrollTo(key) } }
+                }
+            }
             .onChange(of: scrollTarget) {
                 guard let id = scrollTarget else { return }
                 scrollTarget = nil
@@ -235,8 +266,11 @@ struct WorkoutSessionView: View {
             )
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if workout.isActive, let restEnd = RestTimer.shared.end {
-                SessionRestBar(end: restEnd, onShift: { shiftRest(by: $0) }, onSkip: { stopRest() })
+            VStack(spacing: 0) {
+                if workout.isActive, let restEnd = RestTimer.shared.end {
+                    SessionRestBar(end: restEnd, onShift: { shiftRest(by: $0) }, onSkip: { stopRest() })
+                }
+                if focus != nil { keyboardBar }
             }
         }
         .tourMarks(.set)
@@ -253,23 +287,6 @@ struct WorkoutSessionView: View {
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(60))
                 UIApplication.shared.sendAction(#selector(UIResponder.selectAll(_:)), to: nil, from: nil, for: nil)
-            }
-        }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if let key = focus, key.field == .weight, let exercise = freshKnown()[key.exercise] {
-                    Button {
-                        drafts.flush()
-                        focus = nil
-                        platesTarget = PlatesTarget(exercise: exercise, row: key.row, total: rowWeight(exercise, key.row) ?? 0)
-                    } label: { Label("Dischi", systemImage: "circle.grid.2x1") }
-                    .accessibilityHint("Mostra i dischi per questo peso")
-                }
-                Spacer()
-                Button("Fine") {
-                    drafts.flush()
-                    focus = nil
-                }
             }
         }
         .confettiLayer(["record": recordTick])

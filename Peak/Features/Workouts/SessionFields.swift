@@ -142,6 +142,7 @@ struct SessionField: View {
             .frame(minHeight: 44)
             .background(Theme.cardStrong.opacity(ticked ? 0.4 : 1), in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
             .accessibilityLabel(label)
+            .id(key) // per `scrollTo` quando prende il fuoco
             .onAppear { text = value }
             .onChange(of: value) { if !focused { text = value } }
             .onChange(of: text) { if focused { drafts.set(key, text) } }

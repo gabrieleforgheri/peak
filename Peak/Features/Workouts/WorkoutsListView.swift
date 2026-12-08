@@ -241,7 +241,7 @@ struct WorkoutsListView: View {
                     HStack(spacing: 18) {
                         MiniStat(value: "\(activeWorkout.workingSetCount)", label: "serie")
                         MiniStat(value: Fmt.volume(activeWorkout.totalVolume, unit: settings.unit), label: "volume")
-                        MiniStat(value: "\(activeWorkout.exercisesInOrder.count)", label: "esercizi")
+                        MiniStat(value: "\(activeWorkout.exercisesInOrder.count)", label: activeWorkout.exercisesInOrder.count == 1 ? "esercizio" : "esercizi")
                     }
 
                     Button {
