@@ -138,7 +138,8 @@ export type Tick =
 	| { kind: 'ignored' }
 
 // un doppio tocco non deve spuntare e subito togliere (l'uuid della serie è quello della riga): si ignora il secondo
-const lastToggle = new Map<string, number>()
+// (di un esercizio: la riga «virtuale» cambia id appena spuntata, e il secondo tocco arriva già sulla riga col nuovo id)
+const lastToggle = new Map<string, { t: number; ids: string[] }>()
 
 const RPE_KEY = 'peak.rpe'
 const pendingRpe = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(RPE_KEY) ?? '{}') } catch { return {} } }
@@ -158,22 +159,21 @@ export function toggleRow(
 	wkId: string, exercise: string, rowId: string,
 	g: { measure: Measure | undefined; arm: boolean; prev: TickRef | null; hint: { weight: number | null; reps: number | null } | null },
 ): Tick {
-	const key = `${exercise}/${rowId}`
 	const t0 = Date.now()
-	if (t0 - (lastToggle.get(key) ?? 0) < 400) return { kind: 'ignored' }
+	const last = lastToggle.get(exercise)
+	if (last && t0 - last.t < 400 && last.ids.includes(rowId)) return { kind: 'ignored' }
 	const c = ctx(wkId, exercise)
 	if (!c || !c.wk.isActive) return { kind: 'ignored' }
 	const target = c.trows.find((r) => r.id === rowId)
 	if (!target) return { kind: 'ignored' }
 	if (target.set) {
-		lastToggle.set(key, t0)
+		lastToggle.set(exercise, { t: t0, ids: [rowId] })
 		deleteSet(target.set.uuid)
 		return { kind: 'unticked' }
 	}
 	const row = target.row!
 	const v = tickValues(g.measure, row, g.prev, g.hint)
 	if ('missing' in v) return { kind: 'missing', field: v.missing, rowId }
-	lastToggle.set(key, t0)
 	const t = touch(c, rowId)!
 	const cols = columnsOf(g.measure)
 	const type = row.type
@@ -192,6 +192,7 @@ export function toggleRow(
 			singleArm: g.arm, type: type === 'failure' || type === 'drop' ? type : undefined, seconds: v.seconds, distance: v.distance,
 		}))
 	})
+	lastToggle.set(exercise, { t: t0, ids: [rowId, uuid] })
 	savePendingRpe(uuid, null)
 	return { kind: 'ticked', uuid, isPR: getModel().wkById.get(wkId)?.sets.find((s) => s.uuid === uuid)?.isPR ?? false, type }
 }
