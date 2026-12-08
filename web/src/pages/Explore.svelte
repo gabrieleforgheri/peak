@@ -4,6 +4,7 @@
 	import { CATEGORY_NAMES, GOAL_NAMES, LEVEL_NAMES, PROGRAM_EQUIPMENT_NAMES, loadPrograms, programText } from '../lib/programs.ts'
 	import { back, go } from '../lib/router.svelte.ts'
 	import { stagger } from '../lib/fx.ts'
+	import CoachCard from '../components/CoachCard.svelte'
 	import Icon from '../components/Icon.svelte'
 
 	/** «Esplora»: i programmi pronti, da filtrare per categoria, livello, obiettivo e attrezzatura. Si apre uno per vedere i giorni e salvarlo. */
@@ -46,6 +47,7 @@
 		<div class="empty">…</div>
 	{:else}
 		<p class="muted small" style="margin:0 4px var(--s-m)">{t('Programmi pronti da salvare fra i tuoi: li trovi in Allenamento, con i tuoi pesi da scegliere.')}</p>
+		<div style="margin-bottom:var(--s-l)"><CoachCard /></div>
 		<div class="stack">
 			{@render row(t('Categoria'), categories, CATEGORY_NAMES, category, (v) => (category = v as typeof category))}
 			{@render row(t('Livello'), PROGRAM_LEVELS, LEVEL_NAMES, level, (v) => (level = v as typeof level))}

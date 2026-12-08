@@ -1,7 +1,7 @@
 // Le operazioni dell'utente sui documenti. Niente logica di record qui: i massimali automatici e i PR si
 // derivano dalle serie (common/records.ts), quindi cancellare o modificare una serie basta a tenerli giusti.
 
-import { isoSec, newUuid, MUSCLE_GROUPS, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
+import { isoSec, newUuid, MUSCLE_GROUPS, type CoachSetting, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
 import { settingsForUnitChange, type Unit } from '@common/domain.ts'
 import { addItem, differsFromTemplate, moveItem, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
 import type { AnyRecord } from '@common/records.ts'
@@ -11,6 +11,7 @@ import { norm, type CatalogEntry } from '@common/catalog.ts'
 import { catalogDefaults, loadCatalog } from './catalog.ts'
 import { programDayItems, type Program, type ProgramDay } from '@common/programs.ts'
 import { lang } from './i18n.ts'
+import type { GeneratedProgram } from '@common/coach.ts'
 import type { Ex, Tpl, Wk } from './types.ts'
 
 const docOf = <K extends Kind>(kind: K, uuid: string): DocDataMap[K] | undefined => {
@@ -341,4 +342,19 @@ export function changeUnit(to: Unit) {
 /** Cancella tutto, pesate comprese. Le impostazioni restano. Su server e su ogni dispositivo collegato. */
 export function eraseAll() {
 	batch(() => { for (const r of [...rows.values()]) if (r.kind !== 'setting' && !r.deleted) remove(r.kind, r.uuid) })
+}
+
+// ---- allenatore automatico (10.1, 10.5) ----------------------------------------------------------------------------
+
+/**
+ * Salva la scheda generata come Esplora salva un programma pronto (scheda nuova e in uso, giorni con righe nuove, esercizi mancanti
+ * creati dal catalogo) e scrive `coach` con la scheda nuova. Le schede che c'erano non si toccano. `startedAt` assente = adesso
+ * (una scheda nuova); la rotazione lo passa uguale, così le settimane e lo scarico continuano. Restituisce l'uuid della scheda.
+ */
+export async function saveCoachProgram(g: GeneratedProgram, setting: Omit<CoachSetting, 'program' | 'startedAt'> & { startedAt?: string }, nameSuffix = ''): Promise<string> {
+	const named = (x: { name: string; description: string }) => ({ ...x, name: `${x.name}${nameSuffix}` })
+	const program = (await savePreset({ id: 'coach', it: named(g.it), en: named(g.en), level: g.level, goal: g.goal, equipment: 'gym', category: [], daysPerWeek: g.daysPerWeek, days: g.days })).program
+	if (!program) throw new Error('coach: scheda non creata')
+	setSetting('coach', { ...setting, program, startedAt: setting.startedAt ?? now() } satisfies CoachSetting)
+	return program
 }
