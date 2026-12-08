@@ -67,7 +67,7 @@ export function parsePrograms(text: string): Program[] {
 }
 
 /** Il cardio che si fa anche senza palestra. */
-const OUTDOOR_CARDIO = new Set(['jump-rope', 'outdoor-run', 'walk', 'cycling'])
+export const OUTDOOR_CARDIO = new Set(['jump-rope', 'outdoor-run', 'walk', 'cycling'])
 
 /** Una voce del catalogo sta in un programma di questa attrezzatura? `gym` accetta tutto; gli altri il proprio attrezzo e il corpo libero. */
 export function allowedIn(equipment: ProgramEquipment, entry: Pick<CatalogEntry, 'id' | 'equipment'>): boolean {

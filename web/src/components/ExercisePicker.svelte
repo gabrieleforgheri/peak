@@ -61,7 +61,7 @@
 
 {#snippet exRow(ex: Ex)}
 	<div class="pick">
-		<button class="item" onclick={() => choose(ex)} aria-pressed={onpickmany ? marked.includes(ex.uuid) : undefined}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best}<span class="num muted">{W(ex.best.weight)}</span>{/if}{#if onpickmany}<span class="chk" class:on={marked.includes(ex.uuid)}>{#if marked.includes(ex.uuid)}<Icon name="check" size={16} />{/if}</span>{/if}</button>
+		<button class="item" onclick={() => choose(ex)} aria-pressed={onpickmany ? marked.includes(ex.uuid) : undefined}><Thumb {ex} /><div class="grow ellipsis" style="font-weight:600">{ex.name}</div>{#if ex.best && !onpickmany}<span class="num muted">{W(ex.best.weight)}</span>{/if}{#if onpickmany}<span class="chk" class:on={marked.includes(ex.uuid)}>{#if marked.includes(ex.uuid)}<Icon name="check" size={16} />{/if}</span>{/if}</button>
 		{#if stats}<button class="icon-btn" onclick={() => go(`macchinari/${ex.uuid}`)} aria-label={t('Statistiche di {0}', ex.name)}><Icon name="chart" /></button>{/if}
 	</div>
 {/snippet}
