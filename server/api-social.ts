@@ -6,6 +6,8 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normUuid } from '../common/docs.ts'
 import { decodeCursor, feedPage, workoutDetail } from './feed.ts'
 import { compareWith, PERIODS, profileOf } from './profilo.ts'
+import { CATALOG } from './catalog.ts'
+import { bestByCatalog, sinceOf } from './social.ts'
 import { HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
@@ -61,6 +63,23 @@ export function createSocialApi(store: Store) {
       if (!bytes) throw notFound()
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-cache', ...SECURITY_HEADERS })
       res.end(bytes)
+      return true
+    }
+
+    // gli esercizi che hanno una classifica fra te e i tuoi amici (con il periodo, come `GET /api/classifica/<catalog>`)
+    if (path === '/api/classifiche' && method === 'GET') {
+      const since = sinceOf(query.get('periodo'))
+      if (since === null) throw new HttpError(400, 'periodo')
+      const names = new Map(CATALOG.map((e) => [e.id, e.it]))
+      const rows = new Map<string, { catalog: string; name: string; participants: number; me: boolean }>()
+      for (const p of [{ id: user.id }, ...store.friends(user.id).amici]) {
+        for (const [catalog, b] of bestByCatalog(store.live(p.id), since)) {
+          const r = rows.get(catalog) ?? rows.set(catalog, { catalog, name: names.get(catalog) ?? b.name, participants: 0, me: false }).get(catalog)!
+          r.participants++
+          if (p.id === user.id) r.me = true
+        }
+      }
+      sendJson(res, 200, { esercizi: [...rows.values()].sort((a, b) => b.participants - a.participants || (a.name < b.name ? -1 : 1)) })
       return true
     }
 

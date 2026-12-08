@@ -9,7 +9,7 @@ import type { Auth } from './auth.ts'
 import { endpointOk, type Push } from './push.ts'
 import { HttpError, readBody, readJson, sendJson, SECURITY_HEADERS } from './http.ts'
 import type { Person, Store, WireDoc } from './store.ts'
-import { activityOf, bestByCatalog, sharedView } from './social.ts'
+import { activityOf, bestByCatalog, bestByCatalogAt, sharedView, sinceOf } from './social.ts'
 import { createSocialApi } from './api-social.ts'
 
 const MAX_SYNC_BODY = 4_000_000
@@ -139,10 +139,15 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
     }
     const board = /^\/api\/classifica\/([a-z0-9-]{1,80})$/.exec(path)
     if (board && method === 'GET') {
+      // ?periodo=7|30|90|365 conta solo le serie di quel periodo (0 o assente = sempre); `workout` solo se quell'allenamento lo vedi adesso
+      const since = sinceOf(query.get('periodo'))
+      if (since === null) throw new HttpError(400, 'periodo')
       const people: Person[] = [{ id: user.id, username: user.username, name: user.name }, ...store.friends(user.id).amici]
       const righe = people.flatMap((p) => {
-        const b = bestByCatalog(store.live(p.id)).get(board[1])
-        return b ? [{ id: p.id, username: p.username, tu: p.id === user.id, name: b.name, oneRm: b.oneRm, weight: b.weight, reps: b.reps, date: b.date }] : []
+        const b = bestByCatalogAt(store.live(p.id), since).get(board[1])
+        if (!b) return []
+        const open = b.workout && store.friendWorkout(p.id, b.workout) ? { workout: b.workout } : {}
+        return [{ id: p.id, username: p.username, tu: p.id === user.id, name: b.name, oneRm: b.oneRm, weight: b.weight, reps: b.reps, date: b.date, ...open }]
       }).sort((a, b) => b.oneRm - a.oneRm)
       sendJson(res, 200, { catalog: board[1], righe })
       return true

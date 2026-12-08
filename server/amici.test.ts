@@ -335,3 +335,34 @@ test('confronto: totali e radar dei due, esercizi in comune con 1RM e differenze
   assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.ann.h)).status, 404, 'con sé stessi no')
   assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, {})).status, 401)
 })
+
+test('classifica per periodo: serie del periodo, e il tocco sull\'allenamento del record solo se lo vedi', async () => {
+  const cy = login('cy'), di = login('di'), ed = login('ed')
+  befriend(cy, di)
+  for (const who of [cy, di]) put(who, [{ kind: 'exercise', uuid: U(1), data: exercise() }])
+  workout(cy, 800, 100, [1], { visibility: 'friends' }, { weight: 150, reps: 1 }) // vecchio e visibile: il migliore di sempre
+  workout(cy, 801, 3, [1], { visibility: 'friends' }, { weight: 100, reps: 5 }) // recente e visibile
+  workout(di, 810, 2, [1], { visibility: 'friends' }, { weight: 60, reps: 10 })
+  const board = async (h: Record<string, string>, q = '') => (await json(`/api/classifica/bench-press-barbell${q}`, h)).righe as any[]
+  let rows = await board(di.h)
+  assert.deepEqual(rows.map((r) => [r.username, r.oneRm, r.workout]), [['cy', 150, U(800)], ['di', 80, U(810)]])
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['date', 'id', 'name', 'oneRm', 'reps', 'tu', 'username', 'weight', 'workout'])
+  rows = await board(di.h, '?periodo=30')
+  assert.deepEqual(rows.map((r) => [r.username, r.weight, r.reps, r.workout]), [['cy', 100, 5, U(801)], ['di', 60, 10, U(810)]], 'l\'allenamento di 100 giorni fa è fuori')
+  assert.equal((await call('/api/classifica/bench-press-barbell?periodo=5', di.h)).status, 400)
+  // un record fatto in un allenamento privato: la classifica c'era già, ma il link all'allenamento no
+  workout(cy, 802, 1, [1], {}, { weight: 200, reps: 1 })
+  rows = await board(di.h, '?periodo=30')
+  assert.equal(rows[0].username, 'cy'); assert.equal(rows[0].weight, 200)
+  assert.ok(!('workout' in rows[0]), 'privato: nessun riferimento all\'allenamento')
+  // chi non è amico non vede nessuno
+  assert.deepEqual((await board(ed.h)).map((r) => r.username), [])
+  assert.equal((await call('/api/classifica/bench-press-barbell', {})).status, 401)
+  // il tuo record: il link c'è solo se l'allenamento è visibile
+  assert.ok((await board(cy.h, '?periodo=7')).every((r) => !('workout' in r) || r.workout !== U(802)))
+  // l'elenco degli esercizi in classifica
+  const list = await json('/api/classifiche?periodo=30', di.h)
+  assert.deepEqual(list.esercizi.map((e: any) => [e.catalog, e.participants, e.me, typeof e.name]), [['bench-press-barbell', 2, true, 'string']])
+  assert.deepEqual((await json('/api/classifiche', ed.h)).esercizi, [])
+  assert.equal((await call('/api/classifiche?periodo=1', di.h)).status, 400)
+})
