@@ -40,6 +40,9 @@
 	--tabh: calc(var(--tabbar) + var(--tabpad));
 	/* larghezza del binario a sinistra: 0 finché non c'è (vedi «schermi larghi» in fondo) */
 	--rail: 0px;
+	/* la barra dell'allenamento ridotto a icona (components/ActiveBar): --barh e' la sua altezza, --bar quanto toglie alla pagina (0 senza barra, vedi .app.has-bar) */
+	--barh: 56px;
+	--bar: 0px;
 	/* gli aloni dello sfondo: li usa anche la fascia sotto la barra di stato, così non si vede nessuno stacco */
 	--glow: radial-gradient(circle 420px at 15% -5%, rgba(var(--accent-rgb), 0.22), transparent), radial-gradient(circle 380px at 95% 8%, rgba(74, 91, 255, 0.16), transparent);
 	--font: ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -116,8 +119,9 @@ h1, h2, h3, p { margin: 0; }
 	content: ''; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); z-index: 25; pointer-events: none;
 	background-color: var(--bg); background-image: var(--glow); background-size: 100% 100dvh; background-repeat: no-repeat;
 }
-.screen { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) var(--pad) calc(var(--tabh) + 28px); }
-.screen.no-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + 28px); }
+.app.has-bar { --bar: var(--barh); }
+.screen { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) var(--pad) calc(var(--tabh) + var(--bar) + 28px); }
+.screen.no-tabs { padding-bottom: calc(env(safe-area-inset-bottom) + var(--bar) + 28px); }
 
 /* barra in alto */
 .bar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 8px; }
@@ -259,12 +263,12 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 
 .empty { text-align: center; padding: 40px 20px; color: var(--text-2); }
 .empty .mid { color: var(--text); margin-bottom: 6px; }
-.fab { position: fixed; right: 18px; bottom: calc(var(--tabh) + 16px); z-index: 15; }
+.fab { position: fixed; right: 18px; bottom: calc(var(--tabh) + var(--bar) + 16px); z-index: 15; }
 
 .rest { position: sticky; top: calc(env(safe-area-inset-top) + 6px); z-index: 10; margin-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 
-.toast { position: fixed; left: calc(50% + var(--rail) / 2); translate: -50% 0; bottom: calc(var(--tabh) + 20px); z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); width: max-content; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 8px; }
+.toast { position: fixed; left: calc(50% + var(--rail) / 2); translate: -50% 0; bottom: calc(var(--tabh) + var(--bar) + 20px); z-index: 60; padding: 12px 20px; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); width: max-content; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 8px; }
 
 /* ---- primo avvio e tutorial: schermi a tutta altezza (pages/Onboarding, components/Ideas). Sopra la pagina e il suo velo di stato (25), sotto fogli (40) ---- */
 .ob {
@@ -330,7 +334,7 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 	@media (hover: hover) and (pointer: fine) { .tab:not(.on):hover { background: rgba(255, 255, 255, 0.06); } }
 
 	/* le pagine usano tutta la larghezza; i flussi con un solo compito (sessione, riepilogo, impostazioni) restano una colonna leggibile */
-	.screen { max-width: none; padding: calc(env(safe-area-inset-top, 0px) + 28px) max(var(--gut), env(safe-area-inset-right, 0px)) 56px max(var(--gut), env(safe-area-inset-left, 0px)); }
+	.screen { max-width: none; padding: calc(env(safe-area-inset-top, 0px) + 28px) max(var(--gut), env(safe-area-inset-right, 0px)) calc(56px + var(--bar)) max(var(--gut), env(safe-area-inset-left, 0px)); }
 	.app.rail .screen { padding-left: var(--gut); }
 	.screen.no-tabs:not(.wide) { max-width: 760px; }
 	.screen.wide .bar h1.small { text-align: left; }
@@ -361,8 +365,8 @@ svg.chart { width: 100%; height: auto; display: block; overflow: visible; }
 	.sheet { max-width: 560px; max-height: min(88dvh, 860px); border-radius: 28px; border-bottom: 1px solid var(--stroke-strong); padding: 8px 22px 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 	.grab { display: none; }
 
-	.fab { right: 28px; bottom: 28px; }
-	.toast { bottom: 28px; }
+	.fab { right: 28px; bottom: calc(28px + var(--bar)); }
+	.toast { bottom: calc(28px + var(--bar)); }
 }
 @media (min-width: 1200px) {
 	/* binario largo: l'icona accanto al nome */

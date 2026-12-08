@@ -7,6 +7,7 @@
 	import { pageIn, toastFx } from './lib/fx.ts'
 	import { adoptLooseTemplates } from './lib/actions.ts'
 	import { keepAwake } from './lib/wakelock.ts'
+	import ActiveBar from './components/ActiveBar.svelte'
 	import Icon from './components/Icon.svelte'
 	import Onboarding from './pages/Onboarding.svelte'
 	import Maxes from './pages/Maxes.svelte'
@@ -57,9 +58,12 @@
 	// le schede (barra in basso o binario a sinistra) si vedono solo nelle pagine principali
 	const showNav = $derived(!deep && tab !== 'impostazioni')
 	const offline = $derived(S.error === 'offline' && !S.user)
+	// l'allenamento in corso ridotto a icona: la barra c'e' su ogni pagina tranne la sua sessione
+	const running = $derived(m.workouts.find((w) => w.isActive))
+	const bar = $derived(!!running && !offline && !loading && !onboarding && !(tab === 'allenamento' && route.parts[1] === running.uuid && !route.parts[2]))
 </script>
 
-<div class="app" class:rail={showNav && !offline && !loading && !onboarding}>
+<div class="app" class:rail={showNav && !offline && !loading && !onboarding} class:has-bar={bar}>
 	{#if offline}
 		<main class="screen no-tabs"><div class="empty"><div class="mid">{t('Senza rete')}</div>{t('Apri Peak una volta con la connessione, poi funzionerà anche offline.')}</div></main>
 	{:else if loading}
@@ -97,6 +101,7 @@
 			{/if}
 		</div>
 		{/key}
+		{#if bar && running}<ActiveBar wk={running} tabs={showNav} />{/if}
 		{#if showNav}
 			<nav class="tabbar"><div class="tabbar-in" data-tour="tabs">
 				{#each tabs as x}

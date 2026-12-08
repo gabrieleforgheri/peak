@@ -16,7 +16,7 @@
 
 <header class="shead">
 	<div class="top">
-		<button class="icon-btn" onclick={onback} aria-label={t('Indietro')}><Icon name="left" /></button>
+		<button class="icon-btn" onclick={onback} aria-label={wk.isActive ? t('Riduci a icona: l\'allenamento resta in corso') : t('Indietro')}><Icon name={wk.isActive ? 'down' : 'left'} /></button>
 		<h1 class="ellipsis">{wk.name.trim() || dateTime(wk.dateMs)}</h1>
 		<button class="icon-btn" onclick={onsettings} aria-label={t('Impostazioni dell\'allenamento')}><Icon name="settings" /></button>
 		<button class="icon-btn" onclick={onremove} aria-label={t('Elimina')}><Icon name="trash" /></button>

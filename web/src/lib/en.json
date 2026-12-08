@@ -982,5 +982,7 @@
   "Unità di questo macchinario": "Unit for this machine",
   "Volume del record": "Record volume",
   "Volume del timer": "Timer volume",
-  "Volume della spunta": "Tick volume"
+  "Volume della spunta": "Tick volume",
+  "Riduci a icona: l'allenamento resta in corso": "Minimise: the workout keeps running",
+  "Torna all'allenamento in corso: {0}": "Back to the workout in progress: {0}"
 }

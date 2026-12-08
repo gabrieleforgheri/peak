@@ -160,7 +160,7 @@
 		<div class="bar"><button class="icon-btn" onclick={() => back('allenamenti')} aria-label={t('Indietro')}><Icon name="left" /></button></div>
 		<div class="empty">{t('Allenamento non trovato.')}</div>
 	{:else}
-		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamenti')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} onduration={() => (timing = true)} onsettings={() => (settingsOpen = true)} />
+		<SessionHeader {wk} {seconds} done={totals.done} total={totals.all} muscles={worked} onback={() => back('allenamento')} onremove={remove} onfinish={finish} onsummary={() => go(`allenamento/${wk.uuid}/riepilogo`)} onduration={() => (timing = true)} onsettings={() => (settingsOpen = true)} />
 
 		<div class="row between small muted" style="margin-bottom:var(--s-s)">
 			<span class="tiny" style="font-weight:800;letter-spacing:.08em;color:{wk.isActive ? 'var(--accent)' : 'var(--text-2)'}">{wk.isActive ? t('IN CORSO') : t('CONCLUSO')}</span>
