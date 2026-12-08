@@ -50,8 +50,7 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
     if (path === '/api/sync' && method === 'GET') {
       const dopo = Number(query.get('dopo') ?? 0)
       if (!Number.isInteger(dopo) || dopo < 0) throw new HttpError(400, 'dopo')
-      // cursore oltre la revisione del server: database ripristinato da un backup, il client deve rileggere tutto
-      sendJson(res, 200, store.pull(user.id, dopo > store.rev ? 0 : dopo, Number(query.get('formato'))))
+      sendJson(res, 200, store.pull(user.id, dopo, Number(query.get('formato'))))
       return true
     }
 

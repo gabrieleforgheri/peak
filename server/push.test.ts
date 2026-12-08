@@ -119,3 +119,20 @@ test('all\'avvio gli avvisi in attesa si ripianificano, quelli vecchi si scartan
   assert.deepEqual(sent.map((s) => s.endpoint), [EP + 'd'])
   assert.equal(app.store.db.prepare('SELECT COUNT(*) AS n FROM push_subs WHERE due_at IS NOT NULL').get()!.n, 0)
 })
+
+test('due processi sullo stesso database: l\'avviso parte una volta sola, e uno annullato dall\'altro non parte', async () => {
+  const second: string[] = []
+  // la «seconda versione»: stessa cartella dati, stesso database, un'altra istanza con i suoi timer
+  const other = createApp({ dataDir: join(dir, 'data'), staticDir: join(dir, 'dist'), env: { BASE_URL: 'https://peak.test' }, send: async (endpoint) => { second.push(endpoint); return 201 } })
+  const u = app.store.upsertUser('p6', 'p6@x.it', 'p6', 'p6')
+  const ins = app.store.db.prepare('INSERT INTO push_subs (user_id, endpoint, due_at) VALUES (?, ?, ?)')
+  ins.run(u.id, EP + 'f', Date.now() + 200)
+  ins.run(u.id, EP + 'g', Date.now() + 200)
+  sent.length = 0
+  app.push.boot(); other.push.boot() // tutti e due ripianificano gli stessi due avvisi
+  app.store.db.prepare('UPDATE push_subs SET due_at = NULL WHERE endpoint = ?').run(EP + 'g') // annullato (da un altro processo)
+  await wait(500)
+  assert.equal(sent.length + second.length, 1, 'uno solo dei due manda, e solo quello non annullato')
+  assert.equal([...sent.map((s) => s.endpoint), ...second][0], EP + 'f')
+  other.push.stop(); other.server.close(); other.store.close()
+})

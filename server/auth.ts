@@ -73,7 +73,8 @@ class OidcError extends Error {}
 export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string) {
   mkdirSync(dataDir, { recursive: true })
   const keyFile = join(dataDir, 'secret.key')
-  if (!existsSync(keyFile)) writeFileSync(keyFile, randomBytes(32).toString('hex'), { mode: 0o600 })
+  // flag 'wx': due processi che partono insieme (Blu e verde) devono leggere la stessa chiave, non una ciascuno
+  if (!existsSync(keyFile)) try { writeFileSync(keyFile, randomBytes(32).toString('hex'), { mode: 0o600, flag: 'wx' }) } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e }
   const key = Buffer.from(readFileSync(keyFile, 'utf8').trim(), 'hex')
   const secure = !!cfg?.baseUrl.startsWith('https:')
 

@@ -13,6 +13,7 @@
 	import Icon from '../components/Icon.svelte'
 	import Sheet from '../components/Sheet.svelte'
 	import WorkoutSettings from '../components/WorkoutSettings.svelte'
+	import Rilascio from './Rilascio.svelte'
 
 	const m = $derived(getModel())
 	const s = $derived(m.settings)
@@ -34,7 +35,12 @@
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
 	const loadDevices = async () => { try { const r = await call('/api/dispositivi'); if (r.ok) devices = (await r.json()).dispositivi } catch { /* offline */ } }
 	let sounds = $state(soundsOn()) // solo di questo dispositivo, non segue l'account
-	onMount(() => { void loadDevices() })
+	// «Versioni» (blu e verde) solo per gli admin: per chiunque altro /api/rilascio non esiste (404)
+	let admin = $state(false)
+	onMount(() => {
+		void loadDevices()
+		void call('/api/rilascio').then((r) => { admin = r.ok }).catch(() => {})
+	})
 	// ---- backup ----
 	let busy = $state(false)
 
@@ -115,13 +121,14 @@
 	}
 
 	// le categorie sono sottopagine: #/impostazioni/<id>
-	const CATS = [
+	const CATS = $derived([
 		{ id: 'generale', icon: 'sliders', label: t('Generale') },
 		{ id: 'allenamento', icon: 'dumbbell', label: t('Allenamento') },
 		{ id: 'account', icon: 'cloud', label: t('Account yG') },
 		{ id: 'backup', icon: 'download', label: t('Backup') },
 		{ id: 'dati', icon: 'archive', label: t('Dati') },
-	]
+		...(admin ? [{ id: 'versioni', icon: 'rocket', label: t('Versioni') }] : []),
+	])
 	const cat = $derived(CATS.find((c) => c.id === route.parts[1]))
 </script>
 
@@ -202,6 +209,9 @@
 		<label class="btn block" style="cursor:pointer"><Icon name="upload" size={18} />{t('Importa backup')}<input type="file" accept="application/json,.json" hidden onchange={chooseFile} /></label>
 		{#if result}<div class="banner">{result}</div>{/if}
 	</div>
+
+	{:else if cat.id === 'versioni'}
+	<Rilascio />
 
 	{:else if cat.id === 'dati'}
 	<div class="card list">

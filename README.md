@@ -67,6 +67,17 @@ Non c'è sincronizzazione iCloud (serve l'account sviluppatore a pagamento). Per
 
 Prima di disinstallare l'app, esporta.
 
+## Come si rilascia
+
+Il server (`server/`) tiene online due versioni insieme, **blu** e **verde**, sullo stesso database: una e' l'attiva (stabile), l'altra la nuova. Dettagli in [`server/README.md`](server/README.md#blu-e-verde).
+
+1. `git push` su `main`, poi riavvio su Pelican: il riavvio fa `git pull` del checkout principale (il codice dello smistatore). Le due versioni restano dove stavano.
+2. Impostazioni → **Versioni** (solo per chi e' in `PEAK_ADMIN`): «Controlla GitHub» mostra l'ultimo commit di `main`, «Aggiorna la versione nuova» lo porta nella versione nuova e la riavvia.
+3. Ti aggiungi all'elenco di chi prova la nuova, e provi. Poi alzi la percentuale (5, 10, 25, 50, 100 %): chi entra resta dentro.
+4. Se va bene, «Rendi attiva la nuova». Se no, «Torna tutti alla versione attiva».
+
+Il **primo rilascio** di questa funzione e' diverso: lo smistatore prende il posto di `npm start`, quindi il primo riavvio parte gia' con tutte e due le versioni allo stesso commit, e `PEAK_ADMIN` va impostato (senza, la pagina non c'e'). Se il comando di avvio di Pelican chiama `node server/index.ts` invece di `npm start`, va cambiato in `npm start` (o `node server/smistatore.ts`). L'app iPhone non cambia: usa le stesse API, e lo smistatore la instrada dal suo Bearer.
+
 ## Struttura
 
 ```

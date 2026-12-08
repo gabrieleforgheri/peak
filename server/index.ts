@@ -21,14 +21,21 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png', '.mp4': 'video/mp4', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.map': 'application/json',
 }
 
-function commitOf(): string {
+/** Il commit di questa cartella. In una cartella di `git worktree` (le versioni di «Blu e verde») `.git` è un file che rimanda al vero. */
+export function commitOf(root = ROOT): string {
   try {
-    const head = readFileSync(join(ROOT, '.git/HEAD'), 'utf8').trim()
+    let gitDir = join(root, '.git')
+    let common = gitDir
+    if (statSync(gitDir).isFile()) {
+      gitDir = resolve(root, readFileSync(gitDir, 'utf8').trim().replace(/^gitdir: /, ''))
+      common = existsSync(join(gitDir, 'commondir')) ? resolve(gitDir, readFileSync(join(gitDir, 'commondir'), 'utf8').trim()) : gitDir
+    }
+    const head = readFileSync(join(gitDir, 'HEAD'), 'utf8').trim()
     if (!head.startsWith('ref: ')) return head.slice(0, 7)
     const ref = head.slice(5)
-    const file = join(ROOT, '.git', ref)
+    const file = join(common, ref)
     if (existsSync(file)) return readFileSync(file, 'utf8').trim().slice(0, 7)
-    const line = readFileSync(join(ROOT, '.git/packed-refs'), 'utf8').split('\n').find((l) => l.endsWith(` ${ref}`))
+    const line = readFileSync(join(common, 'packed-refs'), 'utf8').split('\n').find((l) => l.endsWith(` ${ref}`))
     return line ? line.slice(0, 7) : 'sconosciuto'
   } catch { return 'sconosciuto' }
 }
@@ -163,8 +170,12 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
     })
   })
 
-  /** Ogni notte: copia coerente del database per il backup di Pelican, e foto orfane. */
+  /**
+   * Ogni notte: copia coerente del database per il backup di Pelican, e foto orfane. Con due versioni in esecuzione
+   * (PEAK_RUOLO, che lo smistatore cambia a runtime con un messaggio IPC) lo fa solo l'attiva; senza PEAK_RUOLO sempre.
+   */
   function nightly() {
+    if (process.env.PEAK_RUOLO === 'nuovo') return 0
     const copy = join(dataDir, 'peak-backup.db')
     rmSync(copy, { force: true })
     store.backupTo(copy)
@@ -197,5 +208,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // il portale per yG: una porta a parte, che NPM non pubblica (solo se YG_PORTAL_TOKEN è impostato)
   const portalPort = Number(process.env.PORTAL_PORT ?? 3017)
   portal?.listen(portalPort, '0.0.0.0', () => console.log(`Portale per yG sulla porta ${portalPort}`))
+  // figlio dello smistatore: il ruolo cambia senza riavvio (promozione), e se lo smistatore sparisce si esce
+  process.on('message', (m: { ruolo?: string }) => { if (m?.ruolo === 'attivo' || m?.ruolo === 'nuovo') process.env.PEAK_RUOLO = m.ruolo })
+  if (process.channel) process.on('disconnect', () => process.exit(0))
   for (const sig of ['SIGTERM', 'SIGINT'] as const) process.on(sig, () => { portal?.close(); server.close(() => process.exit(0)) })
 }
