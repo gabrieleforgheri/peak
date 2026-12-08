@@ -1,0 +1,24 @@
+{
+  "kinds": [
+    { "name": "prima volta: nessun record da festeggiare", "p": { "weight": 60, "reps": 8 }, "prior": [], "expected": [] },
+    { "name": "prima volta anche se i precedenti non valgono (peso 0)", "p": { "weight": 60, "reps": 8 }, "prior": [{ "weight": 0, "reps": 8 }], "expected": [] },
+    { "name": "piu' peso con meno ripetizioni: peso e 1RM, non il volume", "p": { "weight": 100, "reps": 3 }, "prior": [{ "weight": 80, "reps": 10 }], "expected": ["weight", "oneRm"] },
+    { "name": "stesso peso, una ripetizione in piu': 1RM e volume", "p": { "weight": 80, "reps": 11 }, "prior": [{ "weight": 80, "reps": 10 }], "expected": ["oneRm", "volume"] },
+    { "name": "piu' peso e piu' ripetizioni: tutti e tre", "p": { "weight": 85, "reps": 10 }, "prior": [{ "weight": 80, "reps": 10 }], "expected": ["weight", "oneRm", "volume"] },
+    { "name": "uguale a prima: niente", "p": { "weight": 80, "reps": 10 }, "prior": [{ "weight": 80, "reps": 10 }], "expected": [] },
+    { "name": "meno di prima: niente", "p": { "weight": 70, "reps": 8 }, "prior": [{ "weight": 80, "reps": 10 }, { "weight": 60, "reps": 12 }], "expected": [] },
+    { "name": "il confronto e' con il migliore di ogni tipo, anche di serie diverse", "p": { "weight": 90, "reps": 6 }, "prior": [{ "weight": 100, "reps": 2 }, { "weight": 70, "reps": 12 }], "expected": ["oneRm"] },
+    { "name": "zavorra a zero con piu' ripetizioni", "measure": "weighted", "p": { "weight": 0, "reps": 12 }, "prior": [{ "weight": 0, "reps": 10 }], "expected": [] },
+    { "name": "zavorra: piu' peso", "measure": "weighted", "p": { "weight": 10, "reps": 8 }, "prior": [{ "weight": 5, "reps": 8 }], "expected": ["weight", "oneRm", "volume"] },
+    { "name": "con aiuto: meno aiuto e' un record, di piu' no", "measure": "assisted", "p": { "weight": 20, "reps": 5 }, "prior": [{ "weight": 30, "reps": 8 }], "expected": ["weight"] },
+    { "name": "con aiuto: stesse ripetizioni e piu' aiuto", "measure": "assisted", "p": { "weight": 40, "reps": 8 }, "prior": [{ "weight": 30, "reps": 8 }], "expected": [] },
+    { "name": "con aiuto: ripetizioni in piu'", "measure": "assisted", "p": { "weight": 30, "reps": 9 }, "prior": [{ "weight": 30, "reps": 8 }], "expected": ["reps"] },
+    { "name": "ripetizioni", "measure": "reps", "p": { "weight": 0, "reps": 21 }, "prior": [{ "weight": 0, "reps": 20 }, { "weight": 0, "reps": 15 }], "expected": ["reps"] },
+    { "name": "durata", "measure": "duration", "p": { "weight": 0, "reps": 0, "seconds": 75 }, "prior": [{ "weight": 0, "reps": 0, "seconds": 60 }], "expected": ["duration"] },
+    { "name": "durata piu' corta: niente", "measure": "duration", "p": { "weight": 0, "reps": 0, "seconds": 45 }, "prior": [{ "weight": 0, "reps": 0, "seconds": 60 }], "expected": [] },
+    { "name": "durata con peso: piu' peso e piu' tempo", "measure": "durationWeight", "p": { "weight": 20, "reps": 0, "seconds": 40 }, "prior": [{ "weight": 15, "reps": 0, "seconds": 30 }], "expected": ["weight", "duration"] },
+    { "name": "distanza e tempo: piu' metri", "measure": "distanceDuration", "p": { "weight": 0, "reps": 0, "seconds": 600, "distance": 2100 }, "prior": [{ "weight": 0, "reps": 0, "seconds": 600, "distance": 2000 }], "expected": ["distance"] },
+    { "name": "peso e distanza: piu' peso, meno metri", "measure": "weightDistance", "p": { "weight": 100, "reps": 0, "distance": 20 }, "prior": [{ "weight": 80, "reps": 0, "distance": 40 }], "expected": ["weight"] },
+    { "name": "una serie che non vale (durata 0) non batte nulla", "measure": "duration", "p": { "weight": 0, "reps": 0, "seconds": 0 }, "prior": [{ "weight": 0, "reps": 0, "seconds": 60 }], "expected": [] }
+  ]
+}

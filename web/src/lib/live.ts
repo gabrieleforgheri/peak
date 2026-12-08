@@ -11,9 +11,10 @@ import {
   type Field, type PrevSet, type TickRef, type TRow,
 } from '@common/session.ts'
 import { deleteSet, patchExercise, saveTemplate, setPlan, todayItems } from './actions.ts'
+import { liveRecords, type RecordKind } from '@common/live-records.ts'
 import { fromUnit, toUnit } from './fmt.ts'
 import { batch, getModel, put, rows } from './store.svelte.ts'
-import type { Ex, Wk } from './types.ts'
+import type { Ex, SetItem, Wk } from './types.ts'
 
 const now = () => isoSec(Date.now())
 const clean = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T
@@ -37,6 +38,21 @@ export function lastArm(wk: Wk, ex: Ex): boolean {
 
 export const previousRowsFor = (prev: PrevSet[], trows: TRow[], arm: boolean) =>
 	previousRows(prev, trows.map((r) => ({ warmup: rowType(r) === 'warmup', arm: r.set ? r.set.singleArm === true : arm })))
+
+// ---- record in diretta (1.15) ---------------------------------------------------------------------------------------------
+
+/**
+ * I tipi di record che una serie fatta batte rispetto a tutto quello che c'era prima (common/live-records.ts): le altre serie dello
+ * stesso macchinario e della stessa linea (a due arti o a uno), e i massimali scritti a mano. Si calcola, non si salva; la prima volta
+ * che si fa un esercizio non c'e' niente da festeggiare (il massimale resta comunque nello storico).
+ */
+export function recordsOfSet(ex: Ex, set: SetItem): RecordKind[] {
+	if (set.isWarmup || set.noRecord) return []
+	const arm = ex.limbs === 'either' && set.singleArm
+	const before = ex.sets.filter((s) => s.uuid !== set.uuid && !s.isWarmup && !s.noRecord && s.createdAt <= set.createdAt && (ex.limbs !== 'either' || s.singleArm === arm))
+	const manual = (arm ? ex.armRecords : ex.records).filter((r) => !r.isAuto && r.date <= set.createdAt)
+	return liveRecords(ex.measure, set, [...before, ...manual])
+}
 
 // ---- come si legge il peso ------------------------------------------------------------------------------------------------
 

@@ -4,7 +4,8 @@
 	import type { Muscle } from '@common/muscle-info.ts'
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
 	import { deleteSet, deleteWorkout, endWorkout, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
-	import { addExercises, clearSuperset, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
+	import { addExercises, clearSuperset, recordsOfSet, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
+	import type { RecordKind } from '@common/live-records.ts'
 	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
 	import { t } from '../lib/i18n.ts'
 	import { back, go } from '../lib/router.svelte.ts'
@@ -40,7 +41,7 @@
 		const leave = () => { if (document.visibilityState === 'hidden') (document.activeElement as HTMLElement | null)?.blur?.() }
 		document.addEventListener('visibilitychange', leave)
 		window.addEventListener('pagehide', leave)
-		return () => { clearInterval(i); clearTimeout(freshTimer); document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', leave); leave() }
+		return () => { clearInterval(i); clearTimeout(freshTimer); clearTimeout(stripTimer); document.removeEventListener('visibilitychange', leave); window.removeEventListener('pagehide', leave); leave() }
 	})
 
 	let pickingEx = $state(false)
@@ -71,16 +72,26 @@
 	// i muscoli già lavorati: quelli degli esercizi con almeno una serie fatta
 	const worked = $derived<Muscle[]>([...new Set(items.flatMap((i) => (wk?.sets.some((s) => s.exercise === i.exercise) ? m.exById.get(i.exercise)?.figure.muscles ?? [] : [])))])
 
-	// la serie appena spuntata: solo lei ha la festa del record (lampo verde e badge PR), per un secondo e mezzo
+	// la serie appena spuntata: solo lei ha la festa del record (lampo verde, striscia in alto e medaglione), per un secondo e mezzo; la striscia dura di più
 	let fresh = $state('')
 	let freshTimer: ReturnType<typeof setTimeout> | undefined
+	let strip = $state<{ name: string; kinds: RecordKind[] } | null>(null)
+	let stripTimer: ReturnType<typeof setTimeout> | undefined
+	const KIND_NAME: Record<RecordKind, () => string> = {
+		weight: () => t('Peso'), oneRm: () => t('1RM stimato'), volume: () => t('Volume della serie'), reps: () => t('Ripetizioni'), duration: () => t('Durata'), distance: () => t('Distanza'),
+	}
 	async function onticked(ex: Ex, r: Extract<Tick, { kind: 'ticked' | 'unticked' }>) {
 		if (r.kind === 'unticked') return
 		fresh = r.uuid
 		clearTimeout(freshTimer)
 		freshTimer = setTimeout(() => (fresh = ''), 1500)
-		if (r.isPR) {
-			toast(t('Nuovo massimale!'), 2600, 'trophy')
+		// i tipi di record si calcolano sulle serie di prima: la prima volta di un esercizio non si festeggia (il massimale resta nello storico)
+		const set = getModel().wkById.get(id)?.sets.find((s) => s.uuid === r.uuid)
+		const kinds = set ? recordsOfSet(ex, set) : []
+		if (kinds.length) {
+			strip = { name: ex.name, kinds }
+			clearTimeout(stripTimer)
+			stripTimer = setTimeout(() => (strip = null), 4000)
 			confetti({ x: innerWidth / 2, y: 120 })
 			play('record')
 		} else play('set')
@@ -177,6 +188,11 @@
 	{/if}
 </main>
 
+{#if strip}
+	<!-- la striscia dei record: sopra la testata ma senza prendere i tocchi (pointer-events) -->
+	<div class="strip" role="status"><Icon name="medal" size={22} /><div class="grow"><b class="ellipsis">{strip.name}</b><div class="small">{t('Nuovo record')}: {strip.kinds.map((k) => KIND_NAME[k]()).join(' · ')}</div></div></div>
+{/if}
+
 {#if wk?.isActive}<RestBar />{/if}
 
 {#if timing && wk}<DurationSheet {wk} {now} onclose={() => (timing = false)} />{/if}
@@ -204,3 +220,10 @@
 {#if savingTemplate && wk}<TemplateEditor initial={{ name: wk.name, items: itemsFromWorkout(wk) }} onclose={() => (savingTemplate = false)} onsaved={() => toast(t('Giorno salvato.'))} />{/if}
 {#if editFocus && wk}<FocusPicker workout={wk} onclose={() => (editFocus = false)} />{/if}
 {#if muscleDetailFor}<MuscleDetailSheet ex={muscleDetailFor} onclose={() => (muscleDetailFor = null)} />{/if}
+
+<style>
+	.strip { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top, 0px) + var(--s-s)); left: var(--s-m); right: var(--s-m); max-width: 616px; margin: 0 auto; pointer-events: none; display: flex; align-items: center; gap: var(--s-m); padding: var(--s-m) var(--s-l); border-radius: var(--r-s); background: var(--accent); color: var(--on-accent); box-shadow: 0 10px 30px color-mix(in srgb, black 50%, transparent); animation: strip-in var(--dur-3) var(--ease-out); }
+	.strip b { display: block; }
+	@keyframes strip-in { from { transform: translateY(-120%); opacity: 0; } }
+	@media (min-width: 900px) { .strip { left: calc(var(--rail) + var(--s-m)); } }
+</style>

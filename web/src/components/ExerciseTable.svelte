@@ -4,7 +4,7 @@
 	import { plateMode, snapToGrid, switchArm, twoHandles, type ArmMemo } from '@common/domain.ts'
 	import { suggestedGlyph } from '@common/glyph.ts'
 	import { columnsOf, effectiveValues, restFor, rowLabels, rowType, tableRows, type Field, type PrevSet, type TickRow, type TRow } from '@common/session.ts'
-	import { addRow, editRow, lastArm, materialize, notesOf, pendingRpeOf, previousOf, previousRowsFor, removeRow, setExerciseRest, setNote, setRpe, toggleRow, weightCodec, type NoteLevel, type RowEdit, type Tick } from '../lib/live.ts'
+	import { addRow, editRow, lastArm, materialize, notesOf, pendingRpeOf, previousOf, previousRowsFor, recordsOfSet, removeRow, setExerciseRest, setNote, setRpe, toggleRow, weightCodec, type NoteLevel, type RowEdit, type Tick } from '../lib/live.ts'
 	import { suggestionFor, stepOf } from '../lib/derive.ts'
 	import { W, clock, fromUnit, hasSides, toUnit, unit } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
@@ -39,6 +39,8 @@
 	const trows = $derived(tableRows(it, sets).filter((r) => active || r.set))
 	const types = $derived(trows.map(rowType))
 	const labels = $derived(rowLabels(types))
+	// le serie fatte che battono un record (calcolato, non salvato): al posto del numero compare il medaglione
+	const medals = $derived(trows.map((r) => (r.set ? recordsOfSet(ex, r.set).length > 0 : false)))
 	const cols = $derived(columnsOf(ex.measure))
 	const codec = $derived(weightCodec(ex))
 	const either = $derived(ex.limbs === 'either' && hasSides(ex.muscleGroup))
@@ -249,8 +251,8 @@
 				{@const p = prevOf[i] ?? null}
 				<div class="tr-wrap" role="presentation" use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
 					<div class="reveal" aria-hidden="true"><Icon name="trash" size={20} /></div>
-					<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && r.set.isPR} role="row" style:grid-template-columns={grid}>
-						<button class="no {ty}" onclick={() => (typing = r.id)} aria-label={t('Tipo di serie')}>{labels[i]}</button>
+					<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
+						<button class="no {ty}" class:medal={medals[i]} onclick={() => (typing = r.id)} aria-label={medals[i] ? `${t('Tipo di serie')}, ${t('record')}` : t('Tipo di serie')}>{#if medals[i]}<Icon name="medal" size={22} />{:else}{labels[i]}{/if}</button>
 						{#if p}
 							<button class="pv num" onclick={() => usePrev(r, p)} disabled={!active && !r.set} title={t('Usa il valore della volta scorsa')}>{prevText(p)}</button>
 						{:else}<span class="pv faint">–</span>{/if}
@@ -357,6 +359,7 @@
 	.tr.flash { animation: flash 600ms var(--ease-out); }
 	@keyframes flash { 0% { background: color-mix(in srgb, var(--pos) 40%, var(--bg)); } }
 	.no { height: 44px; border: 0; background: none; font-weight: 800; font-size: var(--fs-subhead); color: var(--text-2); padding: 0; }
+	.no.medal { color: var(--accent); display: grid; place-items: center; }
 	.no.warmup { color: var(--set-warmup); }
 	.no.failure { color: var(--set-failure); }
 	.no.drop { color: var(--set-drop); }

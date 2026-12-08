@@ -143,7 +143,6 @@
   "Nuova scheda": "New program",
   "Nuovi massimali!": "New maxes!",
   "Nuovo macchinario": "New machine",
-  "Nuovo massimale!": "New max!",
   "Oggi": "Today",
   "Oppure scegli i gruppi": "Or pick muscle groups",
   "Pesi sulla griglia del macchinario, a passi di {0} {1}.": "Weights on the machine's grid, in steps of {0} {1}.",
@@ -946,5 +945,9 @@
   "Pausa": "Pause",
   "Riprendi": "Resume",
   "min": "min",
-  "ore": "hours"
+  "ore": "hours",
+  "Volume della serie": "Set volume",
+  "Distanza": "Distance",
+  "Nuovo record": "New record",
+  "record": "record"
 }
