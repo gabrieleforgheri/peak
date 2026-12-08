@@ -140,13 +140,20 @@ export function planChanges(today: TemplateItem[], template: TemplateItem[], exi
 }
 export const hasPlanChanges = (c: PlanChanges): boolean => c.added > 0 || c.removed > 0 || c.moved || c.extraSets > 0
 
-/** La scheda aggiornata: la lista di oggi con gli obiettivi scritti e, dove si sono fatte più serie del previsto, il numero fatto (le righe previste, ormai vecchie, cadono). */
+/**
+ * La scheda aggiornata: la lista di oggi (esercizi, ordine, recupero, nota, superset). Gli esercizi che c'erano già tengono gli
+ * obiettivi della scheda: le righe di oggi portano i numeri fatti, non quelli previsti. Dove si sono fatte più serie del previsto
+ * vale il numero fatto (le righe previste, ormai vecchie, cadono).
+ */
 export function updatedTemplateItems(today: TemplateItem[], template: TemplateItem[], done: Record<string, number>): TemplateItem[] {
   const before = new Map(template.map((i) => [i.exercise, i]))
   return today.map((i) => {
     const was = before.get(i.exercise)
+    if (!was) return i
+    const { rows: _today, ...rest } = i
+    const kept: TemplateItem = { ...rest, sets: was.sets, repsMin: was.repsMin, repsMax: was.repsMax, weight: was.weight, ...(was.rows ? { rows: was.rows } : {}) }
     const n = done[i.exercise] ?? 0
-    return was && was.sets > 0 && n > was.sets ? withTargets(i, { sets: Math.min(20, n), repsMin: i.repsMin, repsMax: i.repsMax, weight: i.weight }) : i
+    return was.sets > 0 && n > was.sets ? withTargets(kept, { ...kept, sets: Math.min(20, n) }) : kept
   })
 }
 

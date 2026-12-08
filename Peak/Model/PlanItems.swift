@@ -252,14 +252,18 @@ enum Plan {
         )
     }
 
-    /// La scheda aggiornata: la lista di oggi con gli obiettivi scritti e, dove si sono fatte più serie del previsto, il numero fatto
-    /// (le righe previste, ormai vecchie, cadono). Gemello di `updatedTemplateItems` (fixture plan.json, `update`).
+    /// La scheda aggiornata: la lista di oggi (esercizi, ordine, recupero, nota, superset). Gli esercizi che c'erano già tengono gli
+    /// obiettivi della scheda: le righe di oggi portano i numeri fatti, non quelli previsti. Dove si sono fatte più serie del previsto
+    /// vale il numero fatto (le righe previste, ormai vecchie, cadono). Gemello di `updatedTemplateItems` (fixture plan.json, `update`).
     static func updatedItems(today: [TemplateItem], template: [TemplateItem], done: [UUID: Int]) -> [TemplateItem] {
-        let before = Dictionary(template.map { ($0.exercise, $0.sets) }, uniquingKeysWith: { $1 })
+        let before = Dictionary(template.map { ($0.exercise, $0) }, uniquingKeysWith: { $1 })
         return today.map { item in
+            guard let was = before[item.exercise] else { return item }
+            var kept = item
+            kept.sets = was.sets; kept.repsMin = was.repsMin; kept.repsMax = was.repsMax; kept.weight = was.weight; kept.rows = was.rows
             let n = done[item.exercise, default: 0]
-            guard let was = before[item.exercise], was > 0, n > was else { return item }
-            return withTargets(item, Targets(sets: min(20, n), repsMin: item.repsMin, repsMax: item.repsMax, weight: item.weight))
+            guard was.sets > 0, n > was.sets else { return kept }
+            return withTargets(kept, Targets(sets: min(20, n), repsMin: was.repsMin, repsMax: was.repsMax, weight: was.weight))
         }
     }
 
