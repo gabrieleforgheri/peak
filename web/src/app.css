@@ -186,6 +186,8 @@ h1, h2, h3, p { margin: 0; }
 .link { color: var(--accent); background: none; border: 0; padding: 0; font-weight: 600; transition: opacity var(--dur-1) var(--ease-out); }
 .link:active { opacity: 0.6; }
 .input, .select, .textarea { width: 100%; min-height: 46px; padding: 10px 14px; border-radius: var(--r-s); border: 1px solid var(--stroke); background: rgba(255, 255, 255, 0.05); outline: none; }
+/* Safari su iPhone disegna i campi data a modo suo (content-box): uscivano dal bordo del foglio */
+input[type='date'], input[type='datetime-local'] { appearance: none; -webkit-appearance: none; }
 .input:focus, .textarea:focus, .select:focus { border-color: var(--accent); }
 .textarea { resize: vertical; min-height: 84px; }
 label.field { display: block; }

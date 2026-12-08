@@ -3,7 +3,7 @@
 	import { VALUE_FIELDS, hasContent, lastValues, lengthShown, lengthToCm, type ValueField } from '@common/measurements.ts'
 	import { addBodyWeight } from '../lib/actions.ts'
 	import { fromDateInput, fromUnit, toDateInput, toUnit, unit } from '../lib/fmt.ts'
-	import { t } from '../lib/i18n.ts'
+	import { locale, t } from '../lib/i18n.ts'
 	import { FIELD_NAMES, PAIRS, SINGLES } from '../lib/measure-names.ts'
 	import { deleteMeasurement, dropIfUnused, entriesOf, measurementOnDay, preparePhotoFile, saveMeasurement } from '../lib/progress.ts'
 	import { photoUrl } from '../lib/photo.ts'
@@ -21,7 +21,8 @@
 
 	// ---- i campi sono testo: vuoto = non misurato; il grigio e' l'ultimo valore inserito, nell'unita' mostrata ----
 	const isLength = (f: ValueField) => f !== 'bodyFat' && f !== 'leanMass'
-	const show = (f: ValueField, v: number): string => String(f === 'bodyFat' ? v : f === 'leanMass' ? toUnit(v) : lu === 'cm' ? v : lengthShown(v, lu))
+	const plain = (v: number): string => v.toLocaleString(locale, { maximumFractionDigits: 2, useGrouping: false })
+	const show = (f: ValueField, v: number): string => plain(f === 'bodyFat' ? v : f === 'leanMass' ? toUnit(v) : lu === 'cm' ? v : lengthShown(v, lu))
 	const parse = (s: string): number | null | undefined => {
 		const v = s.trim().replace(',', '.')
 		if (!v) return undefined
@@ -122,7 +123,7 @@
 		{#if !entry}
 			<label class="field">
 				<span>{t('Peso')} <span class="u">{wu}</span></span>
-				<input class="input num" inputmode="decimal" autocomplete="off" bind:value={weight} placeholder={lastWeight === undefined ? '' : String(toUnit(lastWeight))} aria-invalid={weightBad} />
+				<input class="input num" inputmode="decimal" autocomplete="off" bind:value={weight} placeholder={lastWeight === undefined ? '' : plain(toUnit(lastWeight))} aria-invalid={weightBad} />
 			</label>
 		{/if}
 		<div class="grid2">
