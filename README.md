@@ -117,7 +117,7 @@ familiare: l'id resta, ed è ciò che permette le classifiche fra amici.
   sinonimo, così gli esercizi già in uso si collegano da soli (`matchByName`).
 - **Collegamento degli esistenti**: il server (all'avvio, una volta per esercizio) e l'iPhone (una volta) mettono il
   campo `catalog` per nome; gli altri restano personalizzati e si collegano a mano da *Modifica → Catalogo*.
-- **Dove sta**: il web lo carica a parte solo quando serve; il server lo serve da `/catalogo.json` (ETag); l'iPhone ne ha
+- **Dove sta**: il web lo carica a parte solo quando serve; il server lo serve da `/catalog.json` (ETag); l'iPhone ne ha
   una copia nel bundle e scarica quella del server se è più nuova (`Catalog.refresh`).
 - Un client più vecchio che non manda `catalog`/`hidden` non li cancella: il server tiene i valori che aveva.
 

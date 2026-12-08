@@ -141,5 +141,5 @@ put('set', uuid(), {
 })
 
 const r = store.push(user.id, docs)
-console.log(`Caricati ${docs.length} documenti di test! Scartati:`, r.scartati)
+console.log(`Caricati ${docs.length} documenti di test! Scartati:`, r.dropped)
 store.close()

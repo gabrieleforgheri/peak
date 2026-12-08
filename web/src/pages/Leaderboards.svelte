@@ -34,7 +34,7 @@
 	const top = $derived(Math.max(1, ...(board ?? []).map((r) => r.oneRm)))
 	const toggle = (c: string) => (open = open === c ? '' : c)
 	// il record si apre sull'allenamento da cui viene, se lo vedi; altrimenti sul profilo
-	const target = (r: BoardRowW) => (r.workout ? `amici/${r.id}/allenamenti/${r.workout}` : r.tu ? '' : `amici/${r.id}`)
+	const target = (r: BoardRowW) => (r.workout ? `amici/${r.id}/allenamenti/${r.workout}` : r.you ? '' : `amici/${r.id}`)
 </script>
 
 <main class="screen no-tabs wide" use:stagger={items}>
@@ -47,7 +47,7 @@
 
 	{#if items === null}
 		<div class="empty">…</div>
-	{:else if !(F.friends?.amici.length)}
+	{:else if !(F.friends?.friends.length)}
 		<div class="empty">{t('Aggiungi un amico per fare le classifiche.')}</div>
 	{:else if !items.length}
 		<div class="empty">{t('Nessun risultato in questo periodo.')}</div>
@@ -67,10 +67,10 @@
 								{@const to = target(r)}
 								<button class="brow" disabled={!to} onclick={() => to && go(to)}>
 									<div class="row between">
-										<span class="row" style="gap:10px"><b class="num rk" class:first={i === 0}>{i + 1}</b><span style="font-weight:{r.tu ? 800 : 600}">{r.tu ? t('Tu') : '@' + r.username}</span></span>
+										<span class="row" style="gap:10px"><b class="num rk" class:first={i === 0}>{i + 1}</b><span style="font-weight:{r.you ? 800 : 600}">{r.you ? t('Tu') : '@' + r.username}</span></span>
 										<span class="row" style="gap:6px"><span class="num"><b>{W(r.oneRm)}</b> <span class="small muted">{W(r.weight)} × {r.reps}</span></span>{#if r.workout}<Icon name="right" size={16} />{/if}</span>
 									</div>
-									<div class="hbar" style="margin-top:6px"><div style="width:{barFraction(r.oneRm, top) * 100}%;background:{r.tu ? 'var(--accent)' : 'var(--text-3)'}"></div></div>
+									<div class="hbar" style="margin-top:6px"><div style="width:{barFraction(r.oneRm, top) * 100}%;background:{r.you ? 'var(--accent)' : 'var(--text-3)'}"></div></div>
 								</button>
 							{/each}
 							<p class="tiny faint" style="margin-top:10px">{t('1RM stimato dalle serie migliori. Dove c\'è la freccia si apre l\'allenamento del record.')}</p>

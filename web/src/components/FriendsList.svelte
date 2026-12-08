@@ -10,7 +10,7 @@
 	import Sheet from './Sheet.svelte'
 
 	let query = $state('')
-	let found = $state<(Person & { stato: FriendState })[]>([])
+	let found = $state<(Person & { status: FriendState })[]>([])
 	let searched = $state('')
 	let invite = $state<string | null>(null)
 	onMount(() => { void loadFriends() })
@@ -25,13 +25,13 @@
 	async function ask(p: Person) {
 		const state = await requestFriend(p.id)
 		if (!state) return void toast(t('Non è andata: riprova.'))
-		found = found.map((x) => (x.id === p.id ? { ...x, stato: state } : x))
-		toast(state === 'amici' ? t('Ora siete amici.') : t('Richiesta inviata.'))
+		found = found.map((x) => (x.id === p.id ? { ...x, status: state } : x))
+		toast(state === 'friends' ? t('Ora siete amici.') : t('Richiesta inviata.'))
 	}
 	async function makeInvite() {
 		const r = await createInvite()
 		if (!r) return void toast(t('Serve la connessione.'))
-		invite = inviteLink(r.codice)
+		invite = inviteLink(r.code)
 	}
 	async function share(link: string) {
 		try { await navigator.share({ title: 'Peak', text: t('Aggiungimi su Peak:'), url: link }) } catch (e) { if ((e as Error).name !== 'AbortError') void copy(link) }
@@ -53,9 +53,9 @@
 				{#each found as p (p.id)}
 					<div class="item" animate:flip={move()} in:rowIn>
 						<div class="grow"><b>@{p.username}</b></div>
-						{#if p.stato === 'nessuno'}<button class="btn small" onclick={() => ask(p)}>{t('Aggiungi')}</button>
-						{:else if p.stato === 'amici'}<span class="small muted">{t('Amici')}</span>
-						{:else if p.stato === 'inviata'}<span class="small muted">{t('Richiesta inviata')}</span>
+						{#if p.status === 'none'}<button class="btn small" onclick={() => ask(p)}>{t('Aggiungi')}</button>
+						{:else if p.status === 'friends'}<span class="small muted">{t('Amici')}</span>
+						{:else if p.status === 'sent'}<span class="small muted">{t('Richiesta inviata')}</span>
 						{:else}<button class="btn small primary" onclick={() => ask(p)}>{t('Accetta')}</button>{/if}
 					</div>
 				{/each}
@@ -63,10 +63,10 @@
 		{:else}<div class="empty">{t('Nessun utente con questo username.')}</div>{/if}
 	{/if}
 
-	{#if F.friends?.ricevute.length}
+	{#if F.friends?.received.length}
 		<div class="sec-title" style="margin:8px 0 0">{t('Richieste')}</div>
 		<div class="card list">
-			{#each F.friends.ricevute as p (p.id)}
+			{#each F.friends.received as p (p.id)}
 				<div class="item" animate:flip={move()} in:rowIn out:rowOut>
 					<div class="grow"><b>@{p.username}</b></div>
 					<button class="btn small primary" onclick={() => acceptFriend(p.id)}>{t('Accetta')}</button>
@@ -76,8 +76,8 @@
 		</div>
 	{/if}
 
-	{#if F.friends?.inviate.length}
-		<p class="small faint" style="margin:0 4px">{tn(F.friends.inviate.length, '1 richiesta in attesa', '{0} richieste in attesa')}: {F.friends.inviate.map((p) => '@' + p.username).join(', ')}</p>
+	{#if F.friends?.sent.length}
+		<p class="small faint" style="margin:0 4px">{tn(F.friends.sent.length, '1 richiesta in attesa', '{0} richieste in attesa')}: {F.friends.sent.map((p) => '@' + p.username).join(', ')}</p>
 	{/if}
 </div>
 

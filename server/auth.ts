@@ -156,7 +156,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
   }
   const confirmPage = (req: IncomingMessage, res: ServerResponse, name: string, code: string) => {
     const t = T[langOf(req)]
-    page(req, res, 200, t.confirm, t.confirmText(name), [[HOME, t.cancel]], { action: '/auth/app/conferma', field: 'code', value: code, button: t.connect })
+    page(req, res, 200, t.confirm, t.confirmText(name), [[HOME, t.cancel]], { action: '/auth/app/confirm', field: 'code', value: code, button: t.connect })
   }
 
   const redirect = (res: ServerResponse, to: string, setCookies: string[] = []) => {
@@ -188,7 +188,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         const d = await discover()
         const flow: Flow = { state: b64(randomBytes(16)), nonce: b64(randomBytes(16)), verifier: b64(randomBytes(32)), exp: Date.now() + 10 * 60_000 }
         const app = query.get('app')
-        if (challengeOk(app)) { flow.app = app; flow.name = deviceName(query.get('nome')) }
+        if (challengeOk(app)) { flow.app = app; flow.name = deviceName(query.get('name')) }
         const url = new URL(d.authorization_endpoint)
         url.search = new URLSearchParams({
           response_type: 'code', client_id: cfg.clientId, redirect_uri: redirectUri(), scope: 'openid profile email',
@@ -243,7 +243,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     }
 
     // il bottone della pagina di conferma: solo un form inviato da questo sito
-    if (path === '/auth/app/conferma' && method === 'POST') {
+    if (path === '/auth/app/confirm' && method === 'POST') {
       const form = new URLSearchParams((await readBody(req, 4096)).toString('utf8'))
       const code = form.get('code') ?? ''
       const entry = codes.get(code)
@@ -270,7 +270,8 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       // un nuovo login dallo stesso dispositivo sostituisce il suo token
       const token = store.createDevice(user.id, `Peak · ${entry.name}`)
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      res.end(JSON.stringify({ token, sub: user.sub, nome: user.name || user.username }))
+      const name = user.name || user.username
+      res.end(JSON.stringify({ token, sub: user.sub, name, nome: name })) // `nome`: for older iPhone apps (same route, so legacy.ts cannot tell them apart)
       return true
     }
 

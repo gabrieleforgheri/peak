@@ -44,13 +44,13 @@ function seed(sub: string, email: string) {
 test('summarize: ultimo allenamento, numeri dei 30 giorni, ultimi record', () => {
   const u = seed('sum', 'sum@x.it')
   const s = summarize(app.store.live(u.id))
-  assert.equal(s.ultimo?.nome, 'Push')
-  assert.equal(s.ultimo?.durataSec, 2700)
-  assert.equal(s.ultimo?.volumeKg, 300, 'il riscaldamento non conta')
-  assert.equal(s.ultimo?.record, 1)
-  assert.deepEqual(s.trentaGiorni, { sessioni: 1, volumeKg: 300, record: 1, settimane: 1 })
-  assert.deepEqual(s.ultimiRecord.map((r) => [r.esercizio, r.pesoKg, r.auto]), [['Chest Press', 60, true], ['Chest Press', 50, true]])
-  assert.deepEqual(summarize([]), { unita: 'kg', ultimo: null, trentaGiorni: { sessioni: 0, volumeKg: 0, record: 0, settimane: 0 }, ultimiRecord: [] })
+  assert.equal(s.lastWorkout?.name, 'Push')
+  assert.equal(s.lastWorkout?.durationSec, 2700)
+  assert.equal(s.lastWorkout?.volumeKg, 300, 'il riscaldamento non conta')
+  assert.equal(s.lastWorkout?.records, 1)
+  assert.deepEqual(s.last30Days, { sessions: 1, volumeKg: 300, records: 1, weekStreak: 1 })
+  assert.deepEqual(s.recentRecords.map((r) => [r.exercise, r.weightKg, r.auto]), [['Chest Press', 60, true], ['Chest Press', 50, true]])
+  assert.deepEqual(summarize([]), { unit: 'kg', lastWorkout: null, last30Days: { sessions: 0, volumeKg: 0, records: 0, weekStreak: 0 }, recentRecords: [] })
 })
 
 test('summarize: un record a durata porta i secondi (non 0 kg x 0), uno a peso resta come prima', () => {
@@ -61,39 +61,39 @@ test('summarize: un record a durata porta i secondi (non 0 kg x 0), uno a peso r
     { kind: 'workout', uuid: w, data: { date: isoSec(now - DAY), endedAt: isoSec(now - DAY + 600_000), note: '', name: 'Core', focus: '', template: '', plan: [] } },
     { kind: 'set', uuid: newUuid(), data: { workout: w, exercise: ex, weight: 0, reps: 0, seconds: 90, rpe: null, isWarmup: false, order: 0, createdAt: isoSec(now - DAY + 300_000), noRecord: false, singleArm: false } },
   ] }, now)
-  assert.deepEqual(summarize(app.store.live(u.id)).ultimiRecord.map((r) => [r.esercizio, r.pesoKg, r.rip, r.secondi]), [['Plank', 0, 0, 90]])
-  assert.ok(!('secondi' in seedSummary().ultimiRecord[0]))
+  assert.deepEqual(summarize(app.store.live(u.id)).recentRecords.map((r) => [r.exercise, r.weightKg, r.reps, r.seconds]), [['Plank', 0, 0, 90]])
+  assert.ok(!('secondi' in seedSummary().recentRecords[0]))
 })
 const seedSummary = () => summarize(app.store.live(seed('sum2', 'sum2@x.it').id))
 
 test('portale: token obbligatorio, utente cercato per sub e poi per email, mai creato', async () => {
   seed('por', 'Por@X.it')
-  assert.equal((await fetch(base + '/portale/riepilogo?sub=por')).status, 401)
-  assert.equal((await get('/portale/riepilogo?sub=por', 'y'.repeat(40))).status, 401)
-  assert.equal((await get('/portale/riepilogo?sub=por', 'corto')).status, 401)
-  const ok = await get('/portale/riepilogo?sub=por')
+  assert.equal((await fetch(base + '/portal/summary?sub=por')).status, 401)
+  assert.equal((await get('/portal/summary?sub=por', 'y'.repeat(40))).status, 401)
+  assert.equal((await get('/portal/summary?sub=por', 'corto')).status, 401)
+  const ok = await get('/portal/summary?sub=por')
   assert.equal(ok.status, 200)
-  assert.equal(((await ok.json()) as { ultimo: { nome: string } }).ultimo.nome, 'Push')
+  assert.equal(((await ok.json()) as { lastWorkout: { name: string } }).lastWorkout?.name, 'Push')
   // il sub può essere diverso fra provider: si ripiega sull'email, senza badare alle maiuscole
-  assert.equal((await get('/portale/riepilogo?sub=altro&email=por@x.it')).status, 200)
-  assert.equal((await get('/portale/riepilogo?sub=sconosciuto&email=nessuno@x.it')).status, 404)
+  assert.equal((await get('/portal/summary?sub=altro&email=por@x.it')).status, 200)
+  assert.equal((await get('/portal/summary?sub=sconosciuto&email=nessuno@x.it')).status, 404)
   assert.equal(app.store.userBySub('sconosciuto'), undefined, 'non crea utenti')
 })
 
 test('portale: backup scaricabile, revoca dispositivo, scollegamento per email', async () => {
   const u = seed('por2', 'por2@x.it')
   const tok = app.store.createDevice(u.id, 'Peak · iPhone')
-  const backup = await get('/portale/backup?sub=por2')
+  const backup = await get('/portal/backup?sub=por2')
   assert.match(backup.headers.get('content-disposition')!, /attachment; filename="Peak-/)
   assert.equal(((await backup.json()) as { exercises: unknown[] }).exercises.length, 1)
   const id = app.store.listDevices(u.id)[0].id
-  assert.equal((await get(`/portale/dispositivi/${id}?sub=por2`, TOKEN, { method: 'DELETE' })).status, 200)
+  assert.equal((await get(`/portal/devices/${id}?sub=por2`, TOKEN, { method: 'DELETE' })).status, 200)
   assert.equal(app.store.deviceUser(tok), undefined)
 
   // sincronizza: un elenco vuoto non scollega nessuno
   const keep = seed('keep', 'keep@x.it'); const drop = seed('drop', 'drop@x.it')
   const kt = app.store.createDevice(keep.id, 'Peak · a'); const dt = app.store.createDevice(drop.id, 'Peak · b')
-  const post = (emails: unknown) => get('/portale/sincronizza', TOKEN, { method: 'POST', body: JSON.stringify({ emails }), headers: { 'content-type': 'application/json' } })
+  const post = (emails: unknown) => get('/portal/sync', TOKEN, { method: 'POST', body: JSON.stringify({ emails }), headers: { 'content-type': 'application/json' } })
   assert.equal((await post([])).status, 400)
   assert.ok(app.store.deviceUser(dt))
   assert.equal((await post(['KEEP@x.it', 'por@x.it', 'por2@x.it'])).status, 200)

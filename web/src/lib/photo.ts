@@ -40,7 +40,7 @@ export async function photoUrl(sha: string): Promise<string> {
 	const known = urls.get(sha)
 	if (known) return known
 	const row = await idb.getPhoto(sha)
-	if (!row) return `/api/foto/${sha}`
+	if (!row) return `/api/photos/${sha}`
 	const url = URL.createObjectURL(row.blob)
 	urls.set(sha, url)
 	return url

@@ -1,6 +1,6 @@
-// Fase 9 dell'API: feed e dettaglio degli allenamenti degli amici, mi piace e commenti, profilo, confronto, classifiche,
-// condivisione di schede. Ogni risposta negata (non esiste, non è tuo amico, è privato, è stato cancellato) è la stessa 404:
-// chi chiede non deve poter distinguere. L'autenticazione (cookie same-origin o Bearer) l'ha già fatta api.ts.
+// Phase 9 of the API: feed and detail of friends' workouts, likes and comments, profile, comparison, leaderboards,
+// sharing of plans. Every denied answer (does not exist, not your friend, private, deleted) is the same 404:
+// whoever asks must not be able to tell them apart. Authentication (same-origin cookie or Bearer) was already done by api.ts.
 
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { normUuid } from '../common/docs.ts'
@@ -14,40 +14,40 @@ import { importPlan, MAX_SHARES, planOf } from './shares.ts'
 import { HttpError, readJson, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
-export const notFound = () => new HttpError(404, 'non trovato')
+export const notFound = () => new HttpError(404, 'not found')
 
-/** Testo di un commento: semplice, da 1 a 500 caratteri (punti di codice), senza caratteri di controllo (a capo sì) né di direzione. */
+/** Text of a comment: plain, 1 to 500 characters (code points), without control characters (newline allowed) or direction marks. */
 export function cleanComment(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const text = raw.trim()
   const n = [...text].length
   return n >= 1 && n <= 500 && !/[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(text) ? text : null
 }
-const tooMany = () => new HttpError(429, 'troppe richieste')
+const tooMany = () => new HttpError(429, 'too many requests')
 const MAX_COMMENTS_PER_WORKOUT = 200
 
 export function createSocialApi(store: Store, push: Push, baseUrl: string) {
   const likeLimit = createLimiter(60, 60_000), commentLimit = createLimiter(20, 60_000)
   const shareLimit = createLimiter(10, 3600_000), importLimit = createLimiter(10, 60_000), publicLimit = createLimiter(60, 60_000)
-  /** Avvisa il proprietario (non sé stessi, non chi ha silenziato l'autore): il push fonde le raffiche. */
+  /** Notifies the owner (not oneself, not someone who muted the author): push merges bursts. */
   const notifyOwner = (owner: number, actor: User) => {
     if (actor.id !== owner && !mutedBy(store, owner).has(actor.username.toLowerCase())) push.notifySocial(owner)
   }
-  /** Il proprietario di un allenamento che `me` può guardare: se stesso o un amico. Altrimenti la solita 404. */
+  /** The owner of a workout that `me` may look at: oneself or a friend. Otherwise the usual 404. */
   const ownerFor = (me: User, id: number) => {
     const p = store.person(id)
     if (!p || (id !== me.id && !store.areFriends(me.id, id))) throw notFound()
     return { id: p.id, username: p.username, name: p.name }
   }
   const cursorOf = (query: URLSearchParams) => {
-    const text = query.get('cursore')
+    const text = query.get('cursor')
     if (!text) return null
     const c = decodeCursor(text)
-    if (!c) throw new HttpError(400, 'cursore')
+    if (!c) throw new HttpError(400, 'cursor')
     return c
   }
 
-  /** Un allenamento che `me` puo' guardare adesso: il proprietario e' lui o un amico, e l'allenamento e' vivo, finito e 'friends'. */
+  /** A workout that `me` may look at now: the owner is oneself or a friend, and the workout is live, finished and 'friends'. */
   const visibleWorkout = (me: User, id: number, rawUuid: string) => {
     const owner = ownerFor(me, id)
     const uuid = normUuid(rawUuid)
@@ -57,8 +57,8 @@ export function createSocialApi(store: Store, push: Push, baseUrl: string) {
   }
 
   /**
-   * Il link di una scheda, aperto da chiunque (anche senza account): solo il piano e il nome di chi l'ha fatto.
-   * Link sconosciuto, revocato, rotto o con la scheda cancellata: la stessa 404. Per indirizzo: 60 richieste al minuto.
+   * The link of a plan, opened by anyone (even without an account): only the plan and the name of who made it.
+   * Unknown, revoked or broken link, or deleted plan: the same 404. Per address: 60 requests a minute.
    */
   function pub(req: IncomingMessage, res: ServerResponse, path: string): boolean {
     const m = /^\/api\/c\/([^/]+)$/.exec(path)
@@ -74,25 +74,25 @@ export function createSocialApi(store: Store, push: Push, baseUrl: string) {
   async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams, user: User): Promise<boolean> {
     const method = req.method ?? 'GET'
 
-    // gli allenamenti degli amici, dal più recente: tu non ci sei (i tuoi li vedi già)
+    // friends' workouts, newest first: you are not in it (you already see your own)
     if (path === '/api/feed' && method === 'GET') {
-      const { items, next } = feedPage(store, user.id, store.friends(user.id).amici, cursorOf(query))
-      sendJson(res, 200, { allenamenti: items, prossimo: next })
+      const { items, next } = feedPage(store, user.id, store.friends(user.id).friends, cursorOf(query))
+      sendJson(res, 200, { workouts: items, next })
       return true
     }
 
-    const list = /^\/api\/amici\/(\d+)\/allenamenti$/.exec(path)
+    const list = /^\/api\/friends\/(\d+)\/workouts$/.exec(path)
     if (list && method === 'GET') {
       const { items, next } = feedPage(store, user.id, [ownerFor(user, Number(list[1]))], cursorOf(query))
-      sendJson(res, 200, { allenamenti: items, prossimo: next })
+      sendJson(res, 200, { workouts: items, next })
       return true
     }
 
-    const one = /^\/api\/amici\/(\d+)\/allenamenti\/([0-9A-Fa-f-]{36})(?:\/foto\/([0-9a-f]{64}))?$/.exec(path)
+    const one = /^\/api\/friends\/(\d+)\/workouts\/([0-9A-Fa-f-]{36})(?:\/photos\/([0-9a-f]{64}))?$/.exec(path)
     if (one && method === 'GET') {
       const { owner, uuid, w } = visibleWorkout(user, Number(one[1]), one[2])
       if (!one[3]) { sendJson(res, 200, workoutDetail(store, user.id, owner, uuid, w)); return true }
-      // la foto si serve solo se e' una di quelle dell'allenamento: le foto dei progressi (misure) e degli esercizi non passano di qui
+      // a photo is served only if it is one of the workout's: progress photos (measurements) and exercise photos do not pass here
       const bytes = w.photos?.includes(one[3]) ? store.getPhoto(owner.id, one[3]) : null
       if (!bytes) throw notFound()
       res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'private, no-cache', ...SECURITY_HEADERS })
@@ -100,41 +100,41 @@ export function createSocialApi(store: Store, push: Push, baseUrl: string) {
       return true
     }
 
-    // mi piace e commenti: chi puo' vedere l'allenamento puo' partecipare (anche il proprietario, ma senza avvisarsi)
-    const act = /^\/api\/amici\/(\d+)\/allenamenti\/([0-9A-Fa-f-]{36})\/(mipiace|commenti)(?:\/(\d+))?$/.exec(path)
+    // likes and comments: whoever can see the workout can take part (the owner too, without notifying oneself)
+    const act = /^\/api\/friends\/(\d+)\/workouts\/([0-9A-Fa-f-]{36})\/(likes|comments)(?:\/(\d+))?$/.exec(path)
     if (act) {
       const { owner, uuid } = visibleWorkout(user, Number(act[1]), act[2])
       const likesNow = () => store.socialOf(owner.id, user.id, [uuid]).get(uuid)!.likes
-      if (act[3] === 'mipiace' && !act[4] && (method === 'POST' || method === 'DELETE')) {
+      if (act[3] === 'likes' && !act[4] && (method === 'POST' || method === 'DELETE')) {
         if (!likeLimit(`l${user.id}`)) throw tooMany()
         if (method === 'POST') { if (store.addLike(owner.id, uuid, user.id)) notifyOwner(owner.id, user) }
         else store.removeLike(owner.id, uuid, user.id)
         sendJson(res, 200, { likes: likesNow() })
         return true
       }
-      if (act[3] === 'commenti' && !act[4] && method === 'POST') {
+      if (act[3] === 'comments' && !act[4] && method === 'POST') {
         if (!commentLimit(`c${user.id}`)) throw tooMany()
-        const text = cleanComment(((await readJson(req, 4096)) as { testo?: unknown }).testo)
-        if (text === null) throw new HttpError(400, 'testo')
-        if (store.commentCount(owner.id, uuid) >= MAX_COMMENTS_PER_WORKOUT) throw new HttpError(409, 'troppi commenti')
+        const text = cleanComment(((await readJson(req, 4096)) as { text?: unknown }).text)
+        if (text === null) throw new HttpError(400, 'text')
+        if (store.commentCount(owner.id, uuid) >= MAX_COMMENTS_PER_WORKOUT) throw new HttpError(409, 'too many comments')
         const id = store.addComment(owner.id, uuid, user.id, text)
         notifyOwner(owner.id, user)
         sendJson(res, 200, { comment: store.commentsOf(owner.id, uuid, user.id).find((c) => c.id === id) })
         return true
       }
-      if (act[3] === 'commenti' && act[4] && method === 'DELETE') {
-        // lo cancella chi l'ha scritto, o il proprietario dell'allenamento (qualsiasi commento)
+      if (act[3] === 'comments' && act[4] && method === 'DELETE') {
+        // deleted by whoever wrote it, or by the owner of the workout (any comment)
         if (!store.deleteComment(owner.id, uuid, Number(act[4]), user.id)) throw notFound()
         sendJson(res, 200, { ok: true })
         return true
       }
     }
 
-    // novita' sui tuoi allenamenti: mi piace e commenti dall'ultima volta che le hai lette, raggruppati per allenamento.
-    // Si ricalcolano a ogni richiesta con le regole di visibilita' e silenziamento di adesso.
-    if (path === '/api/notifiche' && method === 'GET') {
+    // news on your workouts: likes and comments since you last read them, grouped by workout.
+    // Recomputed at every request with the visibility and mute rules of now.
+    if (path === '/api/notifications' && method === 'GET') {
       const seen = store.seenAt(user.id)
-      const ok = new Set(store.friends(user.id).amici.map((p) => p.id))
+      const ok = new Set(store.friends(user.id).friends.map((p) => p.id))
       const muted = mutedBy(store, user.id)
       const { likes, comments } = store.socialSince(user.id, seen)
       type Group = { workout: string; name: string; likes: number; comments: number; people: { username: string; name: string; at: number }[]; last: number }
@@ -152,40 +152,40 @@ export function createSocialApi(store: Store, push: Push, baseUrl: string) {
       }
       for (const e of likes) add('likes', e)
       for (const e of comments) add('comments', e)
-      const nuove = [...groups.values()].flatMap((g) => g ? [{
+      const unread = [...groups.values()].flatMap((g) => g ? [{
         owner: user.id, workout: g.workout, name: g.name, likes: g.likes, comments: g.comments, last: g.last,
         people: g.people.sort((a, b) => b.at - a.at).slice(0, 3).map(({ username, name }) => ({ username, name })),
       }] : []).sort((a, b) => b.last - a.last)
-      sendJson(res, 200, { nuove, visto: seen })
+      sendJson(res, 200, { unread, seenAt: seen })
       return true
     }
-    if (path === '/api/notifiche/lette' && method === 'POST') { store.markSeen(user.id); sendJson(res, 200, { ok: true }); return true }
+    if (path === '/api/notifications/read' && method === 'POST') { store.markSeen(user.id); sendJson(res, 200, { ok: true }); return true }
 
-    // condivisioni con link: crea, elenca, revoca. Il token in chiaro si vede solo nella risposta di creazione.
-    if (path === '/api/condivisioni' && method === 'POST') {
+    // shares by link: create, list, revoke. The plain token is only ever in the answer that creates it.
+    if (path === '/api/shares' && method === 'POST') {
       if (!shareLimit(`s${user.id}`)) throw tooMany()
-      const { tipo, uuid } = (await readJson(req, 1024)) as { tipo?: unknown; uuid?: unknown }
+      const { kind, uuid } = (await readJson(req, 1024)) as { kind?: unknown; uuid?: unknown }
       const id = normUuid(uuid)
-      if (tipo !== 'template' && tipo !== 'program') throw new HttpError(400, 'tipo')
-      if (!id || !store.docsOfKind(user.id, tipo).some((d) => d.uuid === id)) throw notFound()
-      const made = store.createShare(user.id, tipo, id, MAX_SHARES)
-      if (!made) throw new HttpError(409, 'troppe condivisioni')
-      sendJson(res, 200, { id: made.id, token: made.token, url: `${baseUrl}/scheda/${made.token}` })
+      if (kind !== 'template' && kind !== 'program') throw new HttpError(400, 'kind')
+      if (!id || !store.docsOfKind(user.id, kind).some((d) => d.uuid === id)) throw notFound()
+      const made = store.createShare(user.id, kind, id, MAX_SHARES)
+      if (!made) throw new HttpError(409, 'too many shares')
+      sendJson(res, 200, { id: made.id, token: made.token, url: `${baseUrl}/shared/${made.token}` })
       return true
     }
-    if (path === '/api/condivisioni' && method === 'GET') {
+    if (path === '/api/shares' && method === 'GET') {
       const names = new Map([...store.docsOfKind(user.id, 'template'), ...store.docsOfKind(user.id, 'program')].map((d) => [`${d.kind}:${d.uuid}`, d.data.name]))
-      sendJson(res, 200, { condivisioni: store.listShares(user.id).map((r) => ({ id: r.id, tipo: r.kind, uuid: r.uuid, nome: names.get(`${r.kind}:${r.uuid}`) ?? '', creata: r.created_at })) })
+      sendJson(res, 200, { shares: store.listShares(user.id).map((r) => ({ id: r.id, kind: r.kind, uuid: r.uuid, name: names.get(`${r.kind}:${r.uuid}`) ?? '', createdAt: r.created_at })) })
       return true
     }
-    const share = /^\/api\/condivisioni\/(\d{1,12})$/.exec(path)
+    const share = /^\/api\/shares\/(\d{1,12})$/.exec(path)
     if (share && method === 'DELETE') {
       if (!store.revokeShare(user.id, Number(share[1]))) throw notFound()
       sendJson(res, 200, { ok: true })
       return true
     }
-    // importa il piano di un link nel tuo account (schede e, se mancano, esercizi): documenti normali che poi si sincronizzano
-    const imp = /^\/api\/c\/([^/]+)\/importa$/.exec(path)
+    // imports the plan of a link into your account (templates and, if missing, exercises): normal documents that then sync
+    const imp = /^\/api\/c\/([^/]+)\/import$/.exec(path)
     if (imp && method === 'POST') {
       if (!importLimit(`i${user.id}`)) throw tooMany()
       const found = store.findShare(imp[1])
@@ -195,37 +195,37 @@ export function createSocialApi(store: Store, push: Push, baseUrl: string) {
       return true
     }
 
-    // gli esercizi che hanno una classifica fra te e i tuoi amici (con il periodo, come `GET /api/classifica/<catalog>`)
-    if (path === '/api/classifiche' && method === 'GET') {
-      const since = sinceOf(query.get('periodo'))
-      if (since === null) throw new HttpError(400, 'periodo')
+    // the exercises that have a leaderboard among you and your friends (with the period, like `GET /api/leaderboard/<catalog>`)
+    if (path === '/api/leaderboards' && method === 'GET') {
+      const since = sinceOf(query.get('period'))
+      if (since === null) throw new HttpError(400, 'period')
       const names = new Map(CATALOG.map((e) => [e.id, e.it]))
       const rows = new Map<string, { catalog: string; name: string; participants: number; me: boolean }>()
-      for (const p of [{ id: user.id }, ...store.friends(user.id).amici]) {
+      for (const p of [{ id: user.id }, ...store.friends(user.id).friends]) {
         for (const [catalog, b] of bestByCatalog(store.live(p.id), since)) {
           const r = rows.get(catalog) ?? rows.set(catalog, { catalog, name: names.get(catalog) ?? b.name, participants: 0, me: false }).get(catalog)!
           r.participants++
           if (p.id === user.id) r.me = true
         }
       }
-      sendJson(res, 200, { esercizi: [...rows.values()].sort((a, b) => b.participants - a.participants || (a.name < b.name ? -1 : 1)) })
+      sendJson(res, 200, { exercises: [...rows.values()].sort((a, b) => b.participants - a.participants || (a.name < b.name ? -1 : 1)) })
       return true
     }
 
-    const profile = /^\/api\/amici\/(\d+)\/profilo$/.exec(path)
+    const profile = /^\/api\/friends\/(\d+)\/profile$/.exec(path)
     if (profile && method === 'GET') {
       ownerFor(user, Number(profile[1]))
       sendJson(res, 200, profileOf(store, user.id, store.person(Number(profile[1]))!))
       return true
     }
 
-    const compare = /^\/api\/amici\/(\d+)\/confronto$/.exec(path)
+    const compare = /^\/api\/friends\/(\d+)\/compare$/.exec(path)
     if (compare && method === 'GET') {
       const id = Number(compare[1])
       if (id === user.id) throw notFound()
       ownerFor(user, id)
-      const days = Number(query.get('periodo') ?? 30)
-      if (!(PERIODS as readonly number[]).includes(days)) throw new HttpError(400, 'periodo')
+      const days = Number(query.get('period') ?? 30)
+      if (!(PERIODS as readonly number[]).includes(days)) throw new HttpError(400, 'period')
       sendJson(res, 200, compareWith(store, store.person(user.id)!, store.person(id)!, days))
       return true
     }

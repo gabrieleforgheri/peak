@@ -3,15 +3,15 @@
 import { call } from './sync.ts'
 
 export interface Person { id: number; username: string; name: string }
-export interface Friends { amici: Person[]; ricevute: Person[]; inviate: Person[] }
-export type FriendState = 'nessuno' | 'amici' | 'inviata' | 'ricevuta'
+export interface Friends { friends: Person[]; received: Person[]; sent: Person[] }
+export type FriendState = 'none' | 'friends' | 'sent' | 'received'
 export interface Max { catalog: string; name: string; oneRm: number; weight: number; reps: number; date: number }
 export interface Row { catalog: string; name: string; sets: number; repsMin: number; repsMax: number }
 export interface SharedTemplate { uuid: string; name: string; rows: Row[] }
 export interface Profile extends Person { maxes: Max[]; templates: SharedTemplate[] }
-export interface BoardRow { id: number; username: string; tu: boolean; name: string; oneRm: number; weight: number; reps: number; date: number }
-export interface LeagueRow { id: number; username: string; tu: boolean; volume30: number; sessions30: number; streak: number; last: number | null }
-export interface NewsEvent extends Max { id: number; username: string; sorpasso: boolean }
+export interface BoardRow { id: number; username: string; you: boolean; name: string; oneRm: number; weight: number; reps: number; date: number }
+export interface LeagueRow { id: number; username: string; you: boolean; volume30: number; sessions30: number; streak: number; last: number | null }
+export interface NewsEvent extends Max { id: number; username: string; overtook: boolean }
 
 // ---- fase 9: allenamenti degli amici (date in ISO come sul server: `Date.parse`) ----
 export interface Likes { n: number; me: boolean }
@@ -44,7 +44,7 @@ export interface Comparison {
 	exercises: { catalog: string; name: string; measure?: string; me: CompareSide; friend: CompareSide; delta: { oneRm: number; records: Record<string, number> } }[]
 }
 export interface Notice { owner: number; workout: string; name: string; likes: number; comments: number; people: { username: string; name: string }[]; last: number }
-export interface Share { id: number; tipo: 'template' | 'program'; uuid: string; nome: string; creata: number }
+export interface Share { id: number; kind: 'template' | 'program'; uuid: string; name: string; createdAt: number }
 export interface PlanRow { catalog: string; name: string; group: string; measure?: string; muscles?: string[]; sets: number; repsMin: number; repsMax: number }
 export interface SharedPlan { kind: 'template' | 'program'; name: string; from: string; useDays?: boolean; days: { name: string; weekday: number; rows: PlanRow[] }[] }
 export interface BoardRowW extends BoardRow { workout?: string }
@@ -71,76 +71,76 @@ async function attempt<T>(path: string, init?: RequestInit): Promise<{ ok: true;
 }
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
-export async function loadFriends() { const r = await json<Friends>('/api/amici'); if (r) F.friends = r }
-export async function loadNews() { const r = await json<{ eventi: NewsEvent[] }>('/api/novita'); if (r) F.news = r.eventi }
-export const searchUsers = async (q: string) => (await json<{ utenti: (Person & { stato: FriendState })[] }>(`/api/amici/cerca?q=${encodeURIComponent(q)}`))?.utenti ?? []
-export const requestFriend = async (id: number) => { const r = await json<{ stato: FriendState }>('/api/amici', post({ id })); await loadFriends(); return r?.stato ?? null }
-export const acceptFriend = async (id: number) => { const r = await json(`/api/amici/${id}/accetta`, { method: 'POST' }); await loadFriends(); return !!r }
-export const removeFriend = async (id: number) => { await json(`/api/amici/${id}`, { method: 'DELETE' }); await loadFriends() }
-export const createInvite = () => json<{ codice: string; scade: number }>('/api/inviti', { method: 'POST' })
-export const useInvite = (code: string) => json<{ amico: Person }>(`/api/inviti/${encodeURIComponent(code)}`, { method: 'POST' })
-export const getLeague = async () => (await json<{ righe: LeagueRow[] }>('/api/lega'))?.righe ?? null
+export async function loadFriends() { const r = await json<Friends>('/api/friends'); if (r) F.friends = r }
+export async function loadNews() { const r = await json<{ events: NewsEvent[] }>('/api/news'); if (r) F.news = r.events }
+export const searchUsers = async (q: string) => (await json<{ users: (Person & { status: FriendState })[] }>(`/api/friends/search?q=${encodeURIComponent(q)}`))?.users ?? []
+export const requestFriend = async (id: number) => { const r = await json<{ status: FriendState }>('/api/friends', post({ id })); await loadFriends(); return r?.status ?? null }
+export const acceptFriend = async (id: number) => { const r = await json(`/api/friends/${id}/accept`, { method: 'POST' }); await loadFriends(); return !!r }
+export const removeFriend = async (id: number) => { await json(`/api/friends/${id}`, { method: 'DELETE' }); await loadFriends() }
+export const createInvite = () => json<{ code: string; expiresAt: number }>('/api/invites', { method: 'POST' })
+export const useInvite = (code: string) => json<{ friend: Person }>(`/api/invites/${encodeURIComponent(code)}`, { method: 'POST' })
+export const getLeague = async () => (await json<{ rows: LeagueRow[] }>('/api/league'))?.rows ?? null
 /** L'autore di Peak e lo stato della vostra amicizia, per la lettera di benvenuto (11.7); null se non c'è. */
-export const getAuthor = async () => (await json<{ autore: (Person & { stato: FriendState }) | null }>('/api/autore'))?.autore ?? null
-export const getProfile = (id: number) => json<Profile>(`/api/amici/${id}`)
-export const getBoard = async (catalog: string, days = 0) => (await json<{ righe: BoardRowW[] }>(`/api/classifica/${encodeURIComponent(catalog)}?periodo=${days}`))?.righe ?? null
-export const getBoards = async (days = 0) => (await json<{ esercizi: BoardItem[] }>(`/api/classifiche?periodo=${days}`))?.esercizi ?? null
+export const getAuthor = async () => (await json<{ author: (Person & { status: FriendState }) | null }>('/api/author'))?.author ?? null
+export const getProfile = (id: number) => json<Profile>(`/api/friends/${id}`)
+export const getBoard = async (catalog: string, days = 0) => (await json<{ rows: BoardRowW[] }>(`/api/leaderboard/${encodeURIComponent(catalog)}?period=${days}`))?.rows ?? null
+export const getBoards = async (days = 0) => (await json<{ exercises: BoardItem[] }>(`/api/leaderboards?period=${days}`))?.exercises ?? null
 
 // ---- il feed: la lista resta in `F` così tornando da un allenamento si ritrova dov'era ----
-const feedUrl = (cursor: string | null) => `/api/feed${cursor ? `?cursore=${encodeURIComponent(cursor)}` : ''}`
+const feedUrl = (cursor: string | null) => `/api/feed${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
 /** Riparte dall'alto: i nuovi si mettono in testa, quelli già visti si aggiornano (mi piace, commenti), gli altri restano. */
 export async function refreshFeed(): Promise<boolean> {
-	const r = await json<{ allenamenti: FeedItem[]; prossimo: string | null }>(feedUrl(null))
+	const r = await json<{ workouts: FeedItem[]; next: string | null }>(feedUrl(null))
 	if (!r) return F.feed !== null
-	if (!F.feed) { F.feed = r.allenamenti; F.feedNext = r.prossimo; return true }
-	const fresh = new Map(r.allenamenti.map((x) => [x.uuid, x]))
+	if (!F.feed) { F.feed = r.workouts; F.feedNext = r.next; return true }
+	const fresh = new Map(r.workouts.map((x) => [x.uuid, x]))
 	const old = new Set(F.feed.map((x) => x.uuid))
-	F.feed = [...r.allenamenti.filter((x) => !old.has(x.uuid)), ...F.feed.map((x) => fresh.get(x.uuid) ?? x)]
+	F.feed = [...r.workouts.filter((x) => !old.has(x.uuid)), ...F.feed.map((x) => fresh.get(x.uuid) ?? x)]
 	return true
 }
 export async function moreFeed(): Promise<void> {
 	if (!F.feedNext || !F.feed) return
-	const r = await json<{ allenamenti: FeedItem[]; prossimo: string | null }>(feedUrl(F.feedNext))
+	const r = await json<{ workouts: FeedItem[]; next: string | null }>(feedUrl(F.feedNext))
 	if (!r) return
 	const have = new Set(F.feed.map((x) => x.uuid))
-	F.feed = [...F.feed, ...r.allenamenti.filter((x) => !have.has(x.uuid))]
-	F.feedNext = r.prossimo
+	F.feed = [...F.feed, ...r.workouts.filter((x) => !have.has(x.uuid))]
+	F.feedNext = r.next
 }
 /** Gli allenamenti condivisi di una persona (anche i tuoi), a pagine come il feed. */
 export const getWorkouts = (id: number, cursor: string | null) =>
-	json<{ allenamenti: FeedItem[]; prossimo: string | null }>(`/api/amici/${id}/allenamenti${cursor ? `?cursore=${encodeURIComponent(cursor)}` : ''}`)
-export const getDetail = (owner: number, uuid: string) => json<Detail>(`/api/amici/${owner}/allenamenti/${uuid}`)
-export const getStats = (id: number) => json<FriendStats>(`/api/amici/${id}/profilo`)
-export const getComparison = (id: number, days: number) => json<Comparison>(`/api/amici/${id}/confronto?periodo=${days}`)
-export const photoSrc = (owner: number, uuid: string, sha: string) => `/api/amici/${owner}/allenamenti/${uuid}/foto/${sha}`
+	json<{ workouts: FeedItem[]; next: string | null }>(`/api/friends/${id}/workouts${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
+export const getDetail = (owner: number, uuid: string) => json<Detail>(`/api/friends/${owner}/workouts/${uuid}`)
+export const getStats = (id: number) => json<FriendStats>(`/api/friends/${id}/profile`)
+export const getComparison = (id: number, days: number) => json<Comparison>(`/api/friends/${id}/compare?period=${days}`)
+export const photoSrc = (owner: number, uuid: string, sha: string) => `/api/friends/${owner}/workouts/${uuid}/photos/${sha}`
 
-const base = (owner: number, uuid: string) => `/api/amici/${owner}/allenamenti/${uuid}`
+const base = (owner: number, uuid: string) => `/api/friends/${owner}/workouts/${uuid}`
 /** Mi piace subito sul bersaglio (una voce del feed o il dettaglio), poi si allinea alla risposta; se fallisce torna com'era. */
 export async function setLike(target: { owner: Person; uuid: string; likes: Likes }, on: boolean): Promise<boolean> {
 	const was = { ...target.likes }
 	target.likes = { n: Math.max(0, was.n + (on ? 1 : -1)), me: on }
-	const r = await attempt<{ likes: Likes }>(`${base(target.owner.id, target.uuid)}/mipiace`, { method: on ? 'POST' : 'DELETE' })
+	const r = await attempt<{ likes: Likes }>(`${base(target.owner.id, target.uuid)}/likes`, { method: on ? 'POST' : 'DELETE' })
 	if (!r.ok) { target.likes = was; return false }
 	target.likes = { n: r.data.likes.n, me: r.data.likes.me }
 	return true
 }
 /** Se non va: 'limite' (429/409: troppi commenti), 'rete' (senza rete) o 'altro'. */
 export async function addComment(owner: number, uuid: string, text: string): Promise<{ comment: Comment } | { error: 'limite' | 'rete' | 'altro' }> {
-	const r = await attempt<{ comment: Comment }>(`${base(owner, uuid)}/commenti`, post({ testo: text }))
+	const r = await attempt<{ comment: Comment }>(`${base(owner, uuid)}/comments`, post({ text }))
 	return r.ok ? r.data : { error: r.status === 429 || r.status === 409 ? 'limite' : r.status === 0 ? 'rete' : 'altro' }
 }
-export const deleteComment = async (owner: number, uuid: string, id: number) => (await attempt(`${base(owner, uuid)}/commenti/${id}`, { method: 'DELETE' })).ok
+export const deleteComment = async (owner: number, uuid: string, id: number) => (await attempt(`${base(owner, uuid)}/comments/${id}`, { method: 'DELETE' })).ok
 
 // ---- notifiche ----
-export const getNotices = async () => (await json<{ nuove: Notice[] }>('/api/notifiche'))?.nuove ?? null
-export const markNoticesRead = async () => !!(await json('/api/notifiche/lette', { method: 'POST' }))
+export const getNotices = async () => (await json<{ unread: Notice[] }>('/api/notifications'))?.unread ?? null
+export const markNoticesRead = async () => !!(await json('/api/notifications/read', { method: 'POST' }))
 
 // ---- link di condivisione di una scheda ----
-export const createShare = (tipo: Share['tipo'], uuid: string) => attempt<{ id: number; token: string; url: string }>('/api/condivisioni', post({ tipo, uuid }))
-export const listShares = async () => (await json<{ condivisioni: Share[] }>('/api/condivisioni'))?.condivisioni ?? null
-export const revokeShare = async (id: number) => (await attempt(`/api/condivisioni/${id}`, { method: 'DELETE' })).ok
+export const createShare = (kind: Share['kind'], uuid: string) => attempt<{ id: number; token: string; url: string }>('/api/shares', post({ kind, uuid }))
+export const listShares = async () => (await json<{ shares: Share[] }>('/api/shares'))?.shares ?? null
+export const revokeShare = async (id: number) => (await attempt(`/api/shares/${id}`, { method: 'DELETE' })).ok
 export const getSharedPlan = (token: string) => attempt<SharedPlan>(`/api/c/${encodeURIComponent(token)}`)
-export const importSharedPlan = (token: string) => attempt<{ program: string | null; templates: string[]; exercises: number }>(`/api/c/${encodeURIComponent(token)}/importa`, { method: 'POST' })
+export const importSharedPlan = (token: string) => attempt<{ program: string | null; templates: string[]; exercises: number }>(`/api/c/${encodeURIComponent(token)}/import`, { method: 'POST' })
 
 /** Il link da condividere: apre Peak (dopo il login) e vi fa amici. */
-export const inviteLink = (code: string) => `${location.origin}/invito/${code}`
+export const inviteLink = (code: string) => `${location.origin}/invite/${code}`

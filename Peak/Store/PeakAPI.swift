@@ -61,10 +61,10 @@ struct PeakAPI {
 
     /// Il formato dei documenti che questa versione scrive: 3, cioè `SyncDocs` e il backup leggono e scrivono OGNI campo nato fino a lì
     /// (formato 2: tipo di serie, durata, distanza, tipo di esercizio, serie previste, recupero, nota, superset; formato 3: `paused` e
-    /// `pausedAt`, `photos` e `visibility` dell'allenamento, `unit` e `equipment` dell'esercizio). Con `formato` >= N il server sa che un
-    /// campo di quel formato assente vuol dire «valore di base» e lo cancella; senza, lo conserva. Stessa regola di `FIELD_FORMATO` in
+    /// `pausedAt`, `photos` e `visibility` dell'allenamento, `unit` e `equipment` dell'esercizio). Con `format` >= N il server sa che un
+    /// campo di quel formato assente vuol dire «valore di base» e lo cancella; senza, lo conserva. Stessa regola di `FIELD_FORMAT` in
     /// common/docs.ts: si alza solo insieme a loro. Vedi `SyncService.refreshBeforePush`.
-    static let formato = 3
+    static let format = 3
 
     let token: String
 
@@ -100,7 +100,7 @@ struct PeakAPI {
         case 409: throw PeakAPIError.accountNotEmpty
         case 422:
             let message = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]).flatMap { object -> String? in
-                if object["error"] as? String == "versione", let version = object["version"] as? Int {
+                if object["error"] as? String == "version", let version = object["version"] as? Int {
                     return "Backup in versione \(version): serve una versione più recente dell'app."
                 }
                 return nil
@@ -119,14 +119,14 @@ struct PeakAPI {
 
     /// Chi è (e se il token vale ancora).
     func me() async throws -> (sub: String, name: String) {
-        let answer = try object(await send("api/io"))
+        let answer = try object(await send("api/me"))
         guard let sub = answer["sub"] as? String else { throw PeakAPIError.invalidAnswer }
-        return (sub, answer["nome"] as? String ?? "")
+        return (sub, answer["name"] as? String ?? "")
     }
 
     func pull(since cursor: Int) async throws -> (rev: Int, docs: [WireDoc]) {
-        // `formato`: senza, il server non manda le misure (un iPhone di prima non saprebbe cosa farne)
-        let answer = try object(await send("api/sync", query: [URLQueryItem(name: "dopo", value: String(cursor)), URLQueryItem(name: "formato", value: String(Self.formato))]))
+        // `format`: senza, il server non manda le misure (un iPhone di prima non saprebbe cosa farne)
+        let answer = try object(await send("api/sync", query: [URLQueryItem(name: "after", value: String(cursor)), URLQueryItem(name: "format", value: String(Self.format))]))
         guard let rev = (answer["rev"] as? NSNumber)?.intValue, let docs = answer["docs"] as? [Any] else { throw PeakAPIError.invalidAnswer }
         return (rev, docs.compactMap(WireDoc.init(json:)))
     }
@@ -134,10 +134,10 @@ struct PeakAPI {
     /// Spinge i documenti; restituisce quelli che il server ha rifiutato perché ne ha una versione
     /// più nuova (con quella del server dentro) e quanti ne ha scartati perché non validi.
     func push(_ docs: [WireDoc]) async throws -> (rejected: [WireDoc], discarded: [String]) {
-        let body = try JSONSerialization.data(withJSONObject: ["docs": docs.map(\.json), "formato": Self.formato])
+        let body = try JSONSerialization.data(withJSONObject: ["docs": docs.map(\.json), "format": Self.format])
         let answer = try object(await send("api/sync", method: "POST", body: body, contentType: "application/json"))
-        let rejected = (answer["rifiutati"] as? [Any] ?? []).compactMap(WireDoc.init(json:))
-        let discarded = (answer["scartati"] as? [[String: Any]] ?? []).compactMap { item -> String? in
+        let rejected = (answer["rejected"] as? [Any] ?? []).compactMap(WireDoc.init(json:))
+        let discarded = (answer["dropped"] as? [[String: Any]] ?? []).compactMap { item -> String? in
             guard let kind = item["kind"] as? String, let uuid = item["uuid"] as? String else { return nil }
             return "\(kind):\(uuid)"
         }
@@ -151,21 +151,21 @@ struct PeakAPI {
     }
 
     func putPhoto(sha: String, data: Data) async throws {
-        _ = try await send("api/foto/\(sha)", method: "PUT", body: data, contentType: "image/jpeg")
+        _ = try await send("api/photos/\(sha)", method: "PUT", body: data, contentType: "image/jpeg")
     }
 
     func photo(sha: String) async throws -> Data {
-        try await send("api/foto/\(sha)")
+        try await send("api/photos/\(sha)")
     }
 
     // MARK: - Operazioni in blocco
 
-    /// Carica un backup (il formato dell'app) sul server: `unisci` aggiunge, `sostituisci` riparte
+    /// Carica un backup (il formato dell'app) sul server: `merge` aggiunge, `replace` riparte
     /// dal file. `first` = la prima scelta su un account vuoto: se nel frattempo un altro dispositivo
     /// ha caricato dati, risponde `accountNotEmpty`.
     func importBackup(_ data: Data, replace: Bool, first: Bool) async throws {
-        var query = [URLQueryItem(name: "modo", value: replace ? "sostituisci" : "unisci")]
-        if first { query.append(URLQueryItem(name: "primo", value: "1")) }
-        _ = try await send("api/importa", method: "POST", query: query, body: data, contentType: "application/json")
+        var query = [URLQueryItem(name: "mode", value: replace ? "replace" : "merge")]
+        if first { query.append(URLQueryItem(name: "first", value: "1")) }
+        _ = try await send("api/import", method: "POST", query: query, body: data, contentType: "application/json")
     }
 }

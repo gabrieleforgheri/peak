@@ -49,11 +49,11 @@
 	type Metric = 'volume30' | 'sessions30' | 'streak'
 	let metric = $state<Metric>('volume30')
 	const fmt = (r: LeagueRow, k: Metric) => (k === 'volume30' ? V(r[k]) : String(r[k]))
-	const ranked = $derived([...(league ?? [])].sort((a, b) => b[metric] - a[metric] || Number(b.tu) - Number(a.tu)))
-	const podium = $derived(ranked.slice(0, 3).map((r) => ({ id: r.id, name: r.tu ? t('Tu') : '@' + r.username, value: fmt(r, metric), amount: r[metric], you: r.tu })))
+	const ranked = $derived([...(league ?? [])].sort((a, b) => b[metric] - a[metric] || Number(b.you) - Number(a.you)))
+	const podium = $derived(ranked.slice(0, 3).map((r) => ({ id: r.id, name: r.you ? t('Tu') : '@' + r.username, value: fmt(r, metric), amount: r[metric], you: r.you })))
 	const top = $derived(Math.max(1, ...ranked.map((r) => r[metric])))
-	const myRank = $derived(ranked.findIndex((r) => r.tu) + 1)
-	const hasFriends = $derived((F.friends?.amici.length ?? 0) > 0)
+	const myRank = $derived(ranked.findIndex((r) => r.you) + 1)
+	const hasFriends = $derived((F.friends?.friends.length ?? 0) > 0)
 	const METRICS: { k: Metric; label: string }[] = [{ k: 'volume30', label: t('Volume 30 giorni') }, { k: 'sessions30', label: t('Allenamenti 30 giorni') }, { k: 'streak', label: t('Settimane di fila') }]
 	const news = $derived((F.news ?? []).slice(0, 6))
 </script>
@@ -124,11 +124,11 @@
 					</div>
 					<div class="card list" use:inview>
 						{#each ranked as r, i (r.id)}
-							<button class="item" class:me={r.tu} onclick={() => !r.tu && go(`amici/${r.id}`)} animate:flip={move()} in:rowIn out:rowOut>
+							<button class="item" class:me={r.you} onclick={() => !r.you && go(`amici/${r.id}`)} animate:flip={move()} in:rowIn out:rowOut>
 								<b class="rk num">{i + 1}</b>
 								<div class="grow" style="min-width:0">
-									<div class="row between"><b class="ellipsis">{r.tu ? t('Tu') : '@' + r.username}</b><b class="num">{fmt(r, metric)}</b></div>
-									<div class="hbar" style="margin-top:6px"><div style="width:{barFraction(r[metric], top) * 100}%;background:{r.tu ? 'var(--accent)' : 'rgba(255,255,255,.35)'}"></div></div>
+									<div class="row between"><b class="ellipsis">{r.you ? t('Tu') : '@' + r.username}</b><b class="num">{fmt(r, metric)}</b></div>
+									<div class="hbar" style="margin-top:6px"><div style="width:{barFraction(r[metric], top) * 100}%;background:{r.you ? 'var(--accent)' : 'rgba(255,255,255,.35)'}"></div></div>
 									<div class="tiny faint" style="margin-top:4px"><Icon name="flame" size={11} /> {r.streak} · {r.last ? relDay(r.last) : t('Mai allenato')}</div>
 								</div>
 							</button>
@@ -153,13 +153,13 @@
 							{#each news as e, i (e.id + e.catalog + e.date + i)}
 								<button class="item" onclick={() => go(`amici/${e.id}`)} animate:flip={move()} in:rowIn>
 									<div class="grow ellipsis"><b>@{e.username}</b> · {names.get(e.catalog) ?? e.name}<div class="small muted">{relDay(e.date)}</div></div>
-									<div style="text-align:right"><b class="num">{W(e.weight)} × {e.reps}</b>{#if e.sorpasso}<div class="small" style="color:var(--neg)">{t('Ti ha superato')}</div>{/if}</div>
+									<div style="text-align:right"><b class="num">{W(e.weight)} × {e.reps}</b>{#if e.overtook}<div class="small" style="color:var(--neg)">{t('Ti ha superato')}</div>{/if}</div>
 								</button>
 							{/each}
 						</div>
 					{:else}<div class="empty">{t('Nessun record dei tuoi amici negli ultimi giorni.')}</div>{/if}
 				</div>
-				<p class="small faint" style="text-align:center;margin-top:16px">{tn(F.friends?.amici.length ?? 0, '1 amico', '{0} amici')}</p>
+				<p class="small faint" style="text-align:center;margin-top:16px">{tn(F.friends?.friends.length ?? 0, '1 amico', '{0} amici')}</p>
 			</div>
 		{/if}
 	{/if}

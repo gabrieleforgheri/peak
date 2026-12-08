@@ -112,9 +112,9 @@ export function activityOf(docs: LiveDoc[], now = Date.now()): Activity {
   }
 }
 
-/** `?periodo=` delle classifiche: giorni (7, 30, 90, 365) o 0 = sempre (anche se manca). Ritorna l'istante da cui contare, `null` se non vale. */
-export function sinceOf(periodo: string | null, now = Date.now()): number | null {
-  if (periodo === null || periodo === '') return 0
-  const days = Number(periodo)
+/** `?period=` delle classifiche: giorni (7, 30, 90, 365) o 0 = sempre (anche se manca). Ritorna l'istante da cui contare, `null` se non vale. */
+export function sinceOf(period: string | null, now = Date.now()): number | null {
+  if (period === null || period === '') return 0
+  const days = Number(period)
   return [0, 7, 30, 90, 365].includes(days) ? (days === 0 ? 0 : now - days * 86_400_000) : null
 }

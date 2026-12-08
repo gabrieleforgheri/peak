@@ -95,7 +95,7 @@ export async function scheduleRestPush(endsAt: number): Promise<void> {
 	try {
 		const ep = await endpoint()
 		if (ep) {
-			await call('/api/recupero', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: ep, fine: endsAt }) })
+			await call('/api/rest-timer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: ep, endsAt }) })
 			tell('/recupero', String(endsAt)) // così il service worker distingue l'avviso di recupero da quello degli amici
 		}
 	} catch { /* offline: vale il timer nella pagina */ }
@@ -104,7 +104,7 @@ export async function scheduleRestPush(endsAt: number): Promise<void> {
 export async function cancelRestPush(): Promise<void> {
 	try {
 		const ep = await endpoint()
-		if (ep) { await call('/api/recupero', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: ep }) }); tell('/recupero', null) }
+		if (ep) { await call('/api/rest-timer', { method: 'DELETE', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: ep }) }); tell('/recupero', null) }
 	} catch { /* come sopra */ }
 }
 

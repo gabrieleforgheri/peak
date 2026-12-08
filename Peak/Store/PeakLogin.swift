@@ -22,7 +22,7 @@ enum PeakLogin {
         var components = URLComponents(url: PeakAPI.base.appendingPathComponent("auth/login"), resolvingAgainstBaseURL: false)!
         components.queryItems = [
             URLQueryItem(name: "app", value: challenge),
-            URLQueryItem(name: "nome", value: deviceName)
+            URLQueryItem(name: "name", value: deviceName)
         ]
         return Start(url: components.url!, verifier: verifier)
     }
@@ -46,7 +46,7 @@ enum PeakLogin {
               let token = answer["token"] as? String, let sub = answer["sub"] as? String else {
             throw PeakAPIError.invalidBackup("Il collegamento è scaduto: riprova.")
         }
-        return PeakCredentials(token: token, sub: sub, name: answer["nome"] as? String ?? "")
+        return PeakCredentials(token: token, sub: sub, name: answer["name"] as? String ?? "")
     }
 }
 

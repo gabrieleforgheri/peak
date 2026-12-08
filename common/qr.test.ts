@@ -4,7 +4,7 @@ import { qrMatrix, qrSvg } from './qr.ts'
 
 test('qr: dimensioni per versione e i tre riquadri di posizione', () => {
   assert.equal(qrMatrix('ciao').length, 21) // versione 1
-  const link = 'https://peak.yrb4g.com/invito/' + 'A'.repeat(43)
+  const link = 'https://peak.yrb4g.com/invite/' + 'A'.repeat(43)
   const m = qrMatrix(link)
   assert.equal(m.length, 37) // versione 5: 73 byte stanno in 84
   for (const [x, y] of [[0, 0], [m.length - 7, 0], [0, m.length - 7]]) {

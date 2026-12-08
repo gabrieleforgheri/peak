@@ -61,7 +61,7 @@
 	// ---- la montagna in cima: chi sei e come va la settimana ----
 	const hour = new Date().getHours()
 	const greeting = hour < 12 ? t('Buongiorno') : hour < 18 ? t('Buon pomeriggio') : t('Buonasera')
-	const first = $derived((S.user?.nome ?? '').split(' ')[0] || S.user?.username || '')
+	const first = $derived((S.user?.name ?? '').split(' ')[0] || S.user?.username || '')
 	let choosing = $state(false)
 	const today = $derived(todayDay(m))
 	// il tutorial punta al primo giorno visibile (un allenamento da un giorno ha già gli esercizi su cui aggiungere la serie); senza giorni, a «Avvia allenamento vuoto»

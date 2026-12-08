@@ -27,7 +27,7 @@
 	let metric = $state<'workouts' | 'volume' | 'seconds'>('workouts')
 	onMount(async () => {
 		void getStats(Number(id)).then((r) => (stats = r))
-		void getWorkouts(Number(id), null).then((r) => { workouts = r?.allenamenti ?? []; next = r?.prossimo ?? null })
+		void getWorkouts(Number(id), null).then((r) => { workouts = r?.workouts ?? []; next = r?.next ?? null })
 		const [p, cat] = await Promise.all([getProfile(Number(id)), loadCatalog().catch(() => [])])
 		if (!p) failed = true
 		profile = p
@@ -36,8 +36,8 @@
 	async function more() {
 		const r = await getWorkouts(Number(id), next)
 		if (!r) return
-		workouts = [...(workouts ?? []), ...r.allenamenti]
-		next = r.prossimo
+		workouts = [...(workouts ?? []), ...r.workouts]
+		next = r.next
 	}
 	// le 12 settimane: il lunedì come data locale (il server manda «aaaa-mm-gg»)
 	const weekMs = (w: string) => { const [y, mo, d] = w.split('-').map(Number); return new Date(y!, mo! - 1, d).getTime() }

@@ -1,10 +1,10 @@
 # public
 
 ## Overview
-File statici copiati così come sono nella build. Contiene le icone e il manifest della PWA e la pagina di benvenuto (`benvenuto.html`, `benvenuto.css`, `benvenuto.mp4`) mostrata a chi non ha una sessione. L'unico sorgente è `benvenuto.js`.
+File statici copiati così come sono nella build. Contiene le icone e il manifest della PWA e la pagina di benvenuto (`welcome.html`, `welcome.css`, `welcome.mp4`) mostrata a chi non ha una sessione. L'unico sorgente è `welcome.js`.
 
 ## Interface
-- `benvenuto.js`: script senza dipendenze della pagina di benvenuto (caricato da `benvenuto.html`). Sei scene in ciclo (durate in `durations`), con logo che si sposta tra `#slot` e `#dock`, contatore 180 -> 190 nella scena 4, navigazione a mano (swipe, tocco, puntini, frecce da tastiera). Con `prefers-reduced-motion` mostra l'ultima scena ferma.
+- `welcome.js`: script senza dipendenze della pagina di benvenuto (caricato da `welcome.html`). Sei scene in ciclo (durate in `durations`), con logo che si sposta tra `#slot` e `#dock`, contatore 180 -> 190 nella scena 4, navigazione a mano (swipe, tocco, puntini, frecce da tastiera). Con `prefers-reduced-motion` mostra l'ultima scena ferma.
 - Testi: italiano nell'HTML, inglese nell'oggetto `en` applicato agli elementi `[data-t]` se la lingua del browser non è italiana.
 - Asset: `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
 

@@ -11,7 +11,7 @@ const report = (e: unknown) => {
 	if (reported++ >= 5) return
 	const err = e instanceof Error ? e : new Error(String(e))
 	const body = JSON.stringify({ msg: err.message, stack: err.stack ?? '', url: location.hash, ua: navigator.userAgent })
-	void fetch('/api/errore', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
+	void fetch('/api/client-error', { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
 }
 addEventListener('error', (e) => report(e.error ?? e.message))
 addEventListener('unhandledrejection', (e) => report(e.reason))

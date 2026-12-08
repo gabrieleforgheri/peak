@@ -9,6 +9,6 @@ for (let i = 0; i < Number(count); i++) {
   const r = store.push(Number(user), [{ kind: 'exercise', uuid, m: Date.now() + i, deleted: false, data: {
     name: `E${prefix}${i}`, muscleGroup: 'petto', notes: '', incrementStep: 5, sortIndex: 0, isArchived: false, createdAt: '2026-01-01T00:00:00Z',
   } }])
-  if (r.scartati.length) throw new Error(JSON.stringify(r.scartati))
+  if (r.dropped.length) throw new Error(JSON.stringify(r.dropped))
 }
 store.close()

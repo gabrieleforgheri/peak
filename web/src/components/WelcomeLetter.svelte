@@ -7,19 +7,19 @@
 
 	/**
 	 * La lettera di benvenuto dell'autore di Peak in Amici (HEVY 11.7): si chiude con la X (vale su ogni dispositivo, `welcomeLetterClosed`)
-	 * e ha il pulsante per aggiungerlo come amico. L'autore è il primo admin che esiste (`/api/autore`); se non c'è, niente pulsante.
+	 * e ha il pulsante per aggiungerlo come amico. L'autore è il primo admin che esiste (`/api/author`); se non c'è, niente pulsante.
 	 * Il testo è una bozza da riscrivere.
 	 */
-	let author = $state<(Person & { stato: FriendState }) | null>(null)
+	let author = $state<(Person & { status: FriendState }) | null>(null)
 	let busy = $state(false)
 	onMount(() => { void getAuthor().then((a) => (author = a)) })
 
 	async function add() {
 		if (!author || busy) return
 		busy = true
-		const stato = await requestFriend(author.id)
+		const status = await requestFriend(author.id)
 		busy = false
-		if (stato) author = { ...author, stato }
+		if (status) author = { ...author, status }
 	}
 </script>
 
@@ -30,9 +30,9 @@
 	</div>
 	<p>{t('Ciao, sono chi ha fatto Peak. L\'ho costruita per allenarmi meglio io, e adesso è anche tua: segna le serie, guarda i progressi, invita chi si allena con te.')}</p>
 	<p>{t('Se qualcosa non va o ti manca, scrivimelo: leggo tutto.')}</p>
-	{#if author && author.stato !== 'amici'}
-		<button class="btn primary block" onclick={add} disabled={busy || author.stato === 'inviata'}>
-			<Icon name="plus" size={20} />{author.stato === 'inviata' ? t('Richiesta inviata') : t('Aggiungi {0} agli amici', author.name || '@' + author.username)}
+	{#if author && author.status !== 'friends'}
+		<button class="btn primary block" onclick={add} disabled={busy || author.status === 'sent'}>
+			<Icon name="plus" size={20} />{author.status === 'sent' ? t('Richiesta inviata') : t('Aggiungi {0} agli amici', author.name || '@' + author.username)}
 		</button>
 	{/if}
 </article>

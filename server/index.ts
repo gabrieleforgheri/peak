@@ -11,6 +11,7 @@ import { createAuth, loadAuthConfig } from './auth.ts'
 import { createPortal } from './portal.ts'
 import { createPush, type Send } from './push.ts'
 import { APP_CSP, cookies, HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
+import { modernize } from './legacy.ts'
 import { openStore } from './store.ts'
 import { CATALOG_BODY, CATALOG_ETAG } from './catalog.ts'
 
@@ -61,7 +62,7 @@ function loadStatic(dir: string): Map<string, { body: Buffer; type: string; cach
 
 /**
  * Cloudflare tiene in cache js, css e immagini senza hash (per ore, ignorando il nostro `no-cache`): dopo un
- * aggiornamento la pagina nuova trovava lo script vecchio. Nelle pagine ogni file locale senza hash (benvenuto.js,
+ * aggiornamento la pagina nuova trovava lo script vecchio. Nelle pagine ogni file locale senza hash (welcome.js,
  * .css, .mp4, icone) si chiama con `?v=<hash del contenuto>`: cambia il file, cambia l'indirizzo, e arriva subito.
  */
 function versionLinks(files: Map<string, { body: Buffer; type: string; cache: string }>) {
@@ -95,9 +96,9 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
 
   async function route(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? '/', 'http://x')
-    const path = url.pathname
-    if (await auth.handle(req, res, path, url.searchParams)) return
-    if (await api(req, res, path, url.searchParams)) return
+    const { path, query } = modernize(res, url)
+    if (await auth.handle(req, res, path, query)) return
+    if (await api(req, res, path, query)) return
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'metodo')
 
     // la pagina dell'app solo con una sessione: senza, al benvenuto (con «Accedi con yG»). Il resto (asset, manifest, sw) è pubblico.
@@ -108,23 +109,25 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
       res.end()
     }
     // il link d'invito: con la sessione va dritto all'app, senza si ricorda il codice (un'ora) e lo riprende dopo il login
-    const invite = /^\/invito\/([A-Za-z0-9_-]{20,64})$/.exec(path)
-    if (invite) return me ? go(`/#/invito/${invite[1]}`) : go('/benvenuto.html', auth.cookie('peak_invito', invite[1], '/', 3600))
+    const invite = /^\/invite\/([A-Za-z0-9_-]{20,64})$/.exec(path)
+    if (invite) return me ? go(`/#/invite/${invite[1]}`) : go('/welcome.html', auth.cookie('peak_invite', invite[1], '/', 3600))
     // il link di una scheda condivisa: stessa strada (con la sessione all'app, senza si ricorda un'ora); il piano si legge anche senza account da /api/c/<token>
     const SHARE_TOKEN = /^\d{1,12}\.[A-Za-z0-9_-]{43}$/
-    const shared = /^\/scheda\/([^/]{1,80})$/.exec(path)
-    if (shared && SHARE_TOKEN.test(shared[1])) return me ? go(`/#/scheda/${shared[1]}`) : go('/benvenuto.html', auth.cookie('peak_scheda', shared[1], '/', 3600))
-    const pendingShare = cookies(req).peak_scheda
-    if (isShell && me && pendingShare && SHARE_TOKEN.test(pendingShare)) return go(`/#/scheda/${pendingShare}`, auth.cookie('peak_scheda', '', '/', 0))
-    const pending = cookies(req).peak_invito
-    if (isShell && me && pending && /^[A-Za-z0-9_-]{20,64}$/.test(pending)) return go(`/#/invito/${pending}`, auth.cookie('peak_invito', '', '/', 0))
+    const shared = /^\/shared\/([^/]{1,80})$/.exec(path)
+    if (shared && SHARE_TOKEN.test(shared[1])) return me ? go(`/#/shared/${shared[1]}`) : go('/welcome.html', auth.cookie('peak_shared', shared[1], '/', 3600))
+    const pendingShare = cookies(req).peak_shared
+    if (isShell && me && pendingShare && SHARE_TOKEN.test(pendingShare)) return go(`/#/shared/${pendingShare}`, auth.cookie('peak_shared', '', '/', 0))
+    // `peak_invito`: set by the previous version, when the sign-in went through it and the person is sent to this one
+    const held = cookies(req).peak_invite ? 'peak_invite' : 'peak_invito'
+    const pending = cookies(req)[held]
+    if (isShell && me && pending && /^[A-Za-z0-9_-]{20,64}$/.test(pending)) return go(`/#/invite/${pending}`, auth.cookie(held, '', '/', 0))
     if (isShell && !me) {
-      res.writeHead(302, { location: '/benvenuto.html', 'cache-control': 'no-store', ...SECURITY_HEADERS })
+      res.writeHead(302, { location: '/welcome.html', 'cache-control': 'no-store', ...SECURITY_HEADERS })
       res.end()
       return
     }
     // il catalogo per i client (l'iPhone se lo tiene aggiornato): pubblico, con ETag
-    if (path === '/catalogo.json') {
+    if (path === '/catalog.json') {
       const headers = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache', etag: CATALOG_ETAG, ...SECURITY_HEADERS }
       if (req.headers['if-none-match'] === CATALOG_ETAG) { res.writeHead(304, headers); return void res.end() }
       res.writeHead(200, headers)

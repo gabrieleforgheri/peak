@@ -23,13 +23,13 @@
 	const m = $derived(getModel())
 	onMount(() => { void loadFriends() })
 
-	const name = $derived(S.user?.nome || S.user?.username || 'Peak')
+	const name = $derived(S.user?.name || S.user?.username || 'Peak')
 	const finished = $derived(m.workouts.filter((w) => !w.isActive))
 	const stat = $derived<StatWorkout[]>(finished.map((w) => ({ date: w.dateMs, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) })))
 	const streak = $derived(weeklyStreak(stat))
 	const totalVolume = $derived(finished.reduce((v, w) => v + w.volume, 0))
 	const recordCount = $derived(m.exercises.reduce((n, e) => n + e.records.length, 0))
-	const friendCount = $derived(F.friends?.amici.length ?? 0)
+	const friendCount = $derived(F.friends?.friends.length ?? 0)
 
 	// ---- obiettivo della settimana (si cambia qui, come nella Home) ----
 	const goal = $derived(m.settings.weeklyGoal)

@@ -206,18 +206,18 @@ export function serializeBackup(file: BackupFile): string {
 
 // ---- lettura ----------------------------------------------------------------------------------------------
 
-export type ParseResult = { file: BackupFile } | { error: 'invalido' } | { error: 'versione'; version: number }
+export type ParseResult = { file: BackupFile } | { error: 'invalid' } | { error: 'version'; version: number }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** Lettura tollerante: i campi opzionali dei backup vecchi mancano, quelli essenziali no. */
 export function parseBackup(raw: unknown): ParseResult {
-  if (!isObj(raw) || typeof raw.version !== 'number') return { error: 'invalido' }
-  if (raw.version > BACKUP_VERSION) return { error: 'versione', version: raw.version }
-  if (!Array.isArray(raw.exercises) || !Array.isArray(raw.workouts)) return { error: 'invalido' }
-  if (raw.bodyWeights !== undefined && !Array.isArray(raw.bodyWeights)) return { error: 'invalido' }
-  if (raw.templates !== undefined && !Array.isArray(raw.templates)) return { error: 'invalido' }
-  const bad = { error: 'invalido' } as const
+  if (!isObj(raw) || typeof raw.version !== 'number') return { error: 'invalid' }
+  if (raw.version > BACKUP_VERSION) return { error: 'version', version: raw.version }
+  if (!Array.isArray(raw.exercises) || !Array.isArray(raw.workouts)) return { error: 'invalid' }
+  if (raw.bodyWeights !== undefined && !Array.isArray(raw.bodyWeights)) return { error: 'invalid' }
+  if (raw.templates !== undefined && !Array.isArray(raw.templates)) return { error: 'invalid' }
+  const bad = { error: 'invalid' } as const
   const exercises: ExerciseDTO[] = []
   for (const e of raw.exercises) {
     if (!isObj(e)) return bad
@@ -365,11 +365,11 @@ export interface ImportPlan {
   del: { kind: Kind; uuid: string }[]
   /** Foto nuove da salvare, per sha256. */
   photos: Map<string, Uint8Array>
-  conteggi: { esercizi: number; allenamenti: number; serie: number; record: number; pesate: number; schede: number; misure: number }
+  counts: { exercises: number; workouts: number; sets: number; records: number; bodyWeights: number; templates: number; measurements: number }
   /** Record automatici senza una serie che li spieghi: scartati. */
-  orfani: number
+  orphans: number
   /** Documenti che non hanno passato la validazione. */
-  scartati: number
+  dropped: number
 }
 
 const normName = (s: string) => s.trim().toLowerCase()
@@ -386,27 +386,27 @@ function decodePhoto(b64: string | undefined): { sha: string; bytes: Uint8Array 
 }
 
 /**
- * `live`: i documenti vivi dell'utente. `unisci`: l'esercizio con uuid noto non si tocca (si aggiungono i
+ * `live`: i documenti vivi dell'utente. `merge`: l'esercizio con uuid noto non si tocca (si aggiungono i
  * massimali mancanti), uno con lo stesso nome ma uuid diverso si unisce a quello esistente, un allenamento
- * già presente si salta. `sostituisci`: tutto ciò che non è un'impostazione sparisce e riparte dal file.
+ * già presente si salta. `replace`: tutto ciò che non è un'impostazione sparisce e riparte dal file.
  */
-export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'unisci' | 'sostituisci'): ImportPlan {
+export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'merge' | 'replace'): ImportPlan {
   const l = split(live)
   const plan: ImportPlan = {
-    put: [], del: [], photos: new Map(), conteggi: { esercizi: 0, allenamenti: 0, serie: 0, record: 0, pesate: 0, schede: 0, misure: 0 }, orfani: 0, scartati: 0,
+    put: [], del: [], photos: new Map(), counts: { exercises: 0, workouts: 0, sets: 0, records: 0, bodyWeights: 0, templates: 0, measurements: 0 }, orphans: 0, dropped: 0,
   }
   const putKeys = new Set<string>()
-  const add = (kind: Kind, uuid: string, data: unknown, count?: keyof ImportPlan['conteggi']) => {
+  const add = (kind: Kind, uuid: string, data: unknown, count?: keyof ImportPlan['counts']) => {
     const parsed = parseDoc(kind, uuid, data)
-    if ('error' in parsed) { plan.scartati++; return false }
+    if ('error' in parsed) { plan.dropped++; return false }
     const key = `${kind}:${uuid}`
     if (putKeys.has(key)) return false
     putKeys.add(key)
     plan.put.push({ kind, uuid, data: parsed.data })
-    if (count) plan.conteggi[count]++
+    if (count) plan.counts[count]++
     return true
   }
-  const merge = mode === 'unisci'
+  const merge = mode === 'merge'
 
   const liveEx = new Map(l.exercises.map((e) => [e.uuid, e]))
   const liveByName = new Map<string, LiveDoc<'exercise'>>()
@@ -464,14 +464,14 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
       }
     }
     exMap.set(ex.uuid, target)
-    if (isNew && add('exercise', ex.uuid, doc(), 'esercizi') && photo) plan.photos.set(photo.sha, photo.bytes)
+    if (isNew && add('exercise', ex.uuid, doc(), 'exercises') && photo) plan.photos.set(photo.sha, photo.bytes)
 
     // massimali: solo quelli manuali; gli automatici si ricalcolano dalle serie
     const sets = fileSets.get(ex.uuid) ?? []
     for (const r of ex.records) {
       if (r.isEstimated) {
-        const spiegato = sets.some((s) => !s.isWarmup && s.reps === r.reps && Math.abs(s.weight - r.weight) < EPSILON && s.createdAt === r.date)
-        if (!spiegato) plan.orfani++
+        const explained = sets.some((s) => !s.isWarmup && s.reps === r.reps && Math.abs(s.weight - r.weight) < EPSILON && s.createdAt === r.date)
+        if (!explained) plan.orphans++
         continue
       }
       if (merge && liveRecIds.has(r.uuid)) continue
@@ -480,7 +480,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
           x.data.date === r.date && x.data.reps === r.reps && Math.abs(x.data.weight - r.weight) < EPSILON && (x.data.singleArm === true) === (r.singleArm === true))
         if (dup) continue
       }
-      add('record', r.uuid, { exercise: target, date: r.date, weight: clamp(r.weight, 0.01, 2000), reps: clampInt(r.reps, 1, 1000), note: cut(r.note, 500), singleArm: r.singleArm === true }, 'record')
+      add('record', r.uuid, { exercise: target, date: r.date, weight: clamp(r.weight, 0.01, 2000), reps: clampInt(r.reps, 1, 1000), note: cut(r.note, 500), singleArm: r.singleArm === true }, 'records')
     }
   }
 
@@ -524,7 +524,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
     const shots = [...new Map((w.photos ?? []).flatMap((b64) => { const p = decodePhoto(b64); return p ? [[p.sha, p] as const] : [] })).values()]
     if (shots.length) Object.assign(workoutDoc, { photos: shots.map((p) => p.sha) })
     if (w.visibility === 'friends') Object.assign(workoutDoc, { visibility: 'friends' })
-    if (!add('workout', w.uuid, workoutDoc, 'allenamenti')) continue
+    if (!add('workout', w.uuid, workoutDoc, 'workouts')) continue
     for (const p of shots) plan.photos.set(p.sha, p.bytes)
     for (const s of w.sets) {
       const ex = s.exerciseUUID ? (exMap.get(s.exerciseUUID) ?? (liveEx.has(s.exerciseUUID) ? s.exerciseUUID : null)) : null
@@ -534,12 +534,12 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
         order: clampInt(s.order, 0, 1e6), createdAt: s.createdAt, noRecord: s.excludedFromRecords === true, singleArm: s.singleArm === true,
         ...((SET_TYPES as readonly unknown[]).includes(s.type) ? { type: s.type as SetType } : {}),
         ...(s.seconds !== undefined ? { seconds: clampInt(s.seconds, 0, 86400) } : {}), ...(s.distance !== undefined ? { distance: clamp(s.distance, 0, 1e6) } : {}),
-      }, 'serie')
+      }, 'sets')
     }
   }
   for (const b of file.bodyWeights ?? []) {
     if (merge && liveBw.has(b.uuid)) continue
-    add('bodyweight', b.uuid, { date: b.date, weight: clamp(b.weight, 20, 400), fromHealth: b.fromHealth }, 'pesate')
+    add('bodyweight', b.uuid, { date: b.date, weight: clamp(b.weight, 20, 400), fromHealth: b.fromHealth }, 'bodyWeights')
   }
 
   for (const x of file.measurements ?? []) {
@@ -552,7 +552,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
     for (const f of LENGTH_FIELDS) if (rest[f] !== undefined) doc[f] = clamp(rest[f]!, 5, 300)
     if (note) doc.note = cut(note, 500)
     if (photo) doc.photo = photo.sha
-    if (add('measurement', uuid, doc satisfies Partial<MeasurementDoc> as MeasurementDoc, 'misure') && photo) plan.photos.set(photo.sha, photo.bytes)
+    if (add('measurement', uuid, doc satisfies Partial<MeasurementDoc> as MeasurementDoc, 'measurements') && photo) plan.photos.set(photo.sha, photo.bytes)
   }
 
   for (const p of file.programs ?? []) {
@@ -564,7 +564,7 @@ export function planImport(file: BackupFile, live: Iterable<LiveDoc>, mode: 'uni
     // la scheda generale deve esistere (nel file o già qui), altrimenti il giorno resta senza
     const program = t.programID && (fileProg.has(t.programID) || liveProg.has(t.programID)) ? t.programID : ''
     const weekday = Number.isInteger(t.weekday) && t.weekday! >= 0 && t.weekday! <= 6 ? t.weekday! : -1
-    add('template', t.uuid, { name: cut(t.name.trim(), 80) || 'Senza nome', items: mapItems(t.items), sortIndex: clampInt(t.sortIndex, -1e6, 1e6), createdAt: t.createdAt, hidden: t.isHidden === true, icon: isTemplateIcon(t.icon) ? t.icon : '', program, weekday }, 'schede')
+    add('template', t.uuid, { name: cut(t.name.trim(), 80) || 'Senza nome', items: mapItems(t.items), sortIndex: clampInt(t.sortIndex, -1e6, 1e6), createdAt: t.createdAt, hidden: t.isHidden === true, icon: isTemplateIcon(t.icon) ? t.icon : '', program, weekday }, 'templates')
   }
 
   if (!merge) {

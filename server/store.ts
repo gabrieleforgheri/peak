@@ -7,7 +7,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  FIELD_FORMATO, KEEP_IF_ABSENT, KIND_FORMATO, KINDS, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc, type SetDoc, type WorkoutDoc,
+  FIELD_FORMAT, KEEP_IF_ABSENT, KIND_FORMAT, KINDS, LEGACY_SETTINGS, SETTING_DEFAULTS, normUuid, parseDoc, upgradeDoc, type DocDataMap, type Kind, type LiveDoc, type SetDoc, type WorkoutDoc,
   type MuscleGroup,
 } from '../common/docs.ts'
 import { matchByName } from '../common/catalog.ts'
@@ -73,20 +73,20 @@ export const DEVICE_USER_SQL = 'SELECT u.*, d.id AS device_id, d.used_at AS used
 export interface User { id: number; sub: string; email: string; username: string; name: string }
 /** Chi si mostra agli altri: l'username di yG, mai l'email. */
 export interface Person { id: number; username: string; name: string }
-export type FriendState = 'nessuno' | 'amici' | 'inviata' | 'ricevuta'
+export type FriendState = 'none' | 'friends' | 'sent' | 'received'
 export interface Device { id: number; name: string; created_at: number; used_at: number | null }
 export interface WireDoc { kind: Kind; uuid: string; data: unknown; m: number; deleted: boolean }
 export interface PushResult {
   rev: number
-  rifiutati: WireDoc[]
-  scartati: { kind: string; uuid: string; errore: string }[]
+  rejected: WireDoc[]
+  dropped: { kind: string; uuid: string; error: string }[]
 }
 
 const DAY = 86_400_000
-/** `formato` viene dal client e non e' fidato: conta solo un intero > 1, altrimenti 1 (il client piu' vecchio). */
-const formatoOf = (formato: unknown): number => (Number.isInteger(formato) && (formato as number) > 1 ? (formato as number) : 1)
+/** `format` viene dal client e non e' fidato: conta solo un intero > 1, altrimenti 1 (il client piu' vecchio). */
+const formatOf = (format: unknown): number => (Number.isInteger(format) && (format as number) > 1 ? (format as number) : 1)
 /** Il client con questo formato conosce il tipo? */
-const knowsKind = (kind: Kind, formato: number): boolean => (KIND_FORMATO[kind] ?? 1) <= formato
+const knowsKind = (kind: Kind, format: number): boolean => (KIND_FORMAT[kind] ?? 1) <= format
 export const hash = (token: string) => createHash('sha256').update(token).digest('hex')
 const newToken = () => randomBytes(32).toString('base64url')
 /** Una m dal futuro bloccherebbe per sempre il documento: si rifiuta oltre due giorni. */
@@ -218,13 +218,13 @@ export function openStore(dataDir: string) {
   }
 
   /**
-   * Un client con `formato` N non conosce i campi nati dopo N (`FIELD_FORMATO`), quindi la loro assenza non vuol dire «valore di base»:
+   * Un client con `format` N non conosce i campi nati dopo N (`FIELD_FORMAT`), quindi la loro assenza non vuol dire «valore di base»:
    * si tiene quello salvato. Nelle righe di scheda e di piano le serie previste (`rows`) solo se l'obiettivo e' invariato. Le righe si
    * abbinano per esercizio, l'n-esima con l'n-esima: così riordinare o togliere righe non sposta i campi su un altro esercizio.
    */
-  const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null, formato: number) => {
+  const keepNew = (kind: Kind, raw: Record<string, unknown>, data: Record<string, unknown>, before: Record<string, unknown> | null, format: number) => {
     if (!before) return
-    const newer = (of: keyof typeof FIELD_FORMATO) => Object.entries(FIELD_FORMATO[of] ?? {}).filter(([, n]) => n > formato).map(([key]) => key)
+    const newer = (of: keyof typeof FIELD_FORMAT) => Object.entries(FIELD_FORMAT[of] ?? {}).filter(([, n]) => n > format).map(([key]) => key)
     for (const key of newer(kind)) if (!(key in raw) && key in before) data[key] = before[key]
     const field = kind === 'template' ? 'items' : kind === 'workout' ? 'plan' : null
     if (!field || !Array.isArray(data[field]) || !Array.isArray(before[field]) || !Array.isArray(raw[field])) return
@@ -299,17 +299,18 @@ export function openStore(dataDir: string) {
     /** Com'è il rapporto di `me` con `other`. */
     friendState(me: number, other: number): FriendState {
       const r = q.pair.get(me, other, other, me) as { a: number; status: string } | undefined
-      return !r ? 'nessuno' : r.status === 'amici' ? 'amici' : r.a === me ? 'inviata' : 'ricevuta'
+      // the column keeps its Italian values ('richiesta', 'amici'): two versions share this database, and the old one reads them
+      return !r ? 'none' : r.status === 'amici' ? 'friends' : r.a === me ? 'sent' : 'received'
     },
-    areFriends(x: number, y: number): boolean { return this.friendState(x, y) === 'amici' },
+    areFriends(x: number, y: number): boolean { return this.friendState(x, y) === 'friends' },
     /** Richiesta di amicizia; se l'altro l'aveva già fatta a te, siete amici. Ritorna lo stato che ne risulta. */
     requestFriend(from: number, to: number, now = Date.now()): FriendState {
-      if (from === to || !q.userById.get(to)) return 'nessuno'
+      if (from === to || !q.userById.get(to)) return 'none'
       return tx(() => {
         const state = this.friendState(from, to)
-        if (state === 'ricevuta') { q.acceptFriend.run(to, from); return 'amici' }
-        if (state === 'nessuno') q.insertFriend.run(from, to, 'richiesta', now)
-        return state === 'nessuno' ? 'inviata' : state
+        if (state === 'received') { q.acceptFriend.run(to, from); return 'friends' }
+        if (state === 'none') q.insertFriend.run(from, to, 'richiesta', now)
+        return state === 'none' ? 'sent' : state
       })
     },
     acceptFriend: (me: number, other: number) => Number(q.acceptFriend.run(other, me).changes) > 0,
@@ -319,9 +320,9 @@ export function openStore(dataDir: string) {
       return tx(() => { q.delPairLikes.run(me, other); q.delPairComments.run(me, other); return Number(q.delPair.run(me, other, other, me).changes) > 0 })
     },
     friends: (me: number) => ({
-      amici: q.friendsOf.all(me) as unknown as Person[],
-      ricevute: q.receivedFrom.all(me) as unknown as Person[],
-      inviate: q.sentTo.all(me) as unknown as Person[],
+      friends: q.friendsOf.all(me) as unknown as Person[],
+      received: q.receivedFrom.all(me) as unknown as Person[],
+      sent: q.sentTo.all(me) as unknown as Person[],
     }),
     person: (id: number) => (q.userById.get(id) as unknown as User | undefined),
     /** Per username: esatto, oppure l'inizio (almeno 3 caratteri). Solo chi ha già usato Peak, al massimo 10. */
@@ -347,56 +348,56 @@ export function openStore(dataDir: string) {
         if (!owner) return null
         q.delInvite.run(hash(code))
         const state = this.friendState(me, owner.id)
-        if (state === 'ricevuta') q.acceptFriend.run(owner.id, me)
-        else if (state === 'inviata') { q.delPair.run(me, owner.id, owner.id, me); q.insertFriend.run(me, owner.id, 'amici', now) }
-        else if (state === 'nessuno') q.insertFriend.run(owner.id, me, 'amici', now)
+        if (state === 'received') q.acceptFriend.run(owner.id, me)
+        else if (state === 'sent') { q.delPair.run(me, owner.id, owner.id, me); q.insertFriend.run(me, owner.id, 'amici', now) }
+        else if (state === 'none') q.insertFriend.run(owner.id, me, 'amici', now)
         return { id: owner.id, username: owner.username, name: owner.name }
       })
     },
 
     /** Toglie sessioni e dispositivi a chi non è fra le email date. Non tocca mai utenti o dati. */
-    revokeAccessExcept(emails: Iterable<string>): { utenti: number } {
+    revokeAccessExcept(emails: Iterable<string>): { users: number } {
       const keep = new Set([...emails].map((e) => e.trim().toLowerCase()).filter(Boolean))
-      let utenti = 0
+      let users = 0
       tx(() => {
         for (const u of q.allUsers.all() as unknown as User[]) {
           if (u.email && keep.has(u.email.toLowerCase())) continue
           const a = Number(q.delUserSessions.run(u.id).changes)
           const b = Number(q.delUserDevices.run(u.id).changes)
-          if (a + b > 0) utenti++
+          if (a + b > 0) users++
         }
       })
-      return { utenti }
+      return { users }
     },
 
     // ---- documenti ----
     /**
-     * `formato` (1 se manca): un client non riceve i tipi nati dopo di lui (`KIND_FORMATO`). Il suo cursore salta
+     * `format` (1 se manca): un client non riceve i tipi nati dopo di lui (`KIND_FORMAT`). Il suo cursore salta
      * comunque quelle revisioni: se poi si aggiorna deve rileggere tutto da 0 (lo fanno web e iPhone).
      * Documenti e rev in una sola lettura: il client non riceve mai una rev più alta dei documenti che ha visto.
      */
-    pull(userId: number, dopo: number, formato?: unknown): { rev: number; docs: WireDoc[] } {
-      const f = formatoOf(formato)
+    pull(userId: number, after: number, format?: unknown): { rev: number; docs: WireDoc[] } {
+      const f = formatOf(format)
       db.exec('BEGIN')
       try {
         const rev = currentRev()
         // cursore oltre la revisione del server: database ripristinato da un backup, il client deve rileggere tutto
-        const docs = (q.pull.all(userId, dopo > rev ? 0 : dopo) as Record<string, unknown>[]).filter((r) => knowsKind(r.kind as Kind, f))
+        const docs = (q.pull.all(userId, after > rev ? 0 : after) as Record<string, unknown>[]).filter((r) => knowsKind(r.kind as Kind, f))
         return { rev, docs: docs.map(toWire) }
       } finally { db.exec('COMMIT') }
     },
 
     /**
      * Ultimo scrittore vince su `m` (a parità vince chi arriva dopo). Un documento perso torna al client in
-     * `rifiutati` con la versione del server: senza, un client col cursore già oltre non la vedrebbe mai.
-     * `formato`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
+     * `rejected` con la versione del server: senza, un client col cursore già oltre non la vedrebbe mai.
+     * `format`: il numero che il client manda accanto ai documenti (vedi `keepNew`).
      */
-    push(userId: number, docs: WireDoc[], now = Date.now(), formato?: unknown): PushResult {
-      const f = formatoOf(formato)
-      const out: PushResult = { rev: 0, rifiutati: [], scartati: [] }
+    push(userId: number, docs: WireDoc[], now = Date.now(), format?: unknown): PushResult {
+      const f = formatOf(format)
+      const out: PushResult = { rev: 0, rejected: [], dropped: [] }
       tx(() => {
         for (let d of docs) {
-          const reject = (errore: string) => out.scartati.push({ kind: String(d?.kind), uuid: String(d?.uuid), errore })
+          const reject = (error: string) => out.dropped.push({ kind: String(d?.kind), uuid: String(d?.uuid), error })
           if (!d || !(KINDS as readonly unknown[]).includes(d.kind)) { reject('kind'); continue }
           if (d.kind === 'setting' && LEGACY_SETTINGS.includes(d.uuid)) continue
           const uuid = d.kind === 'setting' ? (typeof d.uuid === 'string' && Object.hasOwn(SETTING_DEFAULTS, d.uuid) ? d.uuid : null) : normUuid(d.uuid)
@@ -413,7 +414,7 @@ export function openStore(dataDir: string) {
           }
           const row = q.getDoc.get(userId, d.kind, uuid) as Record<string, unknown> | undefined
           // anche il rifiutato è una pull: un tipo che il client non conosce non gli si manda (resta scartato dal giro, il server tiene il suo)
-          if (row && d.m < Number(row.m)) { if (knowsKind(d.kind, f)) out.rifiutati.push(toWire(row)); continue }
+          if (row && d.m < Number(row.m)) { if (knowsKind(d.kind, f)) out.rejected.push(toWire(row)); continue }
           if (data) {
             const raw = d.data as Record<string, unknown>
             data = keepMissing(d.kind, raw, data as Record<string, unknown>, row)

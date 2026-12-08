@@ -141,10 +141,10 @@ enum Catalog {
 
     // MARK: - Aggiornamento dal server
 
-    /// Scarica `/catalogo.json` se è cambiato (ETag). Tace ogni errore: resta il catalogo che c'è.
+    /// Scarica `/catalog.json` se è cambiato (ETag). Tace ogni errore: resta il catalogo che c'è.
     static func refresh() async {
         guard let url = downloadedURL else { return }
-        var request = URLRequest(url: PeakAPI.base.appendingPathComponent("catalogo.json"))
+        var request = URLRequest(url: PeakAPI.base.appendingPathComponent("catalog.json"))
         request.timeoutInterval = 20
         let defaults = UserDefaults.standard
         if defaults.string(forKey: buildKey) == build, let etag = defaults.string(forKey: etagKey) {

@@ -59,7 +59,7 @@ test('parseDoc misura: almeno un valore, una foto o una nota; intervalli; campi 
   assert.deepEqual(upgradeDoc('measurement', { date: day, waist: 80 }), { date: day, waist: 80 })
 })
 
-test('impostazioni nuove: photosOnAccount (falso) e lengthUnit (cm)', () => {
+test('impostazioni unread: photosOnAccount (falso) e lengthUnit (cm)', () => {
   assert.equal(SETTING_DEFAULTS.photosOnAccount, false)
   assert.equal(SETTING_DEFAULTS.lengthUnit, 'cm')
   assert.deepEqual(parseDoc('setting', 'photosOnAccount', { value: true }), { data: { value: true } })
@@ -78,47 +78,47 @@ test('sync: i client senza formato 2 non ricevono le misure, nemmeno nel rifiuta
   const { h } = login('m-sync')
   const t = Date.now()
   const day = '2026-11-01T08:00:00Z'
-  const push = async (docs: Wire[], formato?: number) =>
-    (await (await call('/api/sync', h, { body: { docs, ...(formato ? { formato } : {}) } })).json()) as { rifiutati: Wire[]; scartati: unknown[] }
+  const push = async (docs: Wire[], format = 1) =>
+    (await (await call('/api/sync', h, { body: { docs, format } })).json()) as { rejected: Wire[]; dropped: unknown[] }
   const bw = { kind: 'bodyweight', uuid: U(5), data: { date: day, weight: 80 }, m: t, deleted: false }
   const out = await push([meas(1, { date: day, waist: 80 }, t), meas(2, { date: day }, t), bw], 2)
-  assert.equal(out.scartati.length, 1, 'la voce vuota è scartata')
+  assert.equal(out.dropped.length, 1, 'la voce vuota è scartata')
 
-  const pull = async (q: string) => ((await (await call(`/api/sync?dopo=${q}`, h)).json()) as { rev: number; docs: Wire[] })
+  const pull = async (q: string) => ((await (await call(`/api/sync?after=${q}`, h)).json()) as { rev: number; docs: Wire[] })
   const old = await pull('0')
   assert.deepEqual(old.docs.map((d) => d.kind), ['bodyweight'], 'vecchio: solo il peso')
-  const nuovo = await pull('0&formato=2')
+  const nuovo = await pull('0&format=2')
   assert.deepEqual(nuovo.docs.map((d) => d.kind).sort(), ['bodyweight', 'measurement'])
-  assert.equal((await pull('0&formato=1')).docs.length, 1, 'formato 1 vale come mancante')
-  assert.equal((await pull('0&formato=x')).docs.length, 1)
+  assert.equal((await pull('0&format=1')).docs.length, 1, 'formato 1 vale come mancante')
+  assert.equal((await pull('0&format=x')).docs.length, 1)
   // il cursore del vecchio ha già saltato la misura: dopo l'aggiornamento una lettura da 0 con formato 2 la porta
-  assert.equal((await pull(`${old.rev}&formato=2`)).docs.length, 0)
-  assert.equal((await pull('0&formato=2')).docs.find((d) => d.kind === 'measurement')!.uuid, U(1))
+  assert.equal((await pull(`${old.rev}&format=2`)).docs.length, 0)
+  assert.equal((await pull('0&format=2')).docs.find((d) => d.kind === 'measurement')!.uuid, U(1))
 
   // una cancellazione è una misura come le altre
   await push([meas(1, null, t + 5, true)], 2)
   assert.deepEqual((await pull('0')).docs.map((d) => d.kind), ['bodyweight'])
-  assert.equal((await pull('0&formato=2')).docs.find((d) => d.kind === 'measurement')!.deleted, true)
+  assert.equal((await pull('0&format=2')).docs.find((d) => d.kind === 'measurement')!.deleted, true)
 
   // il rifiutato (m più vecchia) torna solo a chi conosce il tipo
   await push([meas(3, { date: day, hips: 90 }, t + 100)], 2)
   const stale = (formato?: number) => push([meas(3, { date: day, hips: 91 }, t + 50)], formato)
-  assert.equal((await stale()).rifiutati.length, 0, 'vecchio: nulla')
-  assert.equal((await stale(2)).rifiutati.length, 1)
+  assert.equal((await stale()).rejected.length, 0, 'vecchio: nulla')
+  assert.equal((await stale(2)).rejected.length, 1)
   // un documento di un altro tipo lo riceve anche il vecchio
   await push([{ ...bw, data: { ...bw.data, weight: 81 }, m: t + 100 }], 2)
   const lost = await push([{ ...bw, data: { ...bw.data, weight: 82 }, m: t + 50 }])
-  assert.equal(lost.rifiutati.length, 1)
+  assert.equal(lost.rejected.length, 1)
 })
 
 test('sync: una misura riscritta perde i campi che non manda (nessun KEEP_IF_ABSENT)', async () => {
   const { h } = login('m-live')
   const t = Date.now()
   const day = '2026-11-01T08:00:00Z'
-  const send = async (d: Wire) => (await call('/api/sync', h, { body: { docs: [d], formato: 2 } })).json()
+  const send = async (d: Wire) => (await call('/api/sync', h, { body: { docs: [d], format: 2 } })).json()
   await send(meas(1, { date: day, waist: 80, note: 'a' }, t))
   await send(meas(1, { date: day, waist: 81 }, t + 1))
-  const got = ((await (await call('/api/sync?dopo=0&formato=2', h)).json()) as { docs: Wire[] }).docs[0]
+  const got = ((await (await call('/api/sync?after=0&format=2', h)).json()) as { docs: Wire[] }).docs[0]
   assert.deepEqual(got.data, { date: day, waist: 81 })
 })
 
@@ -126,21 +126,21 @@ test('foto dei progressi: un amico riceve 404 anche conoscendo lo sha; il profil
   const me = login('m-priv'), amico = login('m-amico'), estraneo = login('m-estraneo')
   app.store.requestFriend(me.user.id, amico.user.id)
   app.store.acceptFriend(amico.user.id, me.user.id)
-  assert.equal((await call(`/api/foto/${SHA}`, me.h, { method: 'PUT', raw: JPEG })).status, 200)
+  assert.equal((await call(`/api/photos/${SHA}`, me.h, { method: 'PUT', raw: JPEG })).status, 200)
   const day = '2026-11-01T08:00:00Z'
-  const out = await (await call('/api/sync', me.h, { body: { docs: [meas(1, { date: day, waist: 80, photo: SHA }, Date.now())], formato: 2 } })).json() as { scartati: unknown[] }
-  assert.deepEqual(out.scartati, [])
-  assert.equal((await call(`/api/foto/${SHA}`, me.h)).status, 200)
-  assert.equal((await call(`/api/foto/${SHA}`, amico.h)).status, 404, 'amico')
-  assert.equal((await call(`/api/foto/${SHA}`, estraneo.h)).status, 404, 'estraneo')
-  assert.equal((await call(`/api/foto/${SHA}`, {})).status, 401)
-  const prof = await call(`/api/amici/${me.user.id}`, amico.h)
+  const out = await (await call('/api/sync', me.h, { body: { docs: [meas(1, { date: day, waist: 80, photo: SHA }, Date.now())], format: 2 } })).json() as { dropped: unknown[] }
+  assert.deepEqual(out.dropped, [])
+  assert.equal((await call(`/api/photos/${SHA}`, me.h)).status, 200)
+  assert.equal((await call(`/api/photos/${SHA}`, amico.h)).status, 404, 'amico')
+  assert.equal((await call(`/api/photos/${SHA}`, estraneo.h)).status, 404, 'estraneo')
+  assert.equal((await call(`/api/photos/${SHA}`, {})).status, 401)
+  const prof = await call(`/api/friends/${me.user.id}`, amico.h)
   assert.equal(prof.status, 200)
   const text = await prof.text()
   assert.ok(!text.includes(SHA) && !text.includes('waist') && !text.includes('measurement'), text)
   assert.deepEqual(Object.keys(sharedView(app.store.live(me.user.id))).sort(), ['maxes', 'templates'])
   // la pull dell'amico è la sua, non la mia
-  assert.equal(((await (await call('/api/sync?dopo=0&formato=2', amico.h)).json()) as { docs: unknown[] }).docs.length, 0)
+  assert.equal(((await (await call('/api/sync?after=0&format=2', amico.h)).json()) as { docs: unknown[] }).docs.length, 0)
 })
 
 test('sweepPhotos: la foto di una misura viva resta, quella di una misura cancellata va via dopo 24 ore', () => {
@@ -162,9 +162,9 @@ test('foto: oltre il limite per utente il server risponde 409 «troppe foto»', 
   const { user, h } = login('m-limite')
   for (let i = 0; i < 500; i++) app.store.savePhoto(user.id, createHash('sha256').update(`f${i}`).digest('hex'), Buffer.from([0xff, 0xd8, 1, 2]))
   assert.equal(app.store.photoCount(user.id), 500)
-  const res = await call(`/api/foto/${SHA}`, h, { method: 'PUT', raw: JPEG })
+  const res = await call(`/api/photos/${SHA}`, h, { method: 'PUT', raw: JPEG })
   assert.equal(res.status, 409)
-  assert.match(await res.text(), /troppe foto/)
+  assert.match(await res.text(), /too many photos/)
 })
 
 test('backup: le misure fanno il giro esporta → importa, con la foto; un file vecchio senza misure si importa com\'è', () => {
@@ -180,34 +180,34 @@ test('backup: le misure fanno il giro esporta → importa, con la foto; un file 
   assert.ok(!('photo' in file.measurements![1]))
   const parsed = parseBackup(JSON.parse(serializeBackup(file)))
   assert.ok('file' in parsed)
-  const plan = planImport(parsed.file, [], 'sostituisci')
-  assert.equal(plan.conteggi.misure, 2)
-  assert.equal(plan.scartati, 0)
+  const plan = planImport(parsed.file, [], 'replace')
+  assert.equal(plan.counts.measurements, 2)
+  assert.equal(plan.dropped, 0)
   assert.deepEqual(plan.put.map((p) => [p.kind, p.uuid, p.data]), docs.map((d) => [d.kind, d.uuid, d.data]))
   assert.deepEqual([...plan.photos.keys()], [SHA])
   // unisci: la misura già presente non si duplica; sostituisci: quella che non è nel file sparisce
-  assert.equal(planImport(parsed.file, docs, 'unisci').conteggi.misure, 0)
+  assert.equal(planImport(parsed.file, docs, 'merge').counts.measurements, 0)
   const only = { ...parsed.file, measurements: [parsed.file.measurements![1]] }
-  assert.deepEqual(planImport(only, docs, 'sostituisci').del, [{ kind: 'measurement', uuid: U(1) }])
+  assert.deepEqual(planImport(only, docs, 'replace').del, [{ kind: 'measurement', uuid: U(1) }])
   // la foto di una misura non c'è più sul server: l'esportazione la omette, il resto resta
   assert.ok(!('photo' in exportBackup(docs, () => null).measurements![0]))
   // un backup senza misure (app e server di prima) si importa come sempre
   const old = { version: 1, exportedAt: day, exercises: [], workouts: [] }
   const r = parseBackup(old)
   assert.ok('file' in r && r.file.measurements === undefined)
-  assert.equal(planImport((r as { file: never }).file, [], 'sostituisci').conteggi.misure, 0)
-  assert.deepEqual(parseBackup({ ...old, measurements: 'no' }), { error: 'invalido' })
+  assert.equal(planImport((r as { file: never }).file, [], 'replace').counts.measurements, 0)
+  assert.deepEqual(parseBackup({ ...old, measurements: 'no' }), { error: 'invalid' })
   // valori fuori scala: portati nei limiti, non scartati
   const wild = parseBackup({ ...old, measurements: [{ uuid: U(9), date: day, waist: 9999, bodyFat: 120 }] })
-  const plan2 = planImport((wild as { file: never }).file, [], 'sostituisci')
+  const plan2 = planImport((wild as { file: never }).file, [], 'replace')
   assert.deepEqual(plan2.put[0].data, { date: day, bodyFat: 80, waist: 300 })
 })
 
 test('importa: la voce senza valori, foto né nota non entra', () => {
   const day = '2026-11-01T08:00:00Z'
   const r = parseBackup({ version: 1, exportedAt: day, exercises: [], workouts: [], measurements: [{ uuid: U(1), date: day }] })
-  const plan = planImport((r as { file: never }).file, [], 'unisci')
-  assert.equal(plan.scartati, 1)
+  const plan = planImport((r as { file: never }).file, [], 'merge')
+  assert.equal(plan.dropped, 1)
   assert.equal(plan.put.length, 0)
 })
 
@@ -223,7 +223,7 @@ test('volume (5.4): senza tipo di misura i numeri sono quelli di sempre, con rep
     set(60, 1, 10, 5), set(61, 1, 10, 5),
     ...(bw ? [{ kind: 'bodyweight' as const, uuid: U(70), data: { date: iso(day - 2 * DAY), weight: 80, fromHealth: false } }] : []),
   ]
-  const vol = (measure?: string, bw = true) => [summarize(docs(measure, bw), now).ultimo!.volumeKg, activityOf(docs(measure, bw), now).volume30]
+  const vol = (measure?: string, bw = true) => [summarize(docs(measure, bw), now).lastWorkout!.volumeKg, activityOf(docs(measure, bw), now).volume30]
   assert.deepEqual(vol(undefined), [100, 100], 'senza misura: peso x rip, anche con le pesate')
   assert.deepEqual(vol('weighted'), [900, 900])
   assert.deepEqual(vol('assisted'), [700, 700])

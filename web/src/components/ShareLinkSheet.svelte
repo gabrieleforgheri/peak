@@ -11,11 +11,11 @@
 	 * I link di una scheda o di un giorno: chi li apre vede il piano (senza pesi né note) e lo può aggiungere alle sue schede.
 	 * Il link in chiaro si vede una volta sola, appena creato; dopo resta solo la data, e si può revocare.
 	 */
-	let { kind, uuid, title, onclose }: { kind: Share['tipo']; uuid: string; title: string; onclose: () => void } = $props()
+	let { kind, uuid, title, onclose }: { kind: Share['kind']; uuid: string; title: string; onclose: () => void } = $props()
 	let mine = $state<Share[] | null>(null)
 	let fresh = $state('')
 	let busy = $state(false)
-	const load = () => listShares().then((r) => (mine = (r ?? []).filter((s) => s.tipo === kind && s.uuid === uuid)))
+	const load = () => listShares().then((r) => (mine = (r ?? []).filter((s) => s.kind === kind && s.uuid === uuid)))
 	onMount(() => { void load() })
 
 	async function create() {
@@ -57,7 +57,7 @@
 			<div class="card list">
 				{#each mine as s (s.id)}
 					<div class="item">
-						<div class="grow"><b>{s.nome || title}</b><div class="small muted">{t('Creato il {0}', dateTime(s.creata))}</div></div>
+						<div class="grow"><b>{s.name || title}</b><div class="small muted">{t('Creato il {0}', dateTime(s.createdAt))}</div></div>
 						<button class="btn small danger" onclick={() => revoke(s)}>{t('Revoca')}</button>
 					</div>
 				{/each}

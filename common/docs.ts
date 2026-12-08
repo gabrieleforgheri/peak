@@ -188,18 +188,18 @@ export interface DocDataMap {
 /**
  * Il numero di formato di oggi: quello che manda il web. Un client che lo dichiara conosce ogni campo e tipo nato fino a quel
  * numero, quindi per lui un campo assente e' il valore di base; per i campi piu' nuovi il server tiene il valore salvato.
- * Un client senza `formato` vale 1. L'iPhone manda il suo (`PeakAPI.formato`) e lo alza solo quando `SyncDocs` legge e scrive
+ * Un client senza `format` vale 1. L'iPhone manda il suo (`PeakAPI.format`) e lo alza solo quando `SyncDocs` legge e scrive
  * TUTTI i campi nati fino a quel numero.
  */
-export const FORMATO = 3
+export const FORMAT = 3
 
 /**
  * Il formato in cui nasce ogni campo opzionale (assente = valore di base), per tipo; `item` sono le righe di `template.items` e
  * `workout.plan`, `row` le serie previste dentro `rows` (viaggiano con la riga). 1 = esisteva gia' (la sua assenza la gestisce
- * `KEEP_IF_ABSENT`). REGOLA: un campo opzionale o un tipo nuovo ha qui la sua voce con il numero SUCCESSIVO a `FORMATO` (e `FORMATO`
+ * `KEEP_IF_ABSENT`). REGOLA: un campo opzionale o un tipo nuovo ha qui la sua voce con il numero SUCCESSIVO a `FORMAT` (e `FORMAT`
  * sale); `docs.test.ts` fallisce se un campo che `parseDoc` legge non c'e'.
  */
-export const FIELD_FORMATO: Partial<Record<Kind | 'item' | 'row', Readonly<Record<string, number>>>> = {
+export const FIELD_FORMAT: Partial<Record<Kind | 'item' | 'row', Readonly<Record<string, number>>>> = {
   exercise: { limbs: 1, measure: 2, restOff: 2, equipment: 3, unit: 3 },
   set: { type: 2, seconds: 2, distance: 2 },
   workout: { photos: 3, visibility: 3, paused: 3, pausedAt: 3 },
@@ -210,12 +210,12 @@ export const FIELD_FORMATO: Partial<Record<Kind | 'item' | 'row', Readonly<Recor
 
 /**
  * Il formato in cui nasce ogni tipo (assente = 1). Un client con un formato piu' basso non lo conosce: il web lo butterebbe fra
- * le impostazioni, l'iPhone lo salterebbe avanzando il cursore. Il server glielo manda (pull e `rifiutati`) solo da quel formato.
+ * le impostazioni, l'iPhone lo salterebbe avanzando il cursore. Il server glielo manda (pull e `rejected`) solo da quel formato.
  */
-export const KIND_FORMATO: Partial<Record<Kind, number>> = { measurement: 2 }
+export const KIND_FORMAT: Partial<Record<Kind, number>> = { measurement: 2 }
 
 /** I tipi che un client con questo formato non conosce: se si aggiorna con il cursore gia' oltre le loro revisioni deve rileggere tutto da 0. */
-export const kindsNewerThan = (formato: number): Kind[] => KINDS.filter((k) => (KIND_FORMATO[k] ?? 1) > Math.max(formato, 1))
+export const kindsNewerThan = (format: number): Kind[] => KINDS.filter((k) => (KIND_FORMAT[k] ?? 1) > Math.max(format, 1))
 
 
 // ---- impostazioni condivise ----------------------------------------------------------------

@@ -1,5 +1,5 @@
-// Il riepilogo che yG mostra nell'area personale (/account/peak): ultimo allenamento, numeri dei 30 giorni,
-// ultimi record. Stesse regole dell'app: contano solo gli allenamenti conclusi, i record si derivano dalle serie.
+// The summary that yG shows in the personal area (/account/peak): last workout, numbers of the last 30 days,
+// latest records. Same rules as the app: only finished workouts count, records are derived from the sets.
 
 import { split, type LiveDoc } from '../common/docs.ts'
 import { deriveRecords } from '../common/records.ts'
@@ -9,12 +9,12 @@ import { sessionVolume } from '../common/volume.ts'
 const DAY = 86_400_000
 
 export interface Summary {
-  /** L'unità che l'utente ha scelto in Peak: yG mostra i pesi come li vede lui. */
-  unita: 'kg' | 'lb'
-  ultimo: { data: string; durataSec: number; volumeKg: number; record: number; nome: string } | null
-  trentaGiorni: { sessioni: number; volumeKg: number; record: number; settimane: number }
-  /** `secondi`/`distanzaM` solo per i record dei tipi a durata e distanza (pesoKg e rip allora sono 0): assenti per gli altri. */
-  ultimiRecord: { esercizio: string; pesoKg: number; rip: number; data: string; auto: boolean; secondi?: number; distanzaM?: number }[]
+  /** The unit the user chose in Peak: yG shows the weights the way they see them. */
+  unit: 'kg' | 'lb'
+  lastWorkout: { date: string; durationSec: number; volumeKg: number; records: number; name: string } | null
+  last30Days: { sessions: number; volumeKg: number; records: number; weekStreak: number }
+  /** `seconds`/`distanceM` only for records of the duration and distance types (weightKg and reps are then 0): absent for the others. */
+  recentRecords: { exercise: string; weightKg: number; reps: number; date: string; auto: boolean; seconds?: number; distanceM?: number }[]
 }
 
 const sec = (r: object) => r as { seconds?: number; distance?: number }
@@ -32,7 +32,7 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
   }))
   const measures = new Map(d.exercises.flatMap((e) => (e.data.measure ? [[e.uuid, e.data.measure] as const] : [])))
   const { prSets, auto } = deriveRecords(manual, sets, wkIds, measures)
-  // il riepilogo conta solo la linea a due braccia: i record a un braccio restano nell'app
+  // the summary counts only the two-arm line: one-arm records stay in the app
   const armOf = new Set(sets.filter((s) => s.singleArm).map((s) => s.uuid))
 
   const finished = d.workouts.filter((w) => w.data.endedAt).map((w) => ({
@@ -42,7 +42,7 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
   })).sort((a, b) => b.date - a.date)
   const stat = finished.map((w) => ({ date: w.date, sets: w.sets.map((s) => ({ exercise: s.exercise, weight: s.weight, reps: s.reps, isWarmup: s.isWarmup, singleArm: s.singleArm })) }))
 
-  // il volume usa il peso corporeo del giorno solo per gli esercizi con tipo di misura reps/weighted/assisted (common/volume.ts)
+  // the volume uses the body weight of the day only for exercises measured as reps/weighted/assisted (common/volume.ts)
   const weighIns = d.bodyweights.map((b) => ({ date: Date.parse(b.data.date), weight: b.data.weight }))
   const workoutVolume = (w: (typeof stat)[number]) => sessionVolume(w, (e) => measures.get(e), weighIns)
 
@@ -50,19 +50,19 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
   const last = finished[0]
   const unit = d.settings.find((x) => x.uuid === 'unit')?.data.value
   return {
-    unita: unit === 'lb' ? 'lb' : 'kg',
-    ultimo: last ? {
-      data: new Date(last.date).toISOString(), durataSec: workoutSeconds({ date: last.date, endedAt: last.ended, paused: last.paused, pausedAt: last.pausedAt }, last.ended),
-      volumeKg: workoutVolume(stat[0]), record: last.sets.filter((s) => prSets.has(s.uuid) && !armOf.has(s.uuid)).length, nome: last.name,
+    unit: unit === 'lb' ? 'lb' : 'kg',
+    lastWorkout: last ? {
+      date: new Date(last.date).toISOString(), durationSec: workoutSeconds({ date: last.date, endedAt: last.ended, paused: last.paused, pausedAt: last.pausedAt }, last.ended),
+      volumeKg: workoutVolume(stat[0]), records: last.sets.filter((s) => prSets.has(s.uuid) && !armOf.has(s.uuid)).length, name: last.name,
     } : null,
-    trentaGiorni: {
-      sessioni: sessionCount(stat, 30, now),
+    last30Days: {
+      sessions: sessionCount(stat, 30, now),
       volumeKg: stat.filter((w) => w.date >= now - 30 * DAY).reduce((v, w) => v + workoutVolume(w), 0),
-      record: all.filter((r) => r.date >= now - 30 * DAY).length,
-      settimane: weeklyStreak(stat, now),
+      records: all.filter((r) => r.date >= now - 30 * DAY).length,
+      weekStreak: weeklyStreak(stat, now),
     },
-    ultimiRecord: all.sort((a, b) => b.date - a.date).slice(0, 5)
-      .map((r) => ({ esercizio: exName.get(r.exercise)!, pesoKg: r.weight, rip: r.reps, data: new Date(r.date).toISOString(), auto: r.auto,
-        ...(sec(r).seconds !== undefined ? { secondi: sec(r).seconds } : {}), ...(sec(r).distance !== undefined ? { distanzaM: sec(r).distance } : {}) })),
+    recentRecords: all.sort((a, b) => b.date - a.date).slice(0, 5)
+      .map((r) => ({ exercise: exName.get(r.exercise)!, weightKg: r.weight, reps: r.reps, date: new Date(r.date).toISOString(), auto: r.auto,
+        ...(sec(r).seconds !== undefined ? { seconds: sec(r).seconds } : {}), ...(sec(r).distance !== undefined ? { distanceM: sec(r).distance } : {}) })),
   }
 }

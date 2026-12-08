@@ -4,7 +4,7 @@
 Sorgenti dell'app Peak (Svelte 5, runes). `main.ts` monta `App.svelte`, avvia la sincronizzazione e registra il service worker. `App.svelte` è il guscio: barra delle schede, scelta della pagina dal percorso, schermate di caricamento/offline/primo avvio, selettore dell'obiettivo e tutorial.
 
 ## Interface
-- `main.ts`: entry point. Invia al server gli errori JS non gestiti (`POST /api/errore`, max 5 per pagina), chiama `boot()` (`lib/sync.ts`), `resumeRest()`, registra `/sw.js` solo in produzione.
+- `main.ts`: entry point. Invia al server gli errori JS non gestiti (`POST /api/client-error`, max 5 per pagina), chiama `boot()` (`lib/sync.ts`), `resumeRest()`, registra `/sw.js` solo in produzione.
 - `App.svelte`: routing per schede (`home`, `allenamento`, `macchinari`, `me`, `amici`, `impostazioni`, `invito`); applica `data-accent` e la lingua dalle impostazioni sincronizzate.
 - `env.d.ts`: dichiara `__APP_VERSION__` (iniettato da Vite da `web/package.json`).
 - `app.css`: stile globale. `sounds/`: audio `.m4a` importati con `?url` da `lib/sound.ts`.

@@ -33,7 +33,7 @@
 	}
 
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
-	const loadDevices = async () => { try { const r = await call('/api/dispositivi'); if (r.ok) devices = (await r.json()).dispositivi } catch { /* offline */ } }
+	const loadDevices = async () => { try { const r = await call('/api/devices'); if (r.ok) devices = (await r.json()).devices } catch { /* offline */ } }
 	let sounds = $state(soundsOn()) // solo di questo dispositivo, non segue l'account
 	// «Versioni» (blu e verde) solo per gli admin: per chiunque altro /api/rilascio non esiste (404)
 	let admin = $state(false)
@@ -69,26 +69,26 @@
 		if (!file) return
 		file.text().then((text) => { importing = text })
 	}
-	async function runImport(mode: 'unisci' | 'sostituisci') {
+	async function runImport(mode: 'merge' | 'replace') {
 		if (!importing) return
 		if (m.workouts.some((w) => w.isActive)) { toast(t('Termina l\'allenamento in corso prima di importare.')); return }
-		if (mode === 'sostituisci' && !confirm(t('Sostituire tutto? Cancella i dati su yrb4g.com e su ogni dispositivo collegato.'))) return
-		if (mode === 'sostituisci' && !(await confirmPhotosLost())) return
+		if (mode === 'replace' && !confirm(t('Sostituire tutto? Cancella i dati su yrb4g.com e su ogni dispositivo collegato.'))) return
+		if (mode === 'replace' && !(await confirmPhotosLost())) return
 		busy = true
 		try {
 			await syncNow()
-			const res = await call(`/api/importa?modo=${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: importing })
+			const res = await call(`/api/import?mode=${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: importing })
 			// una risposta non JSON (proxy, errore del server) non è un problema di rete
 			const out = await res.json().catch(() => ({}))
-			if (res.status === 422) result = out.error === 'versione' ? t('Backup in versione {0}: serve una versione più recente di Peak.', out.version)
-				: out.error === 'scartati' ? tn(out.scartati, '1 elemento del file non è valido: non è stato sostituito nulla.', '{0} elementi del file non sono validi: non è stato sostituito nulla.')
+			if (res.status === 422) result = out.error === 'version' ? t('Backup in versione {0}: serve una versione più recente di Peak.', out.version)
+				: out.error === 'dropped' ? tn(out.dropped, '1 elemento del file non è valido: non è stato sostituito nulla.', '{0} elementi del file non sono validi: non è stato sostituito nulla.')
 				: t('Il file non è un backup di Massimali valido.')
-			else if (res.status === 409 && out.error === 'troppe foto') result = t('Troppe foto: non è stato importato nulla.')
+			else if (res.status === 409 && out.error === 'too many photos') result = t('Troppe foto: non è stato importato nulla.')
 			else if (!res.ok) result = t('Non è andata: riprova.')
 			else {
-				const c = out.conteggi
-				result = t('{0} macchinari e {1} allenamenti importati.', c.esercizi, c.allenamenti) + (out.orfani ? ' ' + tn(out.orfani, '1 massimale automatico senza serie è stato scartato.', '{0} massimali automatici senza serie sono stati scartati.') : '')
-					+ (out.scartati ? ' ' + tn(out.scartati, '1 elemento non valido è stato scartato.', '{0} elementi non validi sono stati scartati.') : '')
+				const c = out.counts
+				result = t('{0} macchinari e {1} allenamenti importati.', c.exercises, c.workouts) + (out.orphans ? ' ' + tn(out.orphans, '1 massimale automatico senza serie è stato scartato.', '{0} massimali automatici senza serie sono stati scartati.') : '')
+					+ (out.dropped ? ' ' + tn(out.dropped, '1 elemento non valido è stato scartato.', '{0} elementi non validi sono stati scartati.') : '')
 				// resync rimonta la pagina e `result` si perde: l'esito va in un avviso che resta
 				toast(result, 6000)
 				await resync()
@@ -116,7 +116,7 @@
 	}
 	async function revoke(id: number) {
 		if (!confirm(t('Scollegare questo dispositivo?'))) return
-		await call(`/api/dispositivi/${id}`, { method: 'DELETE' })
+		await call(`/api/devices/${id}`, { method: 'DELETE' })
 		await loadDevices()
 	}
 
@@ -185,7 +185,7 @@
 
 	{:else if cat.id === 'account'}
 	<div class="card stack">
-		<div class="row"><Icon name="cloud" size={24} /><div class="grow"><b>{S.user?.nome ?? '—'}</b><div class="small muted">{S.dirty ? tn(S.dirty, '1 modifica da sincronizzare', '{0} modifiche da sincronizzare') : t('Tutto sincronizzato')}{S.online ? '' : ' · ' + t('offline')}</div></div>
+		<div class="row"><Icon name="cloud" size={24} /><div class="grow"><b>{S.user?.name ?? '—'}</b><div class="small muted">{S.dirty ? tn(S.dirty, '1 modifica da sincronizzare', '{0} modifiche da sincronizzare') : t('Tutto sincronizzato')}{S.online ? '' : ' · ' + t('offline')}</div></div>
 			<button class="btn small" onclick={() => syncNow()} disabled={S.syncing}>{S.syncing ? '…' : t('Sincronizza')}</button></div>
 		{#if devices.length}
 			<div class="list">
@@ -225,9 +225,9 @@
 {#if importing}
 	<Sheet title={t('Importa backup')} onclose={() => (importing = null)}>
 		<div class="stack">
-			<button class="btn primary block" onclick={() => runImport('unisci')} disabled={busy}>{t('Unisci')}</button>
+			<button class="btn primary block" onclick={() => runImport('merge')} disabled={busy}>{t('Unisci')}</button>
 			<p class="small muted">{t('Aggiunge solo ciò che manca: i macchinari con lo stesso nome si uniscono, gli allenamenti già presenti si saltano.')}</p>
-			<button class="btn danger block" onclick={() => runImport('sostituisci')} disabled={busy}>{t('Sostituisci tutto')}</button>
+			<button class="btn danger block" onclick={() => runImport('replace')} disabled={busy}>{t('Sostituisci tutto')}</button>
 			<p class="small muted">{t('Cancella i dati attuali e riparte dal file, su yrb4g.com e su ogni dispositivo collegato.')}</p>
 		</div>
 	</Sheet>

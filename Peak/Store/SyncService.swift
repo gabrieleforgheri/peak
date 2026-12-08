@@ -63,7 +63,7 @@ final class SyncService {
         var cursor = 0
         var entries: [String: Entry] = [:]
         var uploadedPhotos: Set<String> = []
-        /// Il formato dei documenti con cui questo stato è stato allineato al server (`PeakAPI.formato`). Assente = scritto da
+        /// Il formato dei documenti con cui questo stato è stato allineato al server (`PeakAPI.format`). Assente = scritto da
         /// una versione di prima della fase 0. DEVE restare opzionale: un file vecchio senza la chiave deve ancora decodificarsi,
         /// altrimenti lo stato ripartirebbe da zero e ogni documento risulterebbe da rimandare.
         var format: Int?
@@ -261,7 +261,7 @@ final class SyncService {
     /// PRIMA DEL PUSH: ciò che il server ha e qui manca. Due casi, con UN solo scaricamento completo (cursore 0; il cursore
     /// salvato non si tocca: il pull di sempre riprende da dov'era).
     ///
-    /// 1. LA PRIMA SINCRONIZZAZIONE DOPO L'AGGIORNAMENTO (`format` assente o minore di `PeakAPI.formato`). L'app di prima non
+    /// 1. LA PRIMA SINCRONIZZAZIONE DOPO L'AGGIORNAMENTO (`format` assente o minore di `PeakAPI.format`). L'app di prima non
     ///    conosce i campi della fase 0 e, applicando un documento, li butta: spingere un documento modificato con `formato: 2` li
     ///    azzererebbe anche sul server. Per ogni documento del server con campi nuovi che qui esiste, `SyncRules.choice` decide:
     ///    - non modificato (hash uguale a quello registrato): si applica intero anche a parità di `m`, e resta pulito;
@@ -279,7 +279,7 @@ final class SyncService {
     /// Ritorna nil se durante l'attesa lo stato è cambiato (scollegamento, altro account, sostituzione dei dati): non si tocca
     /// nulla e il chiamante esce SENZA spingere, con la stessa regola di `needsAnotherRound` di sempre.
     private func refreshBeforePush(_ api: PeakAPI, epoch: Int) async throws -> Bool? {
-        let formatDue = (store.format ?? 0) < PeakAPI.formato
+        let formatDue = (store.format ?? 0) < PeakAPI.format
         let pending = Set(store.pendingSettings ?? [])
         guard formatDue || !pending.isEmpty else { return false }
         let answer = try await api.pull(since: 0)
@@ -319,7 +319,7 @@ final class SyncService {
             try context.save()
             RecordService.recomputeAll(context: context)
         }
-        if formatDue { store.format = PeakAPI.formato }
+        if formatDue { store.format = PeakAPI.format }
         store.pendingSettings = nil
         persist()
         return !refresh.isEmpty || !keepLocal.isEmpty
@@ -521,7 +521,7 @@ final class SyncService {
         self.credentials = credentials
         generation += 1
         store = SyncStore(sub: credentials.sub)
-        store.format = PeakAPI.formato
+        store.format = PeakAPI.format
         store.settingKeys = SyncDocs.settingKeys // un collegamento nuovo: le impostazioni di questo iPhone partono come sempre
         state = .onboarding
         lastError = nil
@@ -655,7 +655,7 @@ final class SyncService {
         if let backup { BackupService.attachProgressPhotos(from: backup, context: context) }
         store.cursor = answer.rev
         // tutto scaricato e applicato da questa versione: niente da recuperare
-        store.format = PeakAPI.formato
+        store.format = PeakAPI.format
         store.settingKeys = SyncDocs.settingKeys
         store.pendingSettings = nil
         persist()

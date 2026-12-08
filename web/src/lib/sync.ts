@@ -1,7 +1,7 @@
 // Sincronizzazione: prima le foto in coda, poi i documenti modificati, poi la pull. Mai due giri insieme.
 // Se non c'è rete o la sessione è scaduta la coda resta com'è e si riprova al prossimo segnale.
 
-import { FORMATO, kindsNewerThan, type Kind, type MeasurementDoc } from '@common/docs.ts'
+import { FORMAT, kindsNewerThan, type Kind, type MeasurementDoc } from '@common/docs.ts'
 import { forWire, keepLocalPhoto } from '@common/measurements.ts'
 import * as idb from './idb.ts'
 import { S, applyRemote, countDirty, getModel, load, onWrite, put, rows, wipeLocal } from './store.svelte.ts'
@@ -9,8 +9,8 @@ import { loadCatalog } from './catalog.ts'
 import { lang } from './i18n.ts'
 
 const PUSH_BATCH = 500
-// `FORMATO` (common/docs.ts) dice al server che questo client conosce tutti i campi nati fino a quel numero: ciò che manca è il valore di base, non «non so».
-/** Se il formato salvato e' piu' vecchio di un tipo (`KIND_FORMATO`), il server non lo mandava e il cursore l'ha saltato: una lettura da 0, una volta sola. */
+// `FORMAT` (common/docs.ts) dice al server che questo client conosce tutti i campi nati fino a quel numero: ciò che manca è il valore di base, non «non so».
+/** Se il formato salvato e' piu' vecchio di un tipo (`KIND_FORMAT`), il server non lo mandava e il cursore l'ha saltato: una lettura da 0, una volta sola. */
 let fullPull = false
 let running: Promise<void> | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -37,7 +37,7 @@ async function uploadPhotos(): Promise<string[]> {
 	let full = false
 	for (const p of await idb.allPhotos()) {
 		if (p.uploaded || p.failed || (p.progress && !photosOnAccount())) continue
-		const res = await api(`/api/foto/${p.sha}`, { method: 'PUT', body: p.blob, headers: { 'content-type': 'image/jpeg' } })
+		const res = await api(`/api/photos/${p.sha}`, { method: 'PUT', body: p.blob, headers: { 'content-type': 'image/jpeg' } })
 		if (res.ok) { await idb.putPhoto({ ...p, uploaded: true }); if (p.progress) up.push(p.sha) }
 		else if (res.status === 409 && p.progress) full = true
 		else if (res.status >= 500 || res.status === 408 || res.status === 429) throw new Error(`foto ${res.status}`)
@@ -54,7 +54,7 @@ async function downloadPhotos() {
 		const sha = (r.data as { photo?: string } | null)?.photo
 		if ((r.kind !== 'exercise' && r.kind !== 'measurement') || r.deleted || !sha || have.has(sha)) continue
 		have.add(sha)
-		const res = await api(`/api/foto/${sha}`)
+		const res = await api(`/api/photos/${sha}`)
 		if (res.ok) await idb.putPhoto({ sha, blob: await res.blob(), uploaded: true, ...(r.kind === 'measurement' ? { progress: true } : {}) })
 	}
 }
@@ -87,40 +87,40 @@ async function push() {
 	for (let i = 0; i < dirty.length; i += PUSH_BATCH) {
 		const chunk = dirty.slice(i, i + PUSH_BATCH)
 		const body: Wire[] = chunk.map((r) => ({ kind: r.kind, uuid: r.uuid, data: r.kind === 'measurement' && r.data ? forWire(r.data as MeasurementDoc, onAccount) : r.data, m: r.m, deleted: r.deleted }))
-		const res = await api('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: body, formato: FORMATO }) })
+		const res = await api('/api/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docs: body, format: FORMAT }) })
 		if (!res.ok) throw new Error(`push ${res.status}`)
-		const out = (await res.json()) as { rifiutati: Wire[]; scartati: { kind: string; uuid: string; errore: string }[] }
-		const lost = new Set(out.rifiutati.map((d) => `${d.kind}:${d.uuid}`))
+		const out = (await res.json()) as { rejected: Wire[]; dropped: { kind: string; uuid: string; error: string }[] }
+		const lost = new Set(out.rejected.map((d) => `${d.kind}:${d.uuid}`))
 		const cleaned: idb.Row[] = []
 		for (const sent of chunk) {
 			const now = rows.get(sent.key)
 			// toccato mentre il push era in volo: resta sporco e riparte al prossimo giro
 			if (!now || now.m !== sent.m || lost.has(sent.key)) continue
-			if (out.scartati.some((b) => `${b.kind}:${b.uuid}` === sent.key)) continue
+			if (out.dropped.some((b) => `${b.kind}:${b.uuid}` === sent.key)) continue
 			const clean = { ...now, dirty: false }
 			rows.set(sent.key, clean)
 			rejected.delete(sent.key)
 			cleaned.push(clean)
 		}
-		for (const bad of out.scartati) {
+		for (const bad of out.dropped) {
 			console.warn('documento scartato dal server', bad)
 			const row = rows.get(`${bad.kind}:${bad.uuid}`)
 			if (row?.dirty) rejected.set(row.key, row.m)
 		}
 		if (cleaned.length) await idb.writeRows(cleaned)
 		// perso contro una versione più nuova: il server ci rimanda la sua
-		if (out.rifiutati.length) applyRemote(keepPhotos(out.rifiutati, onAccount), true)
+		if (out.rejected.length) applyRemote(keepPhotos(out.rejected, onAccount), true)
 	}
 }
 
 async function pull() {
-	const res = await api(`/api/sync?dopo=${fullPull ? 0 : cursor}&formato=${FORMATO}`)
+	const res = await api(`/api/sync?after=${fullPull ? 0 : cursor}&format=${FORMAT}`)
 	if (!res.ok) throw new Error(`pull ${res.status}`)
 	const out = (await res.json()) as { rev: number; docs: Wire[] }
 	applyRemote(keepPhotos(out.docs, await onAccountFn()))
 	cursor = out.rev
 	await idb.setMeta('cursor', cursor)
-	await idb.setMeta('formato', FORMATO)
+	await idb.setMeta('formato', FORMAT)
 	fullPull = false
 	S.synced = true
 	await idb.setMeta('synced', true)
@@ -286,9 +286,9 @@ async function seedDevData() {
 export async function boot() {
 	onWrite(schedule)
 	let sub = localStorage.getItem('peak.sub')
-	let info: { sub: string; nome: string; username: string; vapid: string } | null = null
+	let info: { sub: string; name: string; username: string; vapid: string } | null = null
 	try {
-		const res = await fetch('/api/io', { credentials: 'same-origin' })
+		const res = await fetch('/api/me', { credentials: 'same-origin' })
 		if (res.status === 401) {
 			// niente sessione: con rete si va al login, senza si resta sulla copia locale se c'è
 			S.auth = 'expired'
@@ -299,7 +299,7 @@ export async function boot() {
 	if (!sub && import.meta.env.DEV) {
 		sub = 'dev'
 		localStorage.setItem('peak.sub', sub)
-		info = { sub: 'dev', nome: 'Gabriele', username: 'gabriele', vapid: '' }
+		info = { sub: 'dev', name: 'Gabriele', username: 'gabriele', vapid: '' }
 		S.user = info
 	}
 	if (!sub) { S.error = 'offline'; S.ready = true; return }

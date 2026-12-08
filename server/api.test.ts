@@ -23,9 +23,9 @@ before(async () => {
   mkdirSync(join(dir, 'dist'))
   writeFileSync(join(dir, 'dist/index.html'), '<!doctype html><title>Peak</title>')
   writeFileSync(join(dir, 'dist/sw.js'), '// sw')
-  writeFileSync(join(dir, 'dist/benvenuto.mp4'), '0123456789')
-  writeFileSync(join(dir, 'dist/benvenuto.js'), '// js')
-  writeFileSync(join(dir, 'dist/benvenuto.html'), '<link href="/benvenuto.css"><script src="/benvenuto.js"></script><video src="/benvenuto.mp4"></video><script src="/assets/index-abc.js"></script>')
+  writeFileSync(join(dir, 'dist/welcome.mp4'), '0123456789')
+  writeFileSync(join(dir, 'dist/welcome.js'), '// js')
+  writeFileSync(join(dir, 'dist/welcome.html'), '<link href="/welcome.css"><script src="/welcome.js"></script><video src="/welcome.mp4"></video><script src="/assets/index-abc.js"></script>')
   idp = createServer((req, res) => {
     const url = new URL(req.url!, idpUrl)
     if (url.pathname.endsWith('/.well-known/openid-configuration')) {
@@ -71,14 +71,14 @@ const call = (path: string, init: { method?: string; h?: Record<string, string>;
 const exDoc = (name: string, sortIndex = 0) => ({ name, muscleGroup: 'petto', notes: '', incrementStep: 5, sortIndex, isArchived: false, createdAt: '2026-01-01T00:00:00Z' })
 
 test('senza credenziali 401; il cookie vale solo same-origin; il Bearer vale ovunque', async () => {
-  assert.equal((await call('/api/io')).status, 401)
+  assert.equal((await call('/api/me')).status, 401)
   const { user, h } = login('s1')
-  assert.equal((await call('/api/io', { h })).status, 200)
-  assert.equal((await call('/api/io', { h: { cookie: h.cookie } })).status, 401, 'un link di un altro sito non deve usare la sessione')
-  assert.equal((await call('/api/io', { h: { cookie: h.cookie, 'sec-fetch-site': 'cross-site' } })).status, 401)
+  assert.equal((await call('/api/me', { h })).status, 200)
+  assert.equal((await call('/api/me', { h: { cookie: h.cookie } })).status, 401, 'un link di un altro sito non deve usare la sessione')
+  assert.equal((await call('/api/me', { h: { cookie: h.cookie, 'sec-fetch-site': 'cross-site' } })).status, 401)
   const token = app.store.createDevice(user.id, 'Peak · test')
-  assert.equal((await call('/api/io', { h: { authorization: `Bearer ${token}` } })).status, 200)
-  assert.equal((await call('/api/io', { h: { authorization: 'Bearer sbagliato' } })).status, 401)
+  assert.equal((await call('/api/me', { h: { authorization: `Bearer ${token}` } })).status, 200)
+  assert.equal((await call('/api/me', { h: { authorization: 'Bearer sbagliato' } })).status, 401)
   assert.equal((await call('/api/health')).status, 200)
 })
 
@@ -86,25 +86,25 @@ test('sync: push, pull, tombstone, uuid in maiuscolo, ultimo scrittore vince', a
   const { h } = login('s2')
   const t = NOW()
   const lower = U(1).replace(/0/g, 'a').toLowerCase()
-  let r = await (await call('/api/sync', { h, body: { docs: [
+  let r = await (await call('/api/sync', { h, body: { format: 1, docs: [
     { kind: 'exercise', uuid: lower, data: exDoc('Chest Press'), m: t, deleted: false },
     { kind: 'setting', uuid: 'unit', data: { value: 'lb' }, m: t, deleted: false },
-  ] } })).json() as { rev: number; rifiutati: unknown[]; scartati: unknown[] }
-  assert.equal(r.scartati.length, 0)
-  const pulled = await (await call('/api/sync?dopo=0', { h })).json() as { rev: number; docs: { kind: string; uuid: string; m: number }[] }
+  ] } })).json() as { rev: number; rejected: unknown[]; dropped: unknown[] }
+  assert.equal(r.dropped.length, 0)
+  const pulled = await (await call('/api/sync?after=0', { h })).json() as { rev: number; docs: { kind: string; uuid: string; m: number }[] }
   assert.equal(pulled.docs.length, 2)
   assert.equal(pulled.docs.find((d) => d.kind === 'exercise')!.uuid, lower.toUpperCase())
   const up = lower.toUpperCase()
   // un client in ritardo (m più vecchia) perde, e riceve la versione del server
-  r = await (await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: up, data: exDoc('Vecchio'), m: t - 1000, deleted: false }] } })).json() as typeof r
-  assert.equal(r.rifiutati.length, 1)
-  assert.equal((r.rifiutati[0] as { data: { name: string } }).data.name, 'Chest Press')
+  r = await (await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: up, data: exDoc('Vecchio'), m: t - 1000, deleted: false }] } })).json() as typeof r
+  assert.equal(r.rejected.length, 1)
+  assert.equal((r.rejected[0] as { data: { name: string } }).data.name, 'Chest Press')
   // a parità di m vince chi arriva dopo
-  await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: up, data: exDoc('Pari'), m: t, deleted: false }] } })
+  await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: up, data: exDoc('Pari'), m: t, deleted: false }] } })
   // cancellazione con m più nuova → tombstone, e il pull incrementale la porta
-  const before = (await (await call('/api/sync?dopo=0', { h })).json() as { rev: number }).rev
-  await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: up, data: null, m: t + 5, deleted: true }] } })
-  const inc = await (await call(`/api/sync?dopo=${before}`, { h })).json() as { docs: { deleted: boolean; data: unknown }[] }
+  const before = (await (await call('/api/sync?after=0', { h })).json() as { rev: number }).rev
+  await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: up, data: null, m: t + 5, deleted: true }] } })
+  const inc = await (await call(`/api/sync?after=${before}`, { h })).json() as { docs: { deleted: boolean; data: unknown }[] }
   assert.equal(inc.docs.length, 1)
   assert.equal(inc.docs[0].deleted, true)
   assert.equal(inc.docs[0].data, null)
@@ -114,12 +114,12 @@ test('sync: il campo formato del corpo decide se l\'assenza dei campi nuovi li c
   const { h } = login('s-formato')
   const t = NOW()
   const set = { workout: U(1), exercise: U(2), weight: 10, reps: 8, order: 0, createdAt: '2026-01-01T10:00:00Z' }
-  const push = (data: object, m: number, formato?: unknown) =>
-    call('/api/sync', { h, body: { docs: [{ kind: 'set', uuid: U(300), data, m, deleted: false }], ...(formato === undefined ? {} : { formato }) } })
-  const stored = async () => ((await (await call('/api/sync?dopo=0', { h })).json()) as { docs: { data: { type?: string } }[] }).docs[0].data
+  const push = (data: object, m: number, format?: unknown) =>
+    call('/api/sync', { h, body: { docs: [{ kind: 'set', uuid: U(300), data, m, deleted: false }], ...(format === undefined ? {} : { format }) } })
+  const stored = async () => ((await (await call('/api/sync?after=0', { h })).json()) as { docs: { data: { type?: string } }[] }).docs[0].data
   await push({ ...set, type: 'drop' }, t, 2)
   await push(set, t + 1)
-  assert.equal((await stored()).type, 'drop', 'senza formato: client vecchio, il tipo resta')
+  assert.equal((await stored()).type, 'drop', 'senza format: client vecchio, il tipo resta')
   await push(set, t + 2, '2')
   assert.equal((await stored()).type, 'drop', 'formato non intero: non conta')
   await push(set, t + 3, 2)
@@ -128,7 +128,7 @@ test('sync: il campo formato del corpo decide se l\'assenza dei campi nuovi li c
 
 test('sync: documenti non validi scartati uno per uno, m dal futuro portata a adesso, limiti', async () => {
   const { h } = login('s3')
-  const r = await (await call('/api/sync', { h, body: { docs: [
+  const r = await (await call('/api/sync', { h, body: { format: 1, docs: [
     { kind: 'exercise', uuid: U(2), data: { ...exDoc(''), name: '' }, m: NOW(), deleted: false },
     { kind: 'exercise', uuid: 'non-uuid', data: exDoc('x'), m: NOW(), deleted: false },
     { kind: 'boh', uuid: U(3), data: {}, m: NOW(), deleted: false },
@@ -137,48 +137,48 @@ test('sync: documenti non validi scartati uno per uno, m dal futuro portata a ad
     { kind: 'setting', uuid: 'unit', data: { value: 'stone' }, m: NOW(), deleted: false },
     { kind: 'set', uuid: U(5), data: { workout: U(6), exercise: null, weight: 99999, reps: 5, createdAt: '2026-01-01T00:00:00Z' }, m: NOW(), deleted: false },
     { kind: 'exercise', uuid: U(7), data: { ...exDoc('Ok'), extra: 'ignorato' }, m: NOW(), deleted: false },
-  ] } })).json() as { scartati: { errore: string }[] }
-  assert.deepEqual(r.scartati.map((s) => s.errore), ['name', 'uuid', 'kind', 'uuid', 'value', 'weight'])
-  const pulled = await (await call('/api/sync?dopo=0', { h })).json() as { docs: { data: Record<string, unknown>; m: number }[] }
+  ] } })).json() as { dropped: { error: string }[] }
+  assert.deepEqual(r.dropped.map((s) => s.error), ['name', 'uuid', 'kind', 'uuid', 'value', 'weight'])
+  const pulled = await (await call('/api/sync?after=0', { h })).json() as { docs: { data: Record<string, unknown>; m: number }[] }
   assert.equal(pulled.docs.length, 2, 'la m nel futuro non fa perdere il documento')
   assert.ok(pulled.docs[0].m <= NOW() + 1000, 'la m è portata a adesso')
   assert.ok(!('extra' in pulled.docs[1].data), 'solo i campi noti')
   // `deleted` non booleano e chiavi di Object.prototype come impostazioni
-  const bad = await (await call('/api/sync', { h, body: { docs: [
+  const bad = await (await call('/api/sync', { h, body: { format: 1, docs: [
     { kind: 'exercise', uuid: U(8), data: exDoc('x'), m: NOW(), deleted: 'no' },
     { kind: 'setting', uuid: 'constructor', data: { value: 1 }, m: NOW(), deleted: false },
     { kind: 'exercise', uuid: U(9), data: exDoc('y'), m: NOW() },
-  ] } })).json() as { scartati: { errore: string }[] }
-  assert.deepEqual(bad.scartati.map((s) => s.errore), ['deleted', 'uuid', 'deleted'])
+  ] } })).json() as { dropped: { error: string }[] }
+  assert.deepEqual(bad.dropped.map((s) => s.error), ['deleted', 'uuid', 'deleted'])
   // un corpo `null` è un 400, non un 500
   assert.equal((await call('/api/sync', { h, raw: 'null' })).status, 400)
-  assert.equal((await call('/api/amici', { h, raw: 'null' })).status, 400)
+  assert.equal((await call('/api/friends', { h, raw: 'null' })).status, 400)
   // cursore oltre la revisione del server (database ripristinato): si rilegge tutto
-  const again = await (await call(`/api/sync?dopo=${app.store.rev + 1000}`, { h })).json() as { docs: unknown[] }
+  const again = await (await call(`/api/sync?after=${app.store.rev + 1000}`, { h })).json() as { docs: unknown[] }
   assert.equal(again.docs.length, 2)
-  assert.equal((await call('/api/sync', { h, body: { docs: 'no' } })).status, 400)
-  assert.equal((await call('/api/sync', { h, body: { docs: Array(1001).fill({}) } })).status, 400)
-  assert.equal((await call('/api/sync?dopo=-1', { h })).status, 400)
+  assert.equal((await call('/api/sync', { h, body: { format: 1, docs: 'no' } })).status, 400)
+  assert.equal((await call('/api/sync', { h, body: { format: 1, docs: Array(1001).fill({}) } })).status, 400)
+  assert.equal((await call('/api/sync?after=-1', { h })).status, 400)
 })
 
 test('ogni utente vede solo i propri dati', async () => {
   const a = login('iso-a'), b = login('iso-b')
-  await call('/api/sync', { h: a.h, body: { docs: [{ kind: 'exercise', uuid: U(20), data: exDoc('Mio'), m: NOW(), deleted: false }] } })
-  const seen = await (await call('/api/sync?dopo=0', { h: b.h })).json() as { docs: unknown[] }
+  await call('/api/sync', { h: a.h, body: { format: 1, docs: [{ kind: 'exercise', uuid: U(20), data: exDoc('Mio'), m: NOW(), deleted: false }] } })
+  const seen = await (await call('/api/sync?after=0', { h: b.h })).json() as { docs: unknown[] }
   assert.equal(seen.docs.length, 0)
   // b scrive lo stesso uuid: è un documento suo, non tocca quello di a
-  await call('/api/sync', { h: b.h, body: { docs: [{ kind: 'exercise', uuid: U(20), data: exDoc('Suo'), m: NOW() - 99999, deleted: false }] } })
-  const mine = await (await call('/api/sync?dopo=0', { h: a.h })).json() as { docs: { data: { name: string } }[] }
+  await call('/api/sync', { h: b.h, body: { format: 1, docs: [{ kind: 'exercise', uuid: U(20), data: exDoc('Suo'), m: NOW() - 99999, deleted: false }] } })
+  const mine = await (await call('/api/sync?after=0', { h: a.h })).json() as { docs: { data: { name: string } }[] }
   assert.equal(mine.docs[0].data.name, 'Mio')
-  assert.equal((await call('/api/foto/' + 'a'.repeat(64), { h: b.h })).status, 404)
+  assert.equal((await call('/api/photos/' + 'a'.repeat(64), { h: b.h })).status, 404)
 })
 
 test('un client vecchio che manda impostazioni tolte non ottiene scarti, e non si salvano', async () => {
   const { h } = login('legacy')
   const docs = ['formula', 'templateSets', 'lastExportDate'].map((k) => ({ kind: 'setting', uuid: k, data: { value: k === 'formula' ? 'brzycki' : true }, m: NOW(), deleted: false }))
-  const out = await (await call('/api/sync', { h, body: { docs } })).json() as { scartati: unknown[] }
-  assert.deepEqual(out.scartati, [])
-  const pulled = await (await call('/api/sync?dopo=0', { h })).json() as { docs: unknown[] }
+  const out = await (await call('/api/sync', { h, body: { format: 1, docs } })).json() as { dropped: unknown[] }
+  assert.deepEqual(out.dropped, [])
+  const pulled = await (await call('/api/sync?after=0', { h })).json() as { docs: unknown[] }
   assert.equal(pulled.docs.length, 0)
 })
 
@@ -189,30 +189,30 @@ test('importa: primo=1 su account non vuoto 409, file non valido 422, unisci e s
     exercises: [{ uuid: U(30), name: 'Lat Machine', muscleGroup: 'schiena', notes: '', incrementStep: 5, sortIndex: 0, isArchived: false, createdAt: '2026-09-01T08:00:00Z', records: [] }],
     workouts: [],
   }
-  assert.equal((await call('/api/importa', { h, body: file })).status, 400, 'senza modo')
-  assert.equal((await call('/api/importa?modo=unisci', { h, body: { version: 9, exercises: [], workouts: [] } })).status, 422)
-  const first = await call('/api/importa?modo=unisci&primo=1', { h, body: file })
+  assert.equal((await call('/api/import', { h, body: file })).status, 400, 'senza modo')
+  assert.equal((await call('/api/import?mode=merge', { h, body: { version: 9, exercises: [], workouts: [] } })).status, 422)
+  const first = await call('/api/import?mode=merge&first=1', { h, body: file })
   assert.equal(first.status, 200)
-  assert.equal((await call('/api/importa?modo=unisci&primo=1', { h, body: file })).status, 409)
-  const merged = await (await call('/api/importa?modo=unisci', { h, body: file })).json() as { conteggi: { esercizi: number } }
-  assert.equal(merged.conteggi.esercizi, 0)
-  await call('/api/importa?modo=sostituisci', { h, body: { ...file, exercises: [] } })
-  const pulled = await (await call('/api/sync?dopo=0', { h })).json() as { docs: { deleted: boolean }[] }
+  assert.equal((await call('/api/import?mode=merge&first=1', { h, body: file })).status, 409)
+  const merged = await (await call('/api/import?mode=merge', { h, body: file })).json() as { counts: { exercises: number } }
+  assert.equal(merged.counts.exercises, 0)
+  await call('/api/import?mode=replace', { h, body: { ...file, exercises: [] } })
+  const pulled = await (await call('/api/sync?after=0', { h })).json() as { docs: { deleted: boolean }[] }
   assert.deepEqual(pulled.docs.map((d) => d.deleted), [true])
   // dopo aver cancellato tutto l'account è di nuovo «vuoto» per la prima scelta
-  assert.equal((await call('/api/importa?modo=unisci&primo=1', { h, body: file })).status, 200)
+  assert.equal((await call('/api/import?mode=merge&first=1', { h, body: file })).status, 200)
 })
 
 test('foto: solo JPEG, lo sha256 deve coincidere, si legge con cache immutabile', async () => {
   const { h } = login('foto')
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xdb, 9, 9, 9, 9])
   const sha = createHash('sha256').update(jpeg).digest('hex')
-  assert.equal((await call(`/api/foto/${sha}`, { h, method: 'PUT', raw: jpeg })).status, 200)
-  assert.equal((await call(`/api/foto/${'0'.repeat(64)}`, { h, method: 'PUT', raw: jpeg })).status, 400)
+  assert.equal((await call(`/api/photos/${sha}`, { h, method: 'PUT', raw: jpeg })).status, 200)
+  assert.equal((await call(`/api/photos/${'0'.repeat(64)}`, { h, method: 'PUT', raw: jpeg })).status, 400)
   const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3, 4])
-  assert.equal((await call(`/api/foto/${createHash('sha256').update(png).digest('hex')}`, { h, method: 'PUT', raw: png })).status, 400)
-  assert.equal((await call(`/api/foto/${sha}`, { h, method: 'PUT', raw: Buffer.alloc(1_100_000, 0xff) })).status, 413)
-  const got = await call(`/api/foto/${sha}`, { h })
+  assert.equal((await call(`/api/photos/${createHash('sha256').update(png).digest('hex')}`, { h, method: 'PUT', raw: png })).status, 400)
+  assert.equal((await call(`/api/photos/${sha}`, { h, method: 'PUT', raw: Buffer.alloc(1_100_000, 0xff) })).status, 413)
+  const got = await call(`/api/photos/${sha}`, { h })
   assert.equal(got.headers.get('content-type'), 'image/jpeg')
   assert.match(got.headers.get('cache-control')!, /immutable/)
   assert.deepEqual(Buffer.from(await got.arrayBuffer()), jpeg)
@@ -220,7 +220,7 @@ test('foto: solo JPEG, lo sha256 deve coincidere, si legge con cache immutabile'
 
 test('backup: JSON scaricabile nel formato dell\'app', async () => {
   const { h } = login('bk')
-  await call('/api/sync', { h, body: { docs: [1, 2, 3].map((n) => ({ kind: 'exercise', uuid: U(60 + n), data: exDoc('Es ' + n), m: NOW(), deleted: false })) } })
+  await call('/api/sync', { h, body: { format: 1, docs: [1, 2, 3].map((n) => ({ kind: 'exercise', uuid: U(60 + n), data: exDoc('Es ' + n), m: NOW(), deleted: false })) } })
   const r = await call('/api/backup', { h })
   assert.match(r.headers.get('content-disposition')!, /^attachment; filename="Peak-\d{4}-\d\d-\d\d\.json"$/)
   const file = await r.json() as { version: number; exercises: unknown[] }
@@ -228,31 +228,31 @@ test('backup: JSON scaricabile nel formato dell\'app', async () => {
   assert.equal(file.exercises.length, 3)
 })
 
-test('dispositivi: si elencano e si revocano solo i propri', async () => {
+test('devices: si elencano e si revocano solo i propri', async () => {
   const a = login('dv-a'), b = login('dv-b')
   const tokA = app.store.createDevice(a.user.id, 'Peak · iPhone di A')
-  const list = await (await call('/api/dispositivi', { h: a.h })).json() as { dispositivi: { id: number; name: string }[] }
-  assert.equal(list.dispositivi.length, 1)
-  const id = list.dispositivi[0].id
-  assert.equal((await call(`/api/dispositivi/${id}`, { h: b.h, method: 'DELETE' })).status, 404)
-  assert.equal((await call(`/api/dispositivi/${id}`, { h: a.h, method: 'DELETE' })).status, 200)
-  assert.equal((await call('/api/io', { h: { authorization: `Bearer ${tokA}` } })).status, 401, 'il token revocato non vale più')
+  const list = await (await call('/api/devices', { h: a.h })).json() as { devices: { id: number; name: string }[] }
+  assert.equal(list.devices.length, 1)
+  const id = list.devices[0].id
+  assert.equal((await call(`/api/devices/${id}`, { h: b.h, method: 'DELETE' })).status, 404)
+  assert.equal((await call(`/api/devices/${id}`, { h: a.h, method: 'DELETE' })).status, 200)
+  assert.equal((await call('/api/me', { h: { authorization: `Bearer ${tokA}` } })).status, 401, 'il token revocato non vale più')
 })
 
 test('revokeAccessExcept: toglie sessioni e dispositivi a chi non è nell\'elenco, mai i dati', async () => {
   const keep = login('rv-keep'), drop = login('rv-drop')
   app.store.createDevice(drop.user.id, 'Peak · x')
-  await call('/api/sync', { h: drop.h, body: { docs: [{ kind: 'exercise', uuid: U(40), data: exDoc('Resta'), m: NOW(), deleted: false }] } })
+  await call('/api/sync', { h: drop.h, body: { format: 1, docs: [{ kind: 'exercise', uuid: U(40), data: exDoc('Resta'), m: NOW(), deleted: false }] } })
   app.store.revokeAccessExcept([`${keep.user.sub}@x.it`.toUpperCase()])
-  assert.equal((await call('/api/io', { h: keep.h })).status, 200)
-  assert.equal((await call('/api/io', { h: drop.h })).status, 401)
+  assert.equal((await call('/api/me', { h: keep.h })).status, 200)
+  assert.equal((await call('/api/me', { h: drop.h })).status, 401)
   assert.equal(app.store.live(drop.user.id).length, 1, 'i dati restano')
 })
 
 test('pagina e statici: senza sessione si va al benvenuto; gli asset sono pubblici', async () => {
   const r = await call('/')
   assert.equal(r.status, 302)
-  assert.equal(r.headers.get('location'), '/benvenuto.html')
+  assert.equal(r.headers.get('location'), '/welcome.html')
   const { h } = login('pg')
   const page = await call('/', { h: { cookie: h.cookie } })
   assert.equal(page.status, 200)
@@ -260,19 +260,19 @@ test('pagina e statici: senza sessione si va al benvenuto; gli asset sono pubbli
   const sw = await call('/sw.js')
   assert.equal(sw.status, 200)
   assert.equal(sw.headers.get('cache-control'), 'no-store', 'il service worker non va mai in cache')
-  const part = await call('/benvenuto.mp4', { h: { range: 'bytes=2-4' } })
+  const part = await call('/welcome.mp4', { h: { range: 'bytes=2-4' } })
   assert.equal(part.status, 206)
   assert.equal(part.headers.get('content-range'), 'bytes 2-4/10')
   assert.equal(await part.text(), '234')
-  assert.equal((await call('/benvenuto.mp4', { h: { range: 'bytes=-3' } })).headers.get('content-range'), 'bytes 7-9/10')
-  assert.equal((await call('/benvenuto.mp4', { h: { range: 'bytes=20-' } })).status, 416)
+  assert.equal((await call('/welcome.mp4', { h: { range: 'bytes=-3' } })).headers.get('content-range'), 'bytes 7-9/10')
+  assert.equal((await call('/welcome.mp4', { h: { range: 'bytes=20-' } })).status, 416)
   // le pagine chiamano i file senza hash con ?v=<hash del contenuto> (Cloudflare li tiene in cache per ore)
-  const welcome = await (await call('/benvenuto.html')).text()
-  assert.match(welcome, /src="\/benvenuto\.js\?v=[0-9a-f]{10}"/)
-  assert.match(welcome, /src="\/benvenuto\.mp4\?v=[0-9a-f]{10}"/)
-  assert.match(welcome, /href="\/benvenuto\.css"/, 'un file che non c\'è resta com\'è')
+  const welcome = await (await call('/welcome.html')).text()
+  assert.match(welcome, /src="\/welcome\.js\?v=[0-9a-f]{10}"/)
+  assert.match(welcome, /src="\/welcome\.mp4\?v=[0-9a-f]{10}"/)
+  assert.match(welcome, /href="\/welcome\.css"/, 'un file che non c\'è resta com\'è')
   assert.match(welcome, /src="\/assets\/index-abc\.js"/, 'gli asset con hash non si toccano')
-  assert.equal((await call('/benvenuto.js?v=abc')).status, 200)
+  assert.equal((await call('/welcome.js?v=abc')).status, 200)
   assert.equal((await call('/segreto.txt')).status, 404)
   assert.equal((await call('/..%2f..%2fpackage.json')).status, 404)
   assert.equal((await call('/api/inesistente', { h })).status, 404)
@@ -316,7 +316,7 @@ test('login web: chi non è nel gruppo vede la pagina 403 di Peak, nessuna sessi
 test('login iPhone: conferma obbligatoria, codice monouso, verifier PKCE, poi Bearer', async () => {
   const verifier = 'v'.repeat(64)
   const challenge = createHash('sha256').update(verifier).digest('base64url')
-  const start = await call(`/auth/login?app=${challenge}&nome=iPhone%20di%20Anna`)
+  const start = await call(`/auth/login?app=${challenge}&name=iPhone%20di%20Anna`)
   const auth = new URL(start.headers.get('location')!)
   next.nonce = auth.searchParams.get('nonce')!; next.challenge = auth.searchParams.get('code_challenge')!
   next.groups = ['svc-peak']; next.sub = 'oidc-3'
@@ -327,12 +327,12 @@ test('login iPhone: conferma obbligatoria, codice monouso, verifier PKCE, poi Be
   const html = await confirm.text()
   assert.match(html, /iPhone di Anna/)
   const code = /name="code" value="([^"]+)"/.exec(html)![1]
-  // Safari che ricarica il callback riceve la stessa pagina (stesso codice), non un errore
+  // Safari che ricarica il callback riceve la stessa pagina (stesso code), non un errore
   const reload = await call(cb, { h: { cookie: flow } })
   assert.equal(reload.status, 200)
   assert.equal(/name="code" value="([^"]+)"/.exec(await reload.text())![1], code)
   // il form deve arrivare dal sito stesso; un tentativo da fuori brucia il codice
-  const form = (c: string, site?: string) => call('/auth/app/conferma', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', ...(site ? { 'sec-fetch-site': site } : {}) }, raw: `code=${c}` })
+  const form = (c: string, site?: string) => call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', ...(site ? { 'sec-fetch-site': site } : {}) }, raw: `code=${c}` })
   assert.equal((await form(code, 'cross-site')).status, 400)
   assert.equal((await form(code, 'same-origin')).status, 400, 'il codice è monouso')
 })
@@ -340,14 +340,14 @@ test('login iPhone: conferma obbligatoria, codice monouso, verifier PKCE, poi Be
 test('login iPhone: percorso completo', async () => {
   const verifier = 'w'.repeat(64)
   const challenge = createHash('sha256').update(verifier).digest('base64url')
-  const start = await call(`/auth/login?app=${challenge}&nome=iPhone`)
+  const start = await call(`/auth/login?app=${challenge}&name=iPhone`)
   const auth = new URL(start.headers.get('location')!)
   next.nonce = auth.searchParams.get('nonce')!; next.challenge = auth.searchParams.get('code_challenge')!
   next.groups = ['svc-peak']; next.sub = 'oidc-4'
   const flow = start.headers.getSetCookie().find((c) => c.startsWith('peak_flow='))!.split(';')[0]
   const html = await (await call(`/auth/callback?code=c&state=${auth.searchParams.get('state')}`, { h: { cookie: flow } })).text()
   const code = /name="code" value="([^"]+)"/.exec(html)![1]
-  const conferma = await call('/auth/app/conferma', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${code}` })
+  const conferma = await call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${code}` })
   assert.equal(conferma.status, 302)
   const target = new URL(conferma.headers.get('location')!)
   assert.equal(target.protocol, 'peak:')
@@ -356,46 +356,46 @@ test('login iPhone: percorso completo', async () => {
   assert.equal((await tok(final, 'x'.repeat(64))).status, 400, 'verifier sbagliato')
   assert.equal((await tok(final, verifier)).status, 400, 'il codice sbagliato è comunque bruciato')
   // nuovo giro, stavolta giusto
-  const s2 = await call(`/auth/login?app=${challenge}&nome=iPhone`)
+  const s2 = await call(`/auth/login?app=${challenge}&name=iPhone`)
   const a2 = new URL(s2.headers.get('location')!)
   next.nonce = a2.searchParams.get('nonce')!; next.challenge = a2.searchParams.get('code_challenge')!
   const f2 = s2.headers.getSetCookie().find((c) => c.startsWith('peak_flow='))!.split(';')[0]
   const h2 = await (await call(`/auth/callback?code=c&state=${a2.searchParams.get('state')}`, { h: { cookie: f2 } })).text()
   const c2 = /name="code" value="([^"]+)"/.exec(h2)![1]
-  const r2 = await call('/auth/app/conferma', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${c2}` })
+  const r2 = await call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${c2}` })
   const ok = await tok(new URL(r2.headers.get('location')!).searchParams.get('code')!, verifier)
   assert.equal(ok.status, 200)
   assert.equal(ok.headers.get('cache-control'), 'no-store')
   const { token, sub } = await ok.json() as { token: string; sub: string }
   assert.equal(sub, 'oidc-4')
-  assert.equal((await call('/api/io', { h: { authorization: `Bearer ${token}` } })).status, 200)
+  assert.equal((await call('/api/me', { h: { authorization: `Bearer ${token}` } })).status, 200)
   const devices = app.store.listDevices(app.store.userBySub('oidc-4')!.id)
   assert.deepEqual(devices.map((d) => d.name), ['Peak · iPhone'], 'un nuovo login dallo stesso dispositivo sostituisce il token')
 })
 
 const exFull = (name: string, extra: Record<string, unknown> = {}) => ({ ...exDoc(name), ...extra })
 
-test('catalogo: /catalogo.json pubblico con ETag, 304 se non è cambiato', async () => {
-  const r = await call('/catalogo.json')
+test('catalogo: /catalog.json pubblico con ETag, 304 se non è cambiato', async () => {
+  const r = await call('/catalog.json')
   assert.equal(r.status, 200)
   const list = await r.json() as { id: string }[]
   assert.ok(list.length >= 250 && list.some((e) => e.id === 'bench-press-barbell'))
   const etag = r.headers.get('etag')!
-  assert.equal((await call('/catalogo.json', { h: { 'if-none-match': etag } })).status, 304)
+  assert.equal((await call('/catalog.json', { h: { 'if-none-match': etag } })).status, 304)
 })
 
 test('catalogo: id e nascosto validati; un client vecchio non li cancella; un esercizio nuovo senza id si collega per nome', async () => {
   const { h } = login('cat1')
   const id = U(70)
-  let out = await (await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: id, data: exFull('Mio', { catalog: 'Non Valido' }), m: NOW(), deleted: false }] } })).json() as { scartati: { errore: string }[] }
-  assert.equal(out.scartati[0].errore, 'catalog')
-  out = await (await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: id, data: exFull('Mio', { catalog: 'pec-deck', hidden: true }), m: NOW(), deleted: false }] } })).json()
-  assert.deepEqual(out.scartati, [])
+  let out = await (await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: id, data: exFull('Mio', { catalog: 'Non Valido' }), m: NOW(), deleted: false }] } })).json() as { dropped: { error: string }[] }
+  assert.equal(out.dropped[0].error, 'catalog')
+  out = await (await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: id, data: exFull('Mio', { catalog: 'pec-deck', hidden: true }), m: NOW(), deleted: false }] } })).json()
+  assert.deepEqual(out.dropped, [])
   // l'app 2.1 modifica il nome e rimanda il documento senza i campi nuovi
-  await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: id, data: exFull('Rinominato'), m: NOW() + 10, deleted: false }] } })
+  await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: id, data: exFull('Rinominato'), m: NOW() + 10, deleted: false }] } })
   // e crea un esercizio nuovo con un nome del catalogo, sempre senza id
-  await call('/api/sync', { h, body: { docs: [{ kind: 'exercise', uuid: U(71), data: exFull('Panca Piana Bilanciere'), m: NOW(), deleted: false }] } })
-  const docs = (await (await call('/api/sync?dopo=0', { h })).json() as { docs: { uuid: string; data: { name: string; catalog: string; hidden: boolean } }[] }).docs
+  await call('/api/sync', { h, body: { format: 1, docs: [{ kind: 'exercise', uuid: U(71), data: exFull('Panca Piana Bilanciere'), m: NOW(), deleted: false }] } })
+  const docs = (await (await call('/api/sync?after=0', { h })).json() as { docs: { uuid: string; data: { name: string; catalog: string; hidden: boolean } }[] }).docs
   const mine = docs.find((d) => d.uuid === id)!.data
   assert.deepEqual([mine.name, mine.catalog, mine.hidden], ['Rinominato', 'pec-deck', true])
   assert.equal(docs.find((d) => d.uuid === U(71))!.data.catalog, 'bench-press-barbell')

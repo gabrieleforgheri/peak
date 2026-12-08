@@ -4,7 +4,7 @@
  *   La lista dei file la scrive Vite alla build (vite.config.ts, serviceWorker()).
  * - La pagina "/" prima va in rete (il server controlla la sessione); senza rete si apre il guscio. Una risposta
  *   che è un reindirizzamento (sessione scaduta → login) non si mette mai in cache.
- * - Le foto dei macchinari (/api/foto/<sha256>) non cambiano mai: prima la cache.
+ * - Le foto dei macchinari (/api/photos/<sha256>) non cambiano mai: prima la cache.
  * - L'API non si tocca: i dati stanno in IndexedDB e li sincronizza l'app. */
 
 const SHELL = __SHELL__
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (e) => {
 		return
 	}
 
-	if (url.pathname.startsWith('/api/foto/')) {
+	if (url.pathname.startsWith('/api/photos/')) {
 		e.respondWith(caches.open(PHOTOS).then(async (c) => {
 			const hit = await c.match(req)
 			if (hit) return hit
@@ -71,16 +71,16 @@ self.addEventListener('fetch', (e) => {
 
 /* Web Push: il server manda un avviso senza testo; il testo è qui, tradotto. Gli avvisi sono due: la fine del recupero e (solo per chi li ha
  * accesi, «/social» in «peak-pref») i mi piace e i commenti degli amici. Sono uguali sul filo: è recupero se la pagina ha detto che finiva
- * adesso («/recupero» = ora di fine, scritta da src/lib/push.ts), altrimenti sono novità e il testo viene da /api/notifiche. */
+ * adesso («/recupero» = ora di fine, scritta da src/lib/push.ts), altrimenti sono novità e il testo viene da /api/notifications. */
 const pref = (name) => caches.open('peak-pref').then((c) => c.match(name)).then((r) => (r ? r.text() : null)).catch(() => null)
 
 async function socialText(it) {
 	try {
-		const res = await fetch('/api/notifiche', { credentials: 'same-origin' })
-		const { nuove } = await res.json()
-		const likes = nuove.reduce((n, g) => n + g.likes, 0), comments = nuove.reduce((n, g) => n + g.comments, 0)
+		const res = await fetch('/api/notifications', { credentials: 'same-origin' })
+		const { unread } = await res.json()
+		const likes = unread.reduce((n, g) => n + g.likes, 0), comments = unread.reduce((n, g) => n + g.comments, 0)
 		if (!likes && !comments) throw new Error('niente')
-		const who = [...new Set(nuove.flatMap((g) => g.people.map((p) => p.name || '@' + p.username)))].slice(0, 2).join(', ')
+		const who = [...new Set(unread.flatMap((g) => g.people.map((p) => p.name || '@' + p.username)))].slice(0, 2).join(', ')
 		const parts = []
 		if (likes) parts.push(it ? (likes === 1 ? '1 mi piace' : likes + ' mi piace') : (likes === 1 ? '1 like' : likes + ' likes'))
 		if (comments) parts.push(it ? (comments === 1 ? '1 commento' : comments + ' commenti') : (comments === 1 ? '1 comment' : comments + ' comments'))

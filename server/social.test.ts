@@ -46,8 +46,8 @@ async function train(who: Who, n: number, ex: { name: string; catalog: string; h
     { kind: 'workout', uuid: U(n + 100), m: t, deleted: false, data: { date: iso(day), endedAt: iso(day + 3600_000), note: '', name: '', focus: '' } },
     { kind: 'set', uuid: U(n + 200), m: t, deleted: false, data: { workout: U(n + 100), exercise: U(n), weight, reps, rpe: null, isWarmup: false, order: 0, createdAt: iso(day), noRecord: false, singleArm: false } },
   ]
-  const out = await (await call('/api/sync', who.h, { body: { docs } })).json() as { scartati: unknown[] }
-  assert.deepEqual(out.scartati, [])
+  const out = await (await call('/api/sync', who.h, { body: { format: 1, docs } })).json() as { dropped: unknown[] }
+  assert.deepEqual(out.dropped, [])
 }
 const befriend = (a: Who, b: Who) => {
   app.store.requestFriend(a.user.id, b.user.id)
@@ -56,35 +56,35 @@ const befriend = (a: Who, b: Who) => {
 
 test('amicizia: ricerca per username, richiesta, accettazione, rimozione', async () => {
   const ann = login('ann'), ben = login('ben')
-  assert.deepEqual((await (await call('/api/amici/cerca?q=b', ann.h)).json() as { utenti: unknown[] }).utenti, [], 'sotto i 2 caratteri niente')
-  const found = (await (await call('/api/amici/cerca?q=ben', ann.h)).json() as { utenti: { id: number; username: string; stato: string; email?: string }[] }).utenti
-  assert.deepEqual(found.map((u) => [u.username, u.stato]), [['ben', 'nessuno']])
+  assert.deepEqual((await (await call('/api/friends/search?q=b', ann.h)).json() as { users: unknown[] }).users, [], 'sotto i 2 caratteri niente')
+  const found = (await (await call('/api/friends/search?q=ben', ann.h)).json() as { users: { id: number; username: string; status: string; email?: string }[] }).users
+  assert.deepEqual(found.map((u) => [u.username, u.status]), [['ben', 'none']])
   assert.equal('email' in found[0], false, 'mai l\'email')
-  assert.equal((await call('/api/amici/cerca?q=an', ann.h)).status, 200)
-  assert.deepEqual((await (await call('/api/amici/cerca?q=an', ann.h)).json() as { utenti: unknown[] }).utenti, [], 'non trova sé stessa')
+  assert.equal((await call('/api/friends/search?q=an', ann.h)).status, 200)
+  assert.deepEqual((await (await call('/api/friends/search?q=an', ann.h)).json() as { users: unknown[] }).users, [], 'non trova sé stessa')
 
-  assert.equal((await call('/api/amici', ann.h, { body: { id: ben.user.id } })).status, 200)
-  assert.equal((await call('/api/amici', ann.h, { body: { id: ann.user.id } })).status, 404, 'non con sé stessi')
-  assert.equal((await call('/api/amici', ann.h, { body: { id: 9999 } })).status, 404)
-  let list = await (await call('/api/amici', ben.h)).json() as { ricevute: { username: string }[]; amici: unknown[] }
-  assert.deepEqual(list.ricevute.map((p) => p.username), ['ann'])
-  assert.equal((await call(`/api/amici/${ann.user.id}`, ben.h)).status, 403, 'una richiesta non è ancora amicizia')
-  assert.equal((await call(`/api/amici/${ann.user.id}/accetta`, ann.h, { method: 'POST' })).status, 404, 'solo chi riceve accetta')
-  assert.equal((await call(`/api/amici/${ann.user.id}/accetta`, ben.h, { method: 'POST' })).status, 200)
-  list = await (await call('/api/amici', ann.h)).json() as typeof list
-  assert.deepEqual((list.amici as { username: string }[]).map((p) => p.username), ['ben'])
-  assert.equal((await call(`/api/amici/${ben.user.id}`, ann.h, { method: 'DELETE' })).status, 200)
-  assert.equal((await call(`/api/amici/${ben.user.id}`, ann.h)).status, 403)
+  assert.equal((await call('/api/friends', ann.h, { body: { id: ben.user.id } })).status, 200)
+  assert.equal((await call('/api/friends', ann.h, { body: { id: ann.user.id } })).status, 404, 'non con sé stessi')
+  assert.equal((await call('/api/friends', ann.h, { body: { id: 9999 } })).status, 404)
+  let list = await (await call('/api/friends', ben.h)).json() as { received: { username: string }[]; friends: unknown[] }
+  assert.deepEqual(list.received.map((p) => p.username), ['ann'])
+  assert.equal((await call(`/api/friends/${ann.user.id}`, ben.h)).status, 403, 'una richiesta non è ancora amicizia')
+  assert.equal((await call(`/api/friends/${ann.user.id}/accept`, ann.h, { method: 'POST' })).status, 404, 'solo chi riceve accetta')
+  assert.equal((await call(`/api/friends/${ann.user.id}/accept`, ben.h, { method: 'POST' })).status, 200)
+  list = await (await call('/api/friends', ann.h)).json() as typeof list
+  assert.deepEqual((list.friends as { username: string }[]).map((p) => p.username), ['ben'])
+  assert.equal((await call(`/api/friends/${ben.user.id}`, ann.h, { method: 'DELETE' })).status, 200)
+  assert.equal((await call(`/api/friends/${ben.user.id}`, ann.h)).status, 403)
 })
 
 test('non amico: profilo, classifica degli altri e novità restano chiusi', async () => {
   const cat = login('cat'), dan = login('dan')
   await train(dan, 1, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 5)
-  assert.equal((await call(`/api/amici/${dan.user.id}`, cat.h)).status, 403)
-  const board = await (await call('/api/classifica/bench-press-barbell', cat.h)).json() as { righe: { username: string }[] }
-  assert.deepEqual(board.righe, [], 'nemmeno nella classifica')
-  assert.deepEqual((await (await call('/api/novita', cat.h)).json() as { eventi: unknown[] }).eventi, [])
-  assert.equal((await call('/api/amici/1', { 'sec-fetch-site': 'same-origin' })).status, 401, 'senza sessione')
+  assert.equal((await call(`/api/friends/${dan.user.id}`, cat.h)).status, 403)
+  const board = await (await call('/api/leaderboard/bench-press-barbell', cat.h)).json() as { rows: { username: string }[] }
+  assert.deepEqual(board.rows, [], 'nemmeno nella classifica')
+  assert.deepEqual((await (await call('/api/news', cat.h)).json() as { events: unknown[] }).events, [])
+  assert.equal((await call('/api/friends/1', { 'sec-fetch-site': 'same-origin' })).status, 401, 'senza sessione')
 })
 
 test('classifica: 1RM stimato dalle serie vere, tu e gli amici; nascosti, archiviati e personalizzati fuori', async () => {
@@ -93,14 +93,14 @@ test('classifica: 1RM stimato dalle serie vere, tu e gli amici; nascosti, archiv
   await train(eve, 10, { name: 'La mia panca', catalog: 'bench-press-barbell' }, 80, 8) // 80 × 8 ≈ 101,3
   await train(fay, 11, { name: 'Bench', catalog: 'bench-press-barbell' }, 100, 1) // 100
   await train(gus, 12, { name: 'Bench', catalog: 'bench-press-barbell', hidden: true }, 200, 1) // nascosta: non c'è
-  const board = await (await call('/api/classifica/bench-press-barbell', eve.h)).json() as { righe: { username: string; tu: boolean; oneRm: number }[] }
-  assert.deepEqual(board.righe.map((r) => [r.username, r.tu]), [['eve', true], ['fay', false]])
-  assert.ok(Math.abs(board.righe[0].oneRm - 80 * (1 + 8 / 30)) < 0.01)
+  const board = await (await call('/api/leaderboard/bench-press-barbell', eve.h)).json() as { rows: { username: string; you: boolean; oneRm: number }[] }
+  assert.deepEqual(board.rows.map((r) => [r.username, r.you]), [['eve', true], ['fay', false]])
+  assert.ok(Math.abs(board.rows[0].oneRm - 80 * (1 + 8 / 30)) < 0.01)
   // l'amico che archivia o personalizza esce dalla classifica
   await train(fay, 11, { name: 'Bench', catalog: 'bench-press-barbell', archived: true }, 100, 1)
-  assert.deepEqual((await (await call('/api/classifica/bench-press-barbell', eve.h)).json() as { righe: unknown[] }).righe.length, 1)
-  assert.deepEqual((await (await call('/api/classifica/non-esiste', eve.h)).json() as { righe: unknown[] }).righe, [])
-  assert.equal((await call('/api/classifica/Non Valido', eve.h)).status, 404)
+  assert.deepEqual((await (await call('/api/leaderboard/bench-press-barbell', eve.h)).json() as { rows: unknown[] }).rows.length, 1)
+  assert.deepEqual((await (await call('/api/leaderboard/non-esiste', eve.h)).json() as { rows: unknown[] }).rows, [])
+  assert.equal((await call('/api/leaderboard/Non Valido', eve.h)).status, 404)
 })
 
 test('profilo di un amico: massimali e schede visibili, senza nascosti né pesi', async () => {
@@ -112,8 +112,8 @@ test('profilo di un amico: massimali e schede visibili, senza nascosti né pesi'
   const t = Date.now()
   const item = (n: number, weight: number | null) => ({ exercise: U(n), sets: 3, repsMin: 8, repsMax: 12, weight })
   const tpl = (n: number, name: string, hidden: boolean, items: unknown[]) => ({ kind: 'template', uuid: U(n), m: t, deleted: false, data: { name, items, sortIndex: n, createdAt: iso(t), hidden } })
-  await call('/api/sync', ivy.h, { body: { docs: [tpl(30, 'Push', false, [item(20, 60), item(21, null), item(22, null)]), tpl(31, 'Privata', true, [item(20, null)])] } })
-  const view = await (await call(`/api/amici/${ivy.user.id}`, hal.h)).json() as {
+  await call('/api/sync', ivy.h, { body: { format: 1, docs: [tpl(30, 'Push', false, [item(20, 60), item(21, null), item(22, null)]), tpl(31, 'Privata', true, [item(20, null)])] } })
+  const view = await (await call(`/api/friends/${ivy.user.id}`, hal.h)).json() as {
     username: string; maxes: { name: string; catalog: string }[]; templates: { name: string; rows: { name: string; weight?: number }[] }[]
   }
   assert.equal(view.username, 'ivy')
@@ -130,38 +130,38 @@ test('novità: record degli ultimi 14 giorni, con il sorpasso solo se ce l\'hai 
   await train(kim, 41, { name: 'Lat', catalog: 'lat-pulldown' }, 80, 10, 3) // recente e più forte
   await train(kim, 42, { name: 'Pec', catalog: 'pec-deck' }, 50, 10, 3) // recente, tu non l'hai
   await train(kim, 43, { name: 'Vecchio', catalog: 'leg-extension' }, 90, 10, 30) // troppo vecchio
-  const { eventi } = await (await call('/api/novita', jon.h)).json() as { eventi: { username: string; catalog: string; sorpasso: boolean }[] }
-  assert.deepEqual(eventi.map((e) => [e.username, e.catalog, e.sorpasso]).sort(), [['kim', 'lat-pulldown', true], ['kim', 'pec-deck', false]])
+  const { events } = await (await call('/api/news', jon.h)).json() as { events: { username: string; catalog: string; overtook: boolean }[] }
+  assert.deepEqual(events.map((e) => [e.username, e.catalog, e.overtook]).sort(), [['kim', 'lat-pulldown', true], ['kim', 'pec-deck', false]])
 })
 
 test('invito: monouso, non il proprio, e il link rimanda al login e poi all\'app', async () => {
   const lea = login('lea'), max = login('max'), nia = login('nia')
-  const { codice } = await (await call('/api/inviti', lea.h, { method: 'POST' })).json() as { codice: string }
-  assert.match(codice, /^[A-Za-z0-9_-]{20,64}$/)
-  assert.equal((await call(`/api/inviti/${codice}`, lea.h, { method: 'POST' })).status, 404, 'non il proprio')
-  const ok = await call(`/api/inviti/${codice}`, max.h, { method: 'POST' })
+  const { code } = await (await call('/api/invites', lea.h, { method: 'POST' })).json() as { code: string }
+  assert.match(code, /^[A-Za-z0-9_-]{20,64}$/)
+  assert.equal((await call(`/api/invites/${code}`, lea.h, { method: 'POST' })).status, 404, 'non il proprio')
+  const ok = await call(`/api/invites/${code}`, max.h, { method: 'POST' })
   assert.equal(ok.status, 200)
-  assert.equal(((await ok.json()) as { amico: { username: string } }).amico.username, 'lea')
+  assert.equal(((await ok.json()) as { friend: { username: string } }).friend.username, 'lea')
   assert.ok(app.store.areFriends(lea.user.id, max.user.id), 'amici subito')
-  assert.equal((await call(`/api/inviti/${codice}`, nia.h, { method: 'POST' })).status, 404, 'monouso')
+  assert.equal((await call(`/api/invites/${code}`, nia.h, { method: 'POST' })).status, 404, 'monouso')
   assert.ok(!app.store.areFriends(lea.user.id, nia.user.id))
-  assert.equal((await call(`/api/inviti/${'x'.repeat(30)}`, nia.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`/api/invites/${'x'.repeat(30)}`, nia.h, { method: 'POST' })).status, 404)
   // scaduto
   const old = app.store.createInvite(lea.user.id, Date.now() - 8 * DAY)
   assert.equal(app.store.useInvite(old.code, nia.user.id), null)
   // il codice non è nel database in chiaro
   const rows = app.store.db.prepare('SELECT code_hash FROM invites').all() as { code_hash: string }[]
-  assert.ok(rows.every((r) => r.code_hash !== codice))
+  assert.ok(rows.every((r) => r.code_hash !== code))
 
   // il link: senza sessione ricorda il codice e va al benvenuto; col cookie, dopo il login, riporta all'app
-  const guest = await fetch(`${base}/invito/${codice}`, { redirect: 'manual' })
+  const guest = await fetch(`${base}/invite/${code}`, { redirect: 'manual' })
   assert.equal(guest.status, 302)
-  assert.equal(guest.headers.get('location'), '/benvenuto.html')
-  assert.match(guest.headers.get('set-cookie')!, /^peak_invito=/)
-  const back = await fetch(`${base}/`, { redirect: 'manual', headers: { cookie: `peak=${app.store.createSession(nia.user.id, 1)}; peak_invito=${codice}` } })
-  assert.equal(back.headers.get('location'), `/#/invito/${codice}`)
-  const member = await fetch(`${base}/invito/${codice}`, { redirect: 'manual', headers: { cookie: `peak=${app.store.createSession(nia.user.id, 1)}` } })
-  assert.equal(member.headers.get('location'), `/#/invito/${codice}`)
+  assert.equal(guest.headers.get('location'), '/welcome.html')
+  assert.match(guest.headers.get('set-cookie')!, /^peak_invite=/)
+  const back = await fetch(`${base}/`, { redirect: 'manual', headers: { cookie: `peak=${app.store.createSession(nia.user.id, 1)}; peak_invite=${code}` } })
+  assert.equal(back.headers.get('location'), `/#/invite/${code}`)
+  const member = await fetch(`${base}/invite/${code}`, { redirect: 'manual', headers: { cookie: `peak=${app.store.createSession(nia.user.id, 1)}` } })
+  assert.equal(member.headers.get('location'), `/#/invite/${code}`)
 })
 
 test('gli inviti per utente sono al massimo 20', () => {
@@ -176,14 +176,14 @@ test('lega: tu e gli amici con volume, allenamenti e settimane di fila; i non am
   await train(pam, 50, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 10, 0.1) // 1000 kg, oggi
   await train(rex, 51, { name: 'Panca', catalog: 'bench-press-barbell' }, 50, 10, 45) // fuori dai 30 giorni
   await train(zed, 52, { name: 'Panca', catalog: 'bench-press-barbell' }, 50, 10, 1)
-  const { righe } = await (await call('/api/lega', pam.h)).json() as { righe: { username: string; tu: boolean; volume30: number; sessions30: number; streak: number; last: number }[] }
-  assert.deepEqual(righe.map((r) => r.username).sort(), ['pam', 'rex'])
-  const me = righe.find((r) => r.tu)!, him = righe.find((r) => !r.tu)!
+  const { rows } = await (await call('/api/league', pam.h)).json() as { rows: { username: string; you: boolean; volume30: number; sessions30: number; streak: number; last: number }[] }
+  assert.deepEqual(rows.map((r) => r.username).sort(), ['pam', 'rex'])
+  const me = rows.find((r) => r.you)!, him = rows.find((r) => !r.you)!
   assert.deepEqual([me.volume30, me.sessions30], [1000, 1])
   assert.ok(me.streak >= 1)
   assert.deepEqual([him.volume30, him.sessions30, him.streak], [0, 0, 0])
   assert.ok(him.last < Date.now() - 40 * DAY)
-  assert.equal((await call('/api/lega', { 'sec-fetch-site': 'same-origin' })).status, 401)
+  assert.equal((await call('/api/league', { 'sec-fetch-site': 'same-origin' })).status, 401)
 })
 
 test('a un braccio: non entra nel massimale mostrato agli amici', () => {
@@ -205,8 +205,8 @@ test('lega: il volume non conta le serie di esercizi nascosti o archiviati', asy
   await train(kim, 70, { name: 'Panca', catalog: 'bench-press-barbell' }, 100, 10, 0.1) // 1000 kg visibili
   await train(kim, 71, { name: 'Segreto', catalog: '', hidden: true }, 100, 10, 0.1)
   await train(kim, 72, { name: 'Vecchio', catalog: '', archived: true }, 100, 10, 0.1)
-  const { righe } = await (await call('/api/lega', kim.h)).json() as { righe: { volume30: number; sessions30: number }[] }
-  assert.deepEqual([righe[0].volume30, righe[0].sessions30], [1000, 3])
+  const { rows } = await (await call('/api/league', kim.h)).json() as { rows: { volume30: number; sessions30: number }[] }
+  assert.deepEqual([rows[0].volume30, rows[0].sessions30], [1000, 3])
 })
 
 test('misura: gli esercizi che non hanno un 1RM stimato restano fuori da classifiche e profilo; zavorra e di base no', async () => {
@@ -223,12 +223,12 @@ test('misura: gli esercizi che non hanno un 1RM stimato restano fuori da classif
     exercise(4, { catalog: 'row-machine', measure: 'distanceDuration' }), sets(4, 0, 1),
     exercise(5, { catalog: 'bench-press-barbell' }), sets(5, 100, 5),
   ]
-  const out = await (await call('/api/sync', lea.h, { body: { docs, formato: 2 } })).json() as { scartati: unknown[] }
-  assert.deepEqual(out.scartati, [])
-  const maxes = (await (await call(`/api/amici/${lea.user.id}`, ivo.h)).json() as { maxes: { catalog: string }[] }).maxes.map((m) => m.catalog).sort()
+  const out = await (await call('/api/sync', lea.h, { body: { docs, format: 2 } })).json() as { dropped: unknown[] }
+  assert.deepEqual(out.dropped, [])
+  const maxes = (await (await call(`/api/friends/${lea.user.id}`, ivo.h)).json() as { maxes: { catalog: string }[] }).maxes.map((m) => m.catalog).sort()
   assert.deepEqual(maxes, ['bench-press-barbell', 'dip'])
-  for (const c of ['pull-up', 'plank', 'row-machine']) assert.deepEqual((await (await call(`/api/classifica/${c}`, ivo.h)).json() as { righe: unknown[] }).righe, [], c)
-  assert.equal((await (await call('/api/classifica/dip', ivo.h)).json() as { righe: unknown[] }).righe.length, 1)
+  for (const c of ['pull-up', 'plank', 'row-machine']) assert.deepEqual((await (await call(`/api/leaderboard/${c}`, ivo.h)).json() as { rows: unknown[] }).rows, [], c)
+  assert.equal((await (await call('/api/leaderboard/dip', ivo.h)).json() as { rows: unknown[] }).rows.length, 1)
 })
 
 test('amico: della scheda vede solo esercizio, serie e ripetizioni; nota, recupero, superset e serie previste restano fuori', async () => {
@@ -240,8 +240,8 @@ test('amico: della scheda vede solo esercizio, serie e ripetizioni; nota, recupe
     { kind: 'template', uuid: U(2), m: t, deleted: false, data: { name: 'Push', sortIndex: 0, createdAt: iso(t - DAY), items: [{ exercise: U(1), sets: 2, repsMin: 8, repsMax: 10, weight: 60, note: 'privata', today: 'riservata', rest: 90, superset: 1,
       rows: [{ id: U(10), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }, { id: U(11), type: 'normal', weight: 60, repsMin: 8, repsMax: 10 }] }] } },
   ]
-  assert.deepEqual(((await (await call('/api/sync', nel.h, { body: { docs, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [])
-  const view = await (await call(`/api/amici/${nel.user.id}`, max.h)).json() as { templates: { rows: object[] }[] }
+  assert.deepEqual(((await (await call('/api/sync', nel.h, { body: { docs, format: 2 } })).json()) as { dropped: unknown[] }).dropped, [])
+  const view = await (await call(`/api/friends/${nel.user.id}`, max.h)).json() as { templates: { rows: object[] }[] }
   assert.deepEqual(view.templates[0].rows, [{ catalog: 'bench-press-barbell', name: 'Panca', sets: 2, repsMin: 8, repsMax: 10 }])
   assert.ok(!JSON.stringify(view).includes('privata') && !JSON.stringify(view).includes('segreto') && !JSON.stringify(view).includes('riservata'))
 })
@@ -253,8 +253,8 @@ test('sesso e anno di nascita (livello di forza) non arrivano mai agli amici: pr
   await train(uma, 41, { name: 'Panca', catalog: 'bench-press-barbell' }, 90, 5, 2)
   const t = Date.now()
   const settings = [['sex', 'f'], ['birthYear', 1987]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
-  assert.deepEqual(((await (await call('/api/sync', vic.h, { body: { docs: settings, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
-  for (const path of [`/api/amici/${vic.user.id}`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell']) {
+  assert.deepEqual(((await (await call('/api/sync', vic.h, { body: { docs: settings, format: 2 } })).json()) as { dropped: unknown[] }).dropped, [], 'le impostazioni si salvano')
+  for (const path of [`/api/friends/${vic.user.id}`, '/api/friends', '/api/league', '/api/news', '/api/leaderboard/bench-press-barbell']) {
     const body = await (await call(path, uma.h)).text()
     assert.ok(!/sex|birthYear|1987/.test(body), `${path} non deve contenere sesso o anno di nascita`)
   }
@@ -267,23 +267,23 @@ test('altezza, «come ci hai conosciuto» e lettera chiusa non arrivano mai agli
   await train(ugo, 45, { name: 'Panca', catalog: 'bench-press-barbell' }, 90, 5, 2)
   const t = Date.now()
   const settings = [['height', 213], ['heardFrom', 'altstore'], ['welcomeLetterClosed', true]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
-  assert.deepEqual(((await (await call('/api/sync', val.h, { body: { docs: settings, formato: 3 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
-  for (const path of [`/api/amici/${val.user.id}`, `/api/amici/${val.user.id}/profilo`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell', `/api/amici/${val.user.id}/confronto`, '/api/feed']) {
+  assert.deepEqual(((await (await call('/api/sync', val.h, { body: { docs: settings, format: 3 } })).json()) as { dropped: unknown[] }).dropped, [], 'le impostazioni si salvano')
+  for (const path of [`/api/friends/${val.user.id}`, `/api/friends/${val.user.id}/profile`, '/api/friends', '/api/league', '/api/news', '/api/leaderboard/bench-press-barbell', `/api/friends/${val.user.id}/compare`, '/api/feed']) {
     const body = await (await call(path, ugo.h)).text()
     assert.ok(!/height|heardFrom|altstore|welcomeLetter|213/.test(body), `${path} non deve contenere altezza, risposta o lettera`)
   }
 })
 
-test('/api/autore: il primo username di PEAK_ADMIN che esiste, col vostro stato; mai l\'autore con se stesso; senza sessione 401', async () => {
+test('/api/author: il primo username di PEAK_ADMIN che esiste, col vostro stato; mai l\'autore con se stesso; senza sessione 401', async () => {
   const lia = login('lia')
-  assert.equal((await fetch(base + '/api/autore')).status, 401)
-  assert.deepEqual(await (await call('/api/autore', lia.h)).json(), { autore: null }, 'l\'autore non e\' ancora iscritto')
+  assert.equal((await fetch(base + '/api/author')).status, 401)
+  assert.deepEqual(await (await call('/api/author', lia.h)).json(), { author: null }, 'l\'autore non e\' ancora iscritto')
   const boss = login('boss')
-  const nome = (await (await call('/api/autore', lia.h)).json()) as { autore: { id: number; username: string; name: string; stato: string } }
-  assert.deepEqual(nome.autore, { id: boss.user.id, username: 'boss', name: 'BOSS', stato: 'nessuno' })
-  assert.equal(((await (await call('/api/amici', lia.h, { body: { id: boss.user.id } })).json()) as { stato: string }).stato, 'inviata')
-  assert.equal(((await (await call('/api/autore', lia.h)).json()) as { autore: { stato: string } }).autore.stato, 'inviata')
-  assert.deepEqual(await (await call('/api/autore', boss.h)).json(), { autore: null }, 'l\'autore non vede se stesso')
+  const nome = (await (await call('/api/author', lia.h)).json()) as { author: { id: number; username: string; name: string; status: string } }
+  assert.deepEqual(nome.author, { id: boss.user.id, username: 'boss', name: 'BOSS', status: 'none' })
+  assert.equal(((await (await call('/api/friends', lia.h, { body: { id: boss.user.id } })).json()) as { status: string }).status, 'sent')
+  assert.equal(((await (await call('/api/author', lia.h)).json()) as { author: { status: string } }).author.status, 'sent')
+  assert.deepEqual(await (await call('/api/author', boss.h)).json(), { author: null }, 'l\'autore non vede se stesso')
 })
 
 test('l\'allenatore (coach) e gli esercizi esclusi non arrivano mai agli amici: profilo, lega, novità e classifica', async () => {
@@ -294,8 +294,8 @@ test('l\'allenatore (coach) e gli esercizi esclusi non arrivano mai agli amici: 
   const t = Date.now()
   const coach = { program: 'A0000000-0000-4000-8000-0000000000C0', level: 'advanced', goal: 'strength', equipment: ['barbell'], days: 3, minutes: 90, focus: ['quadriceps'], deload: true, startedAt: '2026-01-05T09:00:00Z' }
   const settings = [['coach', coach], ['excludedExercises', ['segreto-escluso']]].map(([uuid, value]) => ({ kind: 'setting', uuid, m: t, deleted: false, data: { value } }))
-  assert.deepEqual(((await (await call('/api/sync', xia.h, { body: { docs: settings, formato: 2 } })).json()) as { scartati: unknown[] }).scartati, [], 'le impostazioni si salvano')
-  for (const path of [`/api/amici/${xia.user.id}`, '/api/amici', '/api/lega', '/api/novita', '/api/classifica/bench-press-barbell']) {
+  assert.deepEqual(((await (await call('/api/sync', xia.h, { body: { docs: settings, format: 2 } })).json()) as { dropped: unknown[] }).dropped, [], 'le impostazioni si salvano')
+  for (const path of [`/api/friends/${xia.user.id}`, '/api/friends', '/api/league', '/api/news', '/api/leaderboard/bench-press-barbell']) {
     const body = await (await call(path, wes.h)).text()
     assert.ok(!/coach|excludedExercises|segreto-escluso|A0000000-0000-4000-8000-0000000000C0|deload/.test(body), `${path} non deve contenere l'allenatore`)
   }

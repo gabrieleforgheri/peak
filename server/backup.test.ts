@@ -42,10 +42,10 @@ test('import → export: stessi dati, record automatici rigenerati dalle serie',
   const { s, done } = store()
   try {
     const uid = s.upsertUser('sub-1', 'a@b.it', 'a', 'A').id
-    const plan = planImport(parse(sample()), [], 'sostituisci')
+    const plan = planImport(parse(sample()), [], 'replace')
     s.applyPlan(uid, plan)
-    assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0, misure: 0 })
-    assert.equal(plan.orfani, 1, 'il record automatico senza serie è scartato e contato')
+    assert.deepEqual(plan.counts, { exercises: 2, workouts: 1, sets: 3, records: 1, bodyWeights: 1, templates: 0, measurements: 0 })
+    assert.equal(plan.orphans, 1, 'il record automatico senza serie è scartato e contato')
     const out = exportBackup(s.live(uid), photoOf(s, uid), Date.parse('2026-10-14T12:00:00Z'))
     const ex = out.exercises[0]
     assert.equal(ex.photo, JPEG)
@@ -64,9 +64,9 @@ test('import → export: stessi dati, record automatici rigenerati dalle serie',
     assert.ok(!/\.\d{3}Z/.test(text), 'nessun millisecondo')
     assert.ok(!('glyph' in out.exercises[1]) && !('photo' in out.exercises[1]) && !('isUnilateral' in out.exercises[1]))
     // il file esportato si reimporta identico
-    const again = planImport(parse(JSON.parse(text)), [], 'sostituisci')
-    assert.equal(again.orfani, 0)
-    assert.deepEqual(again.conteggi, plan.conteggi)
+    const again = planImport(parse(JSON.parse(text)), [], 'replace')
+    assert.equal(again.orphans, 0)
+    assert.deepEqual(again.counts, plan.counts)
   } finally { done() }
 })
 
@@ -81,9 +81,9 @@ test('backup vecchi senza i campi opzionali, date con millisecondi, uuid minusco
   const f = parse(raw)
   assert.equal(f.exercises[0].createdAt, '2026-09-01T08:00:00Z')
   assert.equal(f.exercises[0].uuid, U(1))
-  const plan = planImport(f, [], 'sostituisci')
-  assert.equal(plan.conteggi.pesate, 0)
-  assert.equal(plan.conteggi.allenamenti, 1)
+  const plan = planImport(f, [], 'replace')
+  assert.equal(plan.counts.bodyWeights, 0)
+  assert.equal(plan.counts.workouts, 1)
   // collegato al catalogo per nome, oppure personalizzato con l'icona che il nome gli dava
   const ex = plan.put.filter((p) => p.kind === 'exercise').map((p) => p.data as { catalog: string; glyph: string })
   assert.deepEqual(ex.map((e) => [e.catalog, e.glyph]), [['chest-press-machine', ''], ['', 'legPress']])
@@ -103,8 +103,8 @@ test('schede e piano dell\'allenamento: round-trip, unione per nome, backup vecc
     f.templates[0].programID = U(500); f.templates[0].weekday = 2
     f.workouts[0].template = U(400)
     f.workouts[0].plan = [{ exerciseUUID: U(1), sets: 4, repsMin: 8, repsMax: 10, weight: 60 }]
-    const plan = planImport(parse(f), [], 'sostituisci')
-    assert.equal(plan.conteggi.schede, 1)
+    const plan = planImport(parse(f), [], 'replace')
+    assert.equal(plan.counts.templates, 1)
     s.applyPlan(uid, plan)
     const out = exportBackup(s.live(uid), photoOf(s, uid))
     assert.deepEqual(out.templates?.[0].items, [
@@ -115,9 +115,9 @@ test('schede e piano dell\'allenamento: round-trip, unione per nome, backup vecc
     assert.equal(out.workouts[0].template, U(400))
     assert.equal(out.workouts[0].plan?.length, 1)
     const text = serializeBackup(out)
-    assert.equal(planImport(parse(JSON.parse(text)), [], 'sostituisci').conteggi.schede, 1)
+    assert.equal(planImport(parse(JSON.parse(text)), [], 'replace').counts.templates, 1)
     // unione: la scheda già presente non si duplica
-    assert.equal(planImport(parse(JSON.parse(text)), s.live(uid), 'unisci').conteggi.schede, 0)
+    assert.equal(planImport(parse(JSON.parse(text)), s.live(uid), 'merge').counts.templates, 0)
     // un file vecchio, senza schede né piano, si legge come prima
     const old = JSON.parse(JSON.stringify(sample())); assert.equal(parse(old).templates?.length, 0)
     assert.equal(parse(old).workouts[0].plan, undefined)
@@ -125,27 +125,27 @@ test('schede e piano dell\'allenamento: round-trip, unione per nome, backup vecc
 })
 
 test('file non valido o di una versione più nuova', () => {
-  assert.deepEqual(parseBackup({ foo: 1 }), { error: 'invalido' })
-  assert.deepEqual(parseBackup('x'), { error: 'invalido' })
-  assert.deepEqual(parseBackup({ version: 2, exercises: [], workouts: [] }), { error: 'versione', version: 2 })
+  assert.deepEqual(parseBackup({ foo: 1 }), { error: 'invalid' })
+  assert.deepEqual(parseBackup('x'), { error: 'invalid' })
+  assert.deepEqual(parseBackup({ version: 2, exercises: [], workouts: [] }), { error: 'version', version: 2 })
   const bad = sample(); bad.exercises[0].uuid = 'non-un-uuid'
-  assert.deepEqual(parseBackup(bad), { error: 'invalido' })
+  assert.deepEqual(parseBackup(bad), { error: 'invalid' })
 })
 
 test('unisci due volte non duplica nulla; sostituisci azzera', () => {
   const { s, done } = store()
   try {
     const uid = s.upsertUser('s', 'a@b.it', 'a', 'A').id
-    s.applyPlan(uid, planImport(parse(sample()), [], 'unisci'))
+    s.applyPlan(uid, planImport(parse(sample()), [], 'merge'))
     const n = s.live(uid).length
-    const second = planImport(parse(sample()), s.live(uid), 'unisci')
+    const second = planImport(parse(sample()), s.live(uid), 'merge')
     assert.equal(second.put.length, 0)
     s.applyPlan(uid, second)
     assert.equal(s.live(uid).length, n)
     // sostituisci con un file piccolo: il resto sparisce (tombstone), le impostazioni restano
     s.setSetting(uid, 'unit', 'lb')
     const small = sample(); small.exercises = [small.exercises[1]]; small.workouts = []; small.bodyWeights = []
-    s.applyPlan(uid, planImport(parse(small), s.live(uid), 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(small), s.live(uid), 'replace'))
     const live = s.live(uid)
     assert.deepEqual(live.map((d) => d.kind).sort(), ['exercise', 'setting'])
   } finally { done() }
@@ -160,7 +160,7 @@ test('unisci: stesso nome ma uuid diverso → un solo macchinario, serie e foto 
       name: 'chest press ', muscleGroup: 'petto', notes: '', incrementStep: 5, sortIndex: 0, isArchived: false,
       createdAt: '2026-01-01T00:00:00Z', glyph: '', photo: '', photoOffset: 0, isUnilateral: false, restSeconds: 0,
       catalog: '', hidden: false, custom: false, muscles: [], view: '', barWeight: 0, weightDisplay: 'absolute', plateLoaded: false, perSide: false } }] })
-    const plan = planImport(parse(sample()), s.live(uid), 'unisci')
+    const plan = planImport(parse(sample()), s.live(uid), 'merge')
     s.applyPlan(uid, plan)
     const d = s.live(uid)
     assert.equal(d.filter((x) => x.kind === 'exercise').length, 2, 'Chest Press unito, Lat Machine nuovo')
@@ -172,7 +172,7 @@ test('unisci: stesso nome ma uuid diverso → un solo macchinario, serie e foto 
     assert.ok(s.getPhoto(uid, merged.photo))
     assert.equal(d.filter((x) => x.kind === 'record').length, 1, 'il massimale manuale è riportato')
     // seconda unione: niente doppioni nemmeno senza uuid in comune per i massimali
-    const again = planImport(parse(sample()), s.live(uid), 'unisci')
+    const again = planImport(parse(sample()), s.live(uid), 'merge')
     assert.equal(again.put.filter((p) => p.kind === 'record').length, 0)
   } finally { done() }
 })
@@ -181,7 +181,7 @@ test('l\'allenamento eliminato non lascia record; il record automatico segue le 
   const { s, done } = store()
   try {
     const uid = s.upsertUser('s', 'a@b.it', 'a', 'A').id
-    s.applyPlan(uid, planImport(parse(sample()), [], 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(sample()), [], 'replace'))
     s.push(uid, [{ kind: 'workout', uuid: U(10), data: null, m: Date.now() + 1000, deleted: true }])
     const out = exportBackup(s.live(uid), () => null)
     assert.equal(out.workouts.length, 0)
@@ -196,7 +196,7 @@ test('figura dei muscoli: il macchinario personalizzato la tiene nel backup', ()
     const file = sample()
     file.exercises[1].muscles = ['deltoids']
     file.exercises[1].view = 'back'
-    s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(file), [], 'replace'))
     const out = exportBackup(s.live(uid), photoOf(s, uid), Date.parse('2026-10-14T12:00:00Z'))
     const lat = out.exercises.find((e) => e.name === 'Lat Machine')!
     assert.deepEqual(lat.muscles, ['deltoids'])
@@ -212,7 +212,7 @@ test('un macchinario personalizzato non si ricollega al catalogo per nome; nel c
     { ...f.exercises[1], name: 'Leg Press', records: [] },
   ]
   f.workouts = []
-  const [custom, linked] = planImport(parse(f), [], 'sostituisci').put.filter((p) => p.kind === 'exercise').map((p) => p.data as { catalog: string; custom: boolean })
+  const [custom, linked] = planImport(parse(f), [], 'replace').put.filter((p) => p.kind === 'exercise').map((p) => p.data as { catalog: string; custom: boolean })
   assert.equal(custom.catalog, '')
   assert.equal(custom.custom, true)
   assert.notEqual(linked.catalog, '', 'senza isCustom un backup vecchio si ricollega per nome')
@@ -225,9 +225,9 @@ test('sostituisci: valori fuori scala e testi lunghi si riportano nei limiti, ne
   f.workouts[0].note = 'x'.repeat(3000); f.workouts[0].name = 'y'.repeat(300); f.workouts[0].focus = 'boh'
   f.workouts[0].sets[0].weight = 9999; f.workouts[0].sets[0].rpe = 15
   f.bodyWeights![0].weight = 5
-  const plan = planImport(parse(f), [], 'sostituisci')
-  assert.equal(plan.scartati, 0)
-  assert.deepEqual(plan.conteggi, { esercizi: 2, allenamenti: 1, serie: 3, record: 1, pesate: 1, schede: 0, misure: 0 })
+  const plan = planImport(parse(f), [], 'replace')
+  assert.equal(plan.dropped, 0)
+  assert.deepEqual(plan.counts, { exercises: 2, workouts: 1, sets: 3, records: 1, bodyWeights: 1, templates: 0, measurements: 0 })
   const ex = plan.put.find((p) => p.kind === 'exercise')!.data as { name: string; notes: string; incrementStep: number; restSeconds: number }
   assert.deepEqual([ex.name.length, ex.notes.length, ex.incrementStep, ex.restSeconds], [80, 2000, 0.01, 3600])
 })
@@ -283,7 +283,7 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
   const { s, done } = store()
   try {
     const uid = s.upsertUser('sub-p0', 'p@b.it', 'p', 'P').id
-    s.applyPlan(uid, planImport(parse(phase0()), [], 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(phase0()), [], 'replace'))
     const live = s.live(uid)
     const ex = (n: number) => live.find((d) => d.uuid === U(n))!.data as Record<string, any>
     assert.deepEqual([ex(1).measure, ex(2).measure, 'measure' in ex(3)], ['distanceDuration', 'duration', false])
@@ -310,9 +310,9 @@ test('backup: ogni campo nuovo passa da importa → esporta → reimporta senza 
     assert.deepEqual(out.exercises[1].records.map((r) => [r.isEstimated, r.seconds]), [[true, 60]])
     assert.deepEqual(out.workouts[0].sets.map((x) => x.isPersonalRecord), [true, true, true])
 
-    const again = planImport(parse(JSON.parse(text)), [], 'sostituisci')
-    assert.equal(again.orfani, 0, 'i record automatici di durata e distanza sono spiegati dalle serie')
-    assert.equal(again.scartati, 0)
+    const again = planImport(parse(JSON.parse(text)), [], 'replace')
+    assert.equal(again.orphans, 0, 'i record automatici di durata e distanza sono spiegati dalle serie')
+    assert.equal(again.dropped, 0)
     const byKey = new Map(again.put.map((p) => [`${p.kind}:${p.uuid}`, p.data as Record<string, any>]))
     for (const d of live) assert.deepEqual(byKey.get(`${d.kind}:${d.uuid}`), d.data, `${d.kind} ${d.uuid}`)
     // e il file riesportato è identico
@@ -332,7 +332,7 @@ test('backup: un file senza i campi nuovi si importa con i valori di base, e non
     const file = sample()
     file.templates = [{ uuid: U(30), name: 'Giorno', sortIndex: 0, createdAt: '2026-09-01T08:00:00Z', items: [{ exerciseUUID: U(1), sets: 3, repsMin: 8, repsMax: 10, weight: 50 }] }]
     file.workouts[0].plan = file.templates[0].items
-    s.applyPlan(uid, planImport(parse(file), [], 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(file), [], 'replace'))
     const text = JSON.stringify(s.live(uid))
     for (const k of ['measure', 'equipment', 'seconds', 'distance', '"type"', 'rows', '"rest"', 'superset', 'today', 'restOff', 'paused', '"unit"']) assert.ok(!text.includes(k), k)
     for (const d of s.live(uid)) {
@@ -352,8 +352,8 @@ test('backup: valori nuovi fuori scala si riportano nei limiti, un id ripetuto n
   items[0].rest = 99999; items[0].superset = 99; items[0].note = 'x'.repeat(900)
   file.workouts[0].sets[2].type = 'nuovo'; file.workouts[0].sets[0].seconds = -5
   file.exercises[2].measure = 'altro'; file.exercises[2].equipment = 'altro'
-  const plan = planImport(parse(file), [], 'sostituisci')
-  assert.equal(plan.scartati, 0)
+  const plan = planImport(parse(file), [], 'replace')
+  assert.equal(plan.dropped, 0)
   const w = plan.put.find((p) => p.kind === 'workout')!.data as { plan: Record<string, any>[] }
   const [a, b] = w.plan[0].rows
   assert.deepEqual([a.repsMax, b.type, b.seconds, b.distance], [1000, 'normal', 86400, 0])
@@ -369,11 +369,11 @@ test('backup: importare in «unisci» non toglie i campi nuovi all\'esercizio ch
   const { s, done } = store()
   try {
     const uid = s.upsertUser('sub-p3', 's@b.it', 's', 'S').id
-    s.applyPlan(uid, planImport(parse(phase0()), [], 'sostituisci'))
+    s.applyPlan(uid, planImport(parse(phase0()), [], 'replace'))
     const old = sample()
     old.exercises[0].uuid = U(1); old.exercises[0].name = 'Corsa'
     old.workouts = []
-    s.applyPlan(uid, planImport(parse(old), s.live(uid), 'unisci'))
+    s.applyPlan(uid, planImport(parse(old), s.live(uid), 'merge'))
     assert.equal((s.live(uid).find((d) => d.uuid === U(1))!.data as { measure?: string }).measure, 'distanceDuration')
   } finally { done() }
 })
@@ -385,7 +385,7 @@ test('allenamento con foto e visibilità: esporta e reimporta, un file vecchio r
     const J = (n: number) => Buffer.from([0xff, 0xd8, 0xff, 0xdb, n, 2, 3, 4]).toString('base64')
     const file = sample()
     file.workouts[0] = { ...file.workouts[0], photos: [J(5), J(6), J(5), 'non-un-jpeg'], visibility: 'friends' }
-    const plan = planImport(parse(file), [], 'sostituisci')
+    const plan = planImport(parse(file), [], 'replace')
     const w = plan.put.find((p) => p.kind === 'workout')!.data as { photos: string[]; visibility: string }
     assert.equal(w.photos.length, 2, 'doppioni e file non JPEG scartati')
     assert.equal(w.visibility, 'friends')
@@ -396,11 +396,11 @@ test('allenamento con foto e visibilità: esporta e reimporta, un file vecchio r
     assert.deepEqual(out.workouts[0].photos?.slice().sort(), [J(5), J(6)].sort(), 'le foto dell\'allenamento sopravvivono alla pulizia')
     assert.equal(out.workouts[0].visibility, 'friends')
     // un file senza i campi nuovi: niente foto, niente visibilità
-    const old = planImport(parse(sample()), [], 'sostituisci').put.find((p) => p.kind === 'workout')!.data as Record<string, unknown>
+    const old = planImport(parse(sample()), [], 'replace').put.find((p) => p.kind === 'workout')!.data as Record<string, unknown>
     assert.ok(!('photos' in old) && !('visibility' in old))
     // un valore di visibilità sconosciuto vale «solo tu»
     const odd = sample(); odd.workouts[0] = { ...odd.workouts[0], visibility: 'tutti' }
-    assert.ok(!('visibility' in (planImport(parse(odd), [], 'sostituisci').put.find((p) => p.kind === 'workout')!.data as object)))
+    assert.ok(!('visibility' in (planImport(parse(odd), [], 'replace').put.find((p) => p.kind === 'workout')!.data as object)))
     // cancellato l'allenamento, le sue foto vanno via
     s.applyPlan(uid, { photos: new Map(), put: [], del: [{ kind: 'workout', uuid: U(10) }] }, old3)
     assert.equal(s.sweepPhotos() >= 2, true)

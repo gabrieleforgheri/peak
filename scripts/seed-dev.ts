@@ -84,7 +84,7 @@ function seed(sub: string, username: string, name: string, scale: number, days: 
     bicepsL: Math.round((34 + week * 0.1) * scale * 10) / 10, bicepsR: Math.round((34.5 + week * 0.1) * scale * 10) / 10,
   })
   const r = store.push(user.id, docs)
-  if (r.scartati.length) console.warn(`${username}: scartati`, r.scartati)
+  if (r.dropped.length) console.warn(`${username}: scartati`, r.dropped)
   return user
 }
 

@@ -98,7 +98,7 @@ test('scheda, client vecchio che cambia l\'obiettivo: le serie previste cadono, 
   }
 })
 
-test('scheda, client vecchio che riordina o toglie righe: i campi seguono l\'esercizio, non la posizione', () => {
+test('scheda, client vecchio che riordina o toglie rows: i campi seguono l\'esercizio, non la posizione', () => {
   const a = plus(1), b = { ...plus(2), note: 'due', superset: 5, rest: 30 }, c = plus(3)
   send([doc('template', U(44), { name: 'A', items: [a, b, c], createdAt: ex.createdAt }, T0)], 2)
   send([doc('template', U(44), { name: 'A', items: [item(3), item(1), item(2)], createdAt: ex.createdAt }, T0 + 1)])
@@ -167,7 +167,7 @@ test('una serie viva sopra una cancellazione con m più nuova: vince, e un secon
   const cursore = store.rev
   assert.equal(stored('set', U(60)).deleted, true)
   const r = send([doc('set', U(60), { ...set, reps: 12, seconds: 30 }, T0 + 200)], 2)
-  assert.deepEqual([r.rifiutati.length, r.scartati.length], [0, 0])
+  assert.deepEqual([r.rejected.length, r.dropped.length], [0, 0])
   const second = store.pull(uid, cursore).docs.filter((d) => d.uuid === U(60))
   assert.equal(second.length, 1)
   assert.equal(second[0].deleted, false)
@@ -175,7 +175,7 @@ test('una serie viva sopra una cancellazione con m più nuova: vince, e un secon
   // la stessa serie ricreata con una m più vecchia della cancellazione perde
   send([doc('set', U(60), null, T0 + 300, true)], 2)
   const late = send([doc('set', U(60), set, T0 + 250)], 2)
-  assert.equal(late.rifiutati.length, 1)
+  assert.equal(late.rejected.length, 1)
   assert.equal(stored('set', U(60)).deleted, true)
 })
 
@@ -187,8 +187,8 @@ test('live: i documenti vivi portano i campi nuovi', () => {
 test('riepilogo yG: la durata dell\'ultimo allenamento toglie le pause', () => {
   const live = (kind: string, uuid: string, data: object) => ({ kind, uuid, data }) as never
   const w = { date: '2026-10-01T10:00:00Z', endedAt: '2026-10-01T11:00:00Z', note: '', name: 'A', focus: '', template: '', plan: [] }
-  assert.equal(summarize([live('workout', U(82), w)], Date.parse('2026-10-02T10:00:00Z')).ultimo!.durataSec, 3600)
-  assert.equal(summarize([live('workout', U(82), { ...w, paused: 600 })], Date.parse('2026-10-02T10:00:00Z')).ultimo!.durataSec, 3000)
+  assert.equal(summarize([live('workout', U(82), w)], Date.parse('2026-10-02T10:00:00Z')).lastWorkout!.durationSec, 3600)
+  assert.equal(summarize([live('workout', U(82), { ...w, paused: 600 })], Date.parse('2026-10-02T10:00:00Z')).lastWorkout!.durationSec, 3000)
 })
 
 test('riepilogo yG: i record seguono il tipo di misura dell\'esercizio', () => {
@@ -200,7 +200,7 @@ test('riepilogo yG: i record seguono il tipo di misura dell\'esercizio', () => {
     ...[30, 60, 45].map((sec, i) => live('set', U(90 + i), { workout: U(81), exercise: U(80), weight: 0, reps: 0, rpe: null, isWarmup: false, order: i, createdAt: new Date(t + i * 60_000).toISOString().replace('.000Z', 'Z'), noRecord: false, singleArm: false, seconds: sec })),
   ]
   const s = summarize(docs, t + 3600_000)
-  assert.equal(s.trentaGiorni.record, 2, '30 s e 60 s sono record, 45 s no')
+  assert.equal(s.last30Days.records, 2, '30 s e 60 s sono record, 45 s no')
 })
 
 test('formato per campo: l\'iPhone (2) non cancella i campi del 3, il web (3) sì, e senza formato valgono le regole di prima', () => {
@@ -229,11 +229,11 @@ test('formato per campo: l\'iPhone (2) non cancella i campi del 3, il web (3) s�
   assert.equal(stored('workout', U(141)).data!.visibility, 'friends')
 })
 
-test('tipi per formato: una misura arriva (pull e rifiutati) solo a chi ha formato >= 2', () => {
+test('tipi per format: una misura arriva (pull e rifiutati) solo a chi ha formato >= 2', () => {
   const meas = { date: '2026-01-01T00:00:00Z', waist: 80 }
   send([doc('measurement', U(110), meas, T0 + 100)], 2)
   const has = (formato?: unknown) => store.pull(uid, 0, formato).docs.some((d) => d.kind === 'measurement')
   assert.deepEqual([has(), has(1), has('2'), has(2), has(3)], [false, false, false, true, true])
-  assert.equal(send([doc('measurement', U(110), meas, T0)], 2).rifiutati.length, 1)
-  assert.equal(send([doc('measurement', U(110), meas, T0)], 1).rifiutati.length, 0, 'il client che non lo conosce non lo riceve nemmeno nel rifiutato')
+  assert.equal(send([doc('measurement', U(110), meas, T0)], 2).rejected.length, 1)
+  assert.equal(send([doc('measurement', U(110), meas, T0)], 1).rejected.length, 0, 'il client che non lo conosce non lo riceve nemmeno nel rifiutato')
 })

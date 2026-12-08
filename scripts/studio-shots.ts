@@ -93,7 +93,7 @@ function seed(sub: string, username: string, name: string, scale: number, days: 
   }
   for (let week = 0; week <= 8; week++) put('bodyweight', uuid(), { date: iso(monday - (8 - week) * 7 * DAY + 7.5 * 3600_000), weight: Math.round((72.4 - week * 0.35) * scale * 10) / 10, fromHealth: false })
   const r = store.push(user.id, docs)
-  if (r.scartati.length) throw new Error(`${username}: ${JSON.stringify(r.scartati.slice(0, 3))}`)
+  if (r.dropped.length) throw new Error(`${username}: ${JSON.stringify(r.dropped.slice(0, 3))}`)
   return user
 }
 

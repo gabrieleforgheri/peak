@@ -10,7 +10,7 @@ struct FriendPerson: Identifiable, Hashable {
 }
 
 enum FriendState: String {
-    case none = "nessuno", friends = "amici", sent = "inviata", received = "ricevuta"
+    case none, friends, sent, received
 }
 
 struct FriendLists {
@@ -94,48 +94,48 @@ extension PeakAPI {
     private func jsonBody(_ o: [String: Any]) -> Data { (try? JSONSerialization.data(withJSONObject: o)) ?? Data() }
 
     func friends() async throws -> FriendLists {
-        let o = try dict(await send("api/amici"))
+        let o = try dict(await send("api/friends"))
         func list(_ key: String) -> [FriendPerson] { (o[key] as? [[String: Any]] ?? []).compactMap(person) }
-        return FriendLists(friends: list("amici"), received: list("ricevute"), sent: list("inviate"))
+        return FriendLists(friends: list("friends"), received: list("received"), sent: list("sent"))
     }
 
     func searchUsers(_ query: String) async throws -> [(FriendPerson, FriendState)] {
-        let o = try dict(await send("api/amici/cerca", query: [URLQueryItem(name: "q", value: query)]))
-        return (o["utenti"] as? [[String: Any]] ?? []).compactMap { u in
-            person(u).map { ($0, FriendState(rawValue: u["stato"] as? String ?? "") ?? .none) }
+        let o = try dict(await send("api/friends/search", query: [URLQueryItem(name: "q", value: query)]))
+        return (o["users"] as? [[String: Any]] ?? []).compactMap { u in
+            person(u).map { ($0, FriendState(rawValue: u["status"] as? String ?? "") ?? .none) }
         }
     }
 
     func requestFriend(_ id: Int) async throws -> FriendState {
-        let o = try dict(await send("api/amici", method: "POST", body: jsonBody(["id": id])))
-        return FriendState(rawValue: o["stato"] as? String ?? "") ?? .none
+        let o = try dict(await send("api/friends", method: "POST", body: jsonBody(["id": id])))
+        return FriendState(rawValue: o["status"] as? String ?? "") ?? .none
     }
 
-    func acceptFriend(_ id: Int) async throws { _ = try await send("api/amici/\(id)/accetta", method: "POST", body: Data()) }
-    func removeFriend(_ id: Int) async throws { _ = try await send("api/amici/\(id)", method: "DELETE") }
+    func acceptFriend(_ id: Int) async throws { _ = try await send("api/friends/\(id)/accept", method: "POST", body: Data()) }
+    func removeFriend(_ id: Int) async throws { _ = try await send("api/friends/\(id)", method: "DELETE") }
 
     /// L'autore di Peak e il vostro stato di amicizia, per la lettera di benvenuto (11.7); `nil` se il server non ne ha uno.
     func author() async throws -> (FriendPerson, FriendState)? {
-        let o = try dict(await send("api/autore"))
-        guard let a = o["autore"] as? [String: Any], let p = person(a) else { return nil }
-        return (p, FriendState(rawValue: a["stato"] as? String ?? "") ?? .none)
+        let o = try dict(await send("api/author"))
+        guard let a = o["author"] as? [String: Any], let p = person(a) else { return nil }
+        return (p, FriendState(rawValue: a["status"] as? String ?? "") ?? .none)
     }
 
     /// Un invito monouso: il codice in chiaro sta solo in questa risposta.
     func createInvite() async throws -> String {
-        let o = try dict(await send("api/inviti", method: "POST", body: Data()))
-        guard let code = o["codice"] as? String else { throw PeakAPIError.invalidAnswer }
+        let o = try dict(await send("api/invites", method: "POST", body: Data()))
+        guard let code = o["code"] as? String else { throw PeakAPIError.invalidAnswer }
         return code
     }
 
-    static func inviteLink(_ code: String) -> URL { base.appendingPathComponent("invito/\(code)") }
+    static func inviteLink(_ code: String) -> URL { base.appendingPathComponent("invite/\(code)") }
 
     func league() async throws -> [LeagueRow] {
-        let o = try dict(await send("api/lega"))
-        return (o["righe"] as? [[String: Any]] ?? []).compactMap { r in
+        let o = try dict(await send("api/league"))
+        return (o["rows"] as? [[String: Any]] ?? []).compactMap { r in
             guard let id = (r["id"] as? NSNumber)?.intValue, let username = r["username"] as? String else { return nil }
             return LeagueRow(
-                id: id, username: username, isMe: r["tu"] as? Bool ?? false,
+                id: id, username: username, isMe: r["you"] as? Bool ?? false,
                 volume30: (r["volume30"] as? NSNumber)?.doubleValue ?? 0, sessions30: (r["sessions30"] as? NSNumber)?.intValue ?? 0,
                 streak: (r["streak"] as? NSNumber)?.intValue ?? 0, last: ms(r["last"])
             )
@@ -143,30 +143,30 @@ extension PeakAPI {
     }
 
     func board(catalog: String) async throws -> [BoardRow] {
-        let o = try dict(await send("api/classifica/\(catalog)"))
-        return (o["righe"] as? [[String: Any]] ?? []).compactMap { r in
+        let o = try dict(await send("api/leaderboard/\(catalog)"))
+        return (o["rows"] as? [[String: Any]] ?? []).compactMap { r in
             guard let id = (r["id"] as? NSNumber)?.intValue, let username = r["username"] as? String else { return nil }
             return BoardRow(
-                id: id, username: username, isMe: r["tu"] as? Bool ?? false, oneRm: (r["oneRm"] as? NSNumber)?.doubleValue ?? 0,
+                id: id, username: username, isMe: r["you"] as? Bool ?? false, oneRm: (r["oneRm"] as? NSNumber)?.doubleValue ?? 0,
                 weight: (r["weight"] as? NSNumber)?.doubleValue ?? 0, reps: (r["reps"] as? NSNumber)?.intValue ?? 0
             )
         }
     }
 
     func news() async throws -> [NewsEvent] {
-        let o = try dict(await send("api/novita"))
-        return (o["eventi"] as? [[String: Any]] ?? []).compactMap { e in
+        let o = try dict(await send("api/news"))
+        return (o["events"] as? [[String: Any]] ?? []).compactMap { e in
             guard let id = (e["id"] as? NSNumber)?.intValue, let username = e["username"] as? String, let date = ms(e["date"]) else { return nil }
             return NewsEvent(
                 friendID: id, username: username, catalog: e["catalog"] as? String ?? "", name: e["name"] as? String ?? "",
                 weight: (e["weight"] as? NSNumber)?.doubleValue ?? 0, reps: (e["reps"] as? NSNumber)?.intValue ?? 0, date: date,
-                passedYou: e["sorpasso"] as? Bool ?? false
+                passedYou: e["overtook"] as? Bool ?? false
             )
         }
     }
 
     func profile(_ id: Int) async throws -> FriendProfileData {
-        let o = try dict(await send("api/amici/\(id)"))
+        let o = try dict(await send("api/friends/\(id)"))
         guard let p = person(o) else { throw PeakAPIError.invalidAnswer }
         let maxes = (o["maxes"] as? [[String: Any]] ?? []).compactMap { m -> SharedMax? in
             guard let date = ms(m["date"]) else { return nil }

@@ -4,7 +4,7 @@
 Client web di Peak: PWA Svelte 5 + Vite che funziona offline e si sincronizza con l'app iPhone tramite il server Node in `server/`. Lo stato vive in IndexedDB; il server conserva i documenti e li smista tra i dispositivi (`/api/sync`). Accesso con l'account yG (`/auth/login`); la pagina `/` è servita dal server solo con sessione valida.
 
 ## Interface
-- `index.html`: pagina dell'app; `sw.js`: modello del service worker (guscio in cache, foto `/api/foto/` in cache perpetua, Web Push per il recupero). Vite sostituisce `__SHELL__` e `__VERSION__` a ogni build (plugin `peak-sw` in `vite.config.ts`).
+- `index.html`: pagina dell'app; `sw.js`: modello del service worker (guscio in cache, foto `/api/photos/` in cache perpetua, Web Push per il recupero). Vite sostituisce `__SHELL__` e `__VERSION__` a ogni build (plugin `peak-sw` in `vite.config.ts`).
 - `vite.config.ts`: alias, proxy di sviluppo, target `safari16`, uscita in `dist/`, costante `__APP_VERSION__` letta da `package.json`.
 - `svelte.config.js`: silenzia `state_referenced_locally`. `tsconfig.json`: strict, `paths` per `@common/*`.
 - `package.json` (`peak-web`): script `dev`, `build`, `check`. La versione va tenuta uguale a `MARKETING_VERSION` di `project.yml`.

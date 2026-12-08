@@ -82,7 +82,7 @@ export interface FeedItem {
   sets: number; volume: number
   /** I primi tre esercizi nell'ordine in cui si sono fatti, e quanti altri ce ne sono. */
   exercises: { catalog: string; name: string }[]; more: number
-  /** Gli sha256 delle foto (fino a 3): si leggono da `GET /api/amici/<id>/allenamenti/<uuid>/foto/<sha>`. */
+  /** Gli sha256 delle foto (fino a 3): si leggono da `GET /api/friends/<id>/workouts/<uuid>/photos/<sha>`. */
   photos: string[]
   /** I mi piace (solo di chi e' amico del proprietario) e il numero di commenti. */
   likes: { n: number; me: boolean }; commentCount: number
@@ -116,7 +116,7 @@ export function feedItem(owner: Person, uuid: string, w: WorkoutDoc, sets: LiveD
 
 /**
  * Una pagina di allenamenti visibili dei `owners` (già verificati come amici di chi chiede: tocca a chi chiama), dal più recente.
- * `prossimo` è il cursore per la pagina dopo, o null se non ce n'è.
+ * `next` è il cursore per la pagina dopo, o null se non ce n'è.
  */
 export function feedPage(store: Store, viewer: number, owners: Person[], cursor: Cursor | null): { items: FeedItem[]; next: string | null } {
   const rows = owners.flatMap((o) => store.workoutsOf(o.id, FEED_PAGE + 1, cursor ?? undefined).map((r) => ({ o, ...r })))

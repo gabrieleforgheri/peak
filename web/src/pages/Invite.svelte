@@ -12,9 +12,9 @@
 	onMount(async () => {
 		const r = await useInvite(code)
 		if (r) {
-			friend = r.amico; phase = 'ok'; void loadFriends()
+			friend = r.friend; phase = 'ok'; void loadFriends()
 			// il codice è consumato: ricaricando si apre il profilo, non «invito non valido»
-			history.replaceState(null, '', `/#/amici/${r.amico.id}`)
+			history.replaceState(null, '', `/#/amici/${r.friend.id}`)
 		} else phase = 'bad'
 	})
 </script>

@@ -100,7 +100,7 @@
 		const r = await createInvite()
 		inviting = false
 		if (!r) return void toast(t('Serve la connessione.'))
-		invite = inviteLink(r.codice)
+		invite = inviteLink(r.code)
 		try { await navigator.share({ title: 'Peak', text: t('Aggiungimi su Peak:'), url: invite }) } catch (e) {
 			if ((e as Error).name !== 'AbortError') { try { await navigator.clipboard.writeText(invite); toast(t('Link copiato.')) } catch { /* resta scritto qui sotto */ } }
 		}

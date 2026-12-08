@@ -21,7 +21,7 @@ test('due store sullo stesso file, scritture e letture alternate: nessuna rev do
   for (let i = 0; i < 60; i++) {
     const w = i % 2 ? a : b
     const out = w.push(u, [doc('a', i), doc('b', i)])
-    assert.equal(out.scartati.length, 0)
+    assert.equal(out.dropped.length, 0)
     assert.equal(out.rev, a.rev, 'la rev dopo il push è quella del database, uguale per entrambi')
     // un client che legge dall'altro store con il suo cursore
     const r = (i % 3 ? b : a).pull(u, cursor)
@@ -50,7 +50,7 @@ test('un secondo processo scrive mentre questo legge: nessuna rev doppia, nessun
   const seen = new Set<string>()
   const pull = () => { const r = store.pull(u, cursor); for (const d of r.docs) seen.add(d.uuid); cursor = r.rev }
   while (!finished || mine < 150) {
-    if (mine < 150) { assert.equal(store.push(u, [doc('d', mine)]).scartati.length, 0); mine++ }
+    if (mine < 150) { assert.equal(store.push(u, [doc('d', mine)]).dropped.length, 0); mine++ }
     else await new Promise((r) => setTimeout(r, 5))
     pull()
   }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cleanItems, EQUIPMENT, FIELD_FORMATO, FORMATO, KIND_FORMATO, KINDS, kindsNewerThan, LENGTH_FIELDS, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
+import { cleanItems, EQUIPMENT, FIELD_FORMAT, FORMAT, KIND_FORMAT, KINDS, kindsNewerThan, LENGTH_FIELDS, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const item = { exercise: U(1), sets: 4, repsMin: 8, repsMax: 10, weight: 60 }
@@ -309,7 +309,7 @@ test('impostazioni: visibilità di base e amici silenziati', () => {
   for (const bad of ['ben', [1], [''], ['x'.repeat(65)], Array.from({ length: 501 }, (_, i) => `u${i}`)]) assert.deepEqual(parseDoc('setting', 'mutedFriends', { value: bad }), { error: 'value' })
 })
 
-// Il formato per campo (FIELD_FORMATO): legge i campi che parseDoc, cleanItems e cleanRows leggono dal documento (`o.nome`) e li
+// Il formato per campo (FIELD_FORMAT): legge i campi che parseDoc, cleanItems e cleanRows leggono dal documento (`o.nome`) e li
 // confronta con la tabella. I campi obbligatori sono elencati qui; ogni altro e' opzionale e DEVE stare nella tabella.
 const REQUIRED: Record<string, string[]> = {
   setting: ['value'],
@@ -325,7 +325,7 @@ const REQUIRED: Record<string, string[]> = {
   row: ['id', 'type', 'weight', 'repsMin', 'repsMax'],
 }
 
-test('formato per campo: ogni campo opzionale che parseDoc legge ha la sua voce in FIELD_FORMATO', () => {
+test('formato per campo: ogni campo opzionale che parseDoc legge ha la sua voce in FIELD_FORMAT', () => {
   const src = readFileSync(new URL('./docs.ts', import.meta.url), 'utf8')
   const body = (name: string) => src.match(new RegExp(`function ${name}\\([\\s\\S]*?\\n}\\n`))![0]
   const read = (text: string) => new Set([...text.matchAll(/\bo\.(\w+)/g)].map((m) => m[1]))
@@ -335,20 +335,20 @@ test('formato per campo: ogni campo opzionale che parseDoc legge ha la sua voce 
   for (const c of cases) found[c.slice(0, c.indexOf("'"))] = read(c)
   assert.deepEqual(Object.keys(found).sort(), Object.keys(REQUIRED).sort(), 'un tipo nuovo: aggiungilo anche a REQUIRED in questo test')
   for (const [kind, fields] of Object.entries(found)) {
-    const table = FIELD_FORMATO[kind as keyof typeof FIELD_FORMATO] ?? {}
+    const table = FIELD_FORMAT[kind as keyof typeof FIELD_FORMAT] ?? {}
     const optional = [...fields].filter((f) => !REQUIRED[kind].includes(f))
     // i campi di `measurement` che non si leggono come `o.nome` (le lunghezze) sono controllati sotto
-    for (const f of optional) assert.ok(f in table, `"${kind}.${f}" e' opzionale ma manca in FIELD_FORMATO (common/docs.ts): aggiungilo col numero di formato SUCCESSIVO a FORMATO, alza FORMATO nel web e l'iPhone solo quando SyncDocs lo gestisce`)
-    for (const f of Object.keys(table)) assert.ok(fields.has(f) || kind === 'measurement', `FIELD_FORMATO.${kind}.${f} non e' piu' letto da parseDoc: toglilo`)
+    for (const f of optional) assert.ok(f in table, `"${kind}.${f}" e' opzionale ma manca in FIELD_FORMAT (common/docs.ts): aggiungilo col numero di formato SUCCESSIVO a FORMAT, alza FORMAT nel web e l'iPhone solo quando SyncDocs lo gestisce`)
+    for (const f of Object.keys(table)) assert.ok(fields.has(f) || kind === 'measurement', `FIELD_FORMAT.${kind}.${f} non e' piu' letto da parseDoc: toglilo`)
     for (const f of REQUIRED[kind]) assert.ok(fields.has(f), `REQUIRED.${kind}.${f} non e' letto da parseDoc: aggiorna questo test`)
   }
-  for (const f of LENGTH_FIELDS) assert.equal(FIELD_FORMATO.measurement![f], 2, f)
-  const all = [...Object.values(FIELD_FORMATO), KIND_FORMATO].flatMap((t) => Object.values(t!))
-  assert.ok(Math.max(...all) <= FORMATO, 'un campo nasce in un formato piu\' nuovo di FORMATO')
-  assert.ok(all.includes(FORMATO), 'FORMATO non ha nessun campo: e\' salito per niente?')
-  for (const kind of Object.keys(KIND_FORMATO)) assert.ok((KINDS as readonly string[]).includes(kind), kind)
+  for (const f of LENGTH_FIELDS) assert.equal(FIELD_FORMAT.measurement![f], 2, f)
+  const all = [...Object.values(FIELD_FORMAT), KIND_FORMAT].flatMap((t) => Object.values(t!))
+  assert.ok(Math.max(...all) <= FORMAT, 'un campo nasce in un formato piu\' nuovo di FORMAT')
+  assert.ok(all.includes(FORMAT), 'FORMAT non ha nessun campo: e\' salito per niente?')
+  for (const kind of Object.keys(KIND_FORMAT)) assert.ok((KINDS as readonly string[]).includes(kind), kind)
 })
 
 test('formato per campo: quali tipi un client non conosce', () => {
-  assert.deepEqual([kindsNewerThan(0), kindsNewerThan(1), kindsNewerThan(2), kindsNewerThan(FORMATO)], [['measurement'], ['measurement'], [], []])
+  assert.deepEqual([kindsNewerThan(0), kindsNewerThan(1), kindsNewerThan(2), kindsNewerThan(FORMAT)], [['measurement'], ['measurement'], [], []])
 })

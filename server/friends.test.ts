@@ -9,7 +9,7 @@ import type { AddressInfo } from 'node:net'
 import { createHash } from 'node:crypto'
 import { createApp } from './index.ts'
 import type { WireDoc } from './store.ts'
-import { FORMATO } from '../common/docs.ts'
+import { FORMAT } from '../common/docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const iso = (ms: number) => new Date(Math.floor(ms / 1000) * 1000).toISOString().replace('.000Z', 'Z')
@@ -19,7 +19,7 @@ const NOW = Date.now()
 let dir: string, base: string
 /** Gli endpoint a cui il server ha mandato un push. */
 const sent: string[] = []
-const SOCIAL = { delay: 30, cooldown: 150 }
+const SOCIAL = { delay: 250, cooldown: 600 }
 const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms))
 let app: ReturnType<typeof createApp>
 
@@ -51,8 +51,8 @@ let mCounter = 0
 /** Scrive documenti dell'utente direttamente (stessa strada di `POST /api/sync`: parseDoc compreso). */
 function put(who: Who, docs: { kind: string; uuid: string; data: unknown; deleted?: boolean }[]) {
   const wire = docs.map((d) => ({ kind: d.kind, uuid: d.uuid, data: d.data, m: NOW + ++mCounter, deleted: d.deleted ?? false }) as WireDoc)
-  const out = app.store.push(who.user.id, wire, NOW + 10_000, FORMATO)
-  assert.deepEqual(out.scartati, [], JSON.stringify(out.scartati))
+  const out = app.store.push(who.user.id, wire, NOW + 10_000, FORMAT)
+  assert.deepEqual(out.dropped, [], JSON.stringify(out.dropped))
 }
 const exercise = (extra: object = {}) => ({ name: 'Panca', muscleGroup: 'petto', notes: '', incrementStep: 2.5, sortIndex: 0, isArchived: false, createdAt: iso(NOW - 90 * DAY), catalog: 'bench-press-barbell', ...extra })
 /** Un allenamento finito `daysAgo` giorni fa con una serie di lavoro per ogni esercizio dato. */
@@ -76,9 +76,9 @@ test('feed: solo allenamenti visibili, finiti e vivi, dal più recente; i privat
   put(ann, [{ kind: 'workout', uuid: U(14), data: null, deleted: true }])
 
   const feed = await json(`/api/feed`, ben.h)
-  assert.deepEqual(feed.allenamenti.map((w: any) => w.uuid), [U(11), U(10)])
-  assert.equal(feed.prossimo, null)
-  const w10 = feed.allenamenti[1]
+  assert.deepEqual(feed.workouts.map((w: any) => w.uuid), [U(11), U(10)])
+  assert.equal(feed.next, null)
+  const w10 = feed.workouts[1]
   assert.deepEqual(w10.owner, { id: ann.user.id, username: 'ann1', name: 'ANN1' })
   assert.equal(w10.note, 'bella seduta')
   assert.equal(w10.sets, 4, 'serie di lavoro dei soli esercizi visibili (il nascosto non conta)')
@@ -86,28 +86,28 @@ test('feed: solo allenamenti visibili, finiti e vivi, dal più recente; i privat
   assert.equal(w10.seconds, 3600)
   assert.deepEqual(w10.exercises.map((e: any) => e.name), ['Esercizio 1', 'Esercizio 2', 'Esercizio 3'], 'primi tre, senza il nascosto')
   assert.equal(w10.more, 1)
-  assert.ok(!('note' in feed.allenamenti[0]), 'senza descrizione, niente campo')
+  assert.ok(!('note' in feed.workouts[0]), 'senza descrizione, niente campo')
 
   // l'elenco di un solo amico: lo stesso
-  assert.deepEqual((await json(`/api/amici/${ann.user.id}/allenamenti`, ben.h)).allenamenti.map((w: any) => w.uuid), [U(11), U(10)])
+  assert.deepEqual((await json(`/api/friends/${ann.user.id}/workouts`, ben.h)).workouts.map((w: any) => w.uuid), [U(11), U(10)])
   // il proprietario non vede sé stesso nel feed, ma può leggere il proprio elenco
-  assert.deepEqual((await json(`/api/feed`, ann.h)).allenamenti, [])
-  assert.equal((await json(`/api/amici/${ann.user.id}/allenamenti`, ann.h)).allenamenti.length, 2)
+  assert.deepEqual((await json(`/api/feed`, ann.h)).workouts, [])
+  assert.equal((await json(`/api/friends/${ann.user.id}/workouts`, ann.h)).workouts.length, 2)
   // sconosciuto: feed vuoto, elenco 404
-  assert.deepEqual((await json(`/api/feed`, cat.h)).allenamenti, [])
-  assert.equal((await call(`/api/amici/${ann.user.id}/allenamenti`, cat.h)).status, 404)
-  assert.equal((await call(`/api/amici/99999/allenamenti`, cat.h)).status, 404, 'stessa risposta se l\'utente non esiste')
+  assert.deepEqual((await json(`/api/feed`, cat.h)).workouts, [])
+  assert.equal((await call(`/api/friends/${ann.user.id}/workouts`, cat.h)).status, 404)
+  assert.equal((await call(`/api/friends/99999/workouts`, cat.h)).status, 404, 'stessa risposta se l\'utente non esiste')
   // ex amico: sparisce subito
-  assert.equal((await json(`/api/feed`, dan.h)).allenamenti.length, 2)
+  assert.equal((await json(`/api/feed`, dan.h)).workouts.length, 2)
   app.store.removeFriend(ann.user.id, dan.user.id)
-  assert.deepEqual((await json(`/api/feed`, dan.h)).allenamenti, [])
-  assert.equal((await call(`/api/amici/${ann.user.id}/allenamenti`, dan.h)).status, 404)
+  assert.deepEqual((await json(`/api/feed`, dan.h)).workouts, [])
+  assert.equal((await call(`/api/friends/${ann.user.id}/workouts`, dan.h)).status, 404)
   // senza sessione
   assert.equal((await call(`/api/feed`, { 'sec-fetch-site': 'same-origin' })).status, 401)
-  assert.equal((await call(`/api/amici/${ann.user.id}/allenamenti`, {})).status, 401)
+  assert.equal((await call(`/api/friends/${ann.user.id}/workouts`, {})).status, 401)
   // cambia la visibilità: sparisce all'istante; un client vecchio non la ripristina
   workout(ann, 11, 1, [1])
-  assert.deepEqual((await json(`/api/feed`, ben.h)).allenamenti.map((w: any) => w.uuid), [U(10)])
+  assert.deepEqual((await json(`/api/feed`, ben.h)).workouts.map((w: any) => w.uuid), [U(10)])
 })
 
 test('feed: pagine fisse di 20 con cursore, nessun doppione né buco anche a pari data fra amici', async () => {
@@ -125,24 +125,24 @@ test('feed: pagine fisse di 20 con cursore, nessun doppione né buco anche a par
   let cursor: string | null = null
   let pages = 0
   do {
-    const page: any = await json(`/api/feed${cursor ? `?cursore=${cursor}` : ''}`, hub.h)
-    assert.ok(page.allenamenti.length <= 20)
-    if (page.prossimo) assert.equal(page.allenamenti.length, 20)
-    seen.push(...page.allenamenti.map((w: any) => `${w.owner.id}:${w.uuid}`))
-    cursor = page.prossimo
+    const page: any = await json(`/api/feed${cursor ? `?cursor=${cursor}` : ''}`, hub.h)
+    assert.ok(page.workouts.length <= 20)
+    if (page.next) assert.equal(page.workouts.length, 20)
+    seen.push(...page.workouts.map((w: any) => `${w.owner.id}:${w.uuid}`))
+    cursor = page.next
     pages++
   } while (cursor)
   assert.equal(pages, 3)
   assert.equal(seen.length, 60)
   assert.equal(new Set(seen).size, 60, 'nessun doppione')
   assert.deepEqual([...seen].sort(), [...ids].sort(), 'nessun buco')
-  const dates = (await json(`/api/feed`, hub.h)).allenamenti.map((w: any) => w.date)
+  const dates = (await json(`/api/feed`, hub.h)).workouts.map((w: any) => w.date)
   assert.deepEqual(dates, [...dates].sort().reverse(), 'dal più recente')
-  assert.equal((await call(`/api/feed?cursore=non-valido`, hub.h)).status, 400)
+  assert.equal((await call(`/api/feed?cursor=non-valido`, hub.h)).status, 400)
   // lo stesso con un solo amico
-  const own = await json(`/api/amici/${a.user.id}/allenamenti`, hub.h)
-  assert.equal(own.allenamenti.length, 20)
-  assert.ok(own.prossimo)
+  const own = await json(`/api/friends/${a.user.id}/workouts`, hub.h)
+  assert.equal(own.workouts.length, 20)
+  assert.ok(own.next)
 })
 
 // ---- il mondo completo: un utente con TUTTO compilato, per provare che non esce nulla di troppo -----------------------
@@ -204,7 +204,7 @@ const assertClean = (what: string, body: unknown) => {
 
 test('dettaglio: serie, record, muscoli e come copiarlo; mai note, rpe, orari, recuperi, nascosti', async () => {
   const w = world()
-  const res = await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(200)}`, w.ben.h)
+  const res = await call(`/api/friends/${w.ann.user.id}/workouts/${U(200)}`, w.ben.h)
   assert.equal(res.status, 200)
   const d = await res.json() as any
   assertClean('dettaglio', d)
@@ -229,8 +229,8 @@ test('dettaglio: serie, record, muscoli e come copiarlo; mai note, rpe, orari, r
     { catalog: '', name: 'Mio attrezzo', group: 'petto', measure: 'reps', muscles: ['chest', 'triceps'], sets: 1, repsMin: 15, repsMax: 15 },
   ] })
   // il proprietario lo legge anche lui; l'altro allenamento visibile pure
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(200)}`, w.ann.h)).status, 200)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(202)}`, w.ben.h)).status, 200)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/workouts/${U(200)}`, w.ann.h)).status, 200)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/workouts/${U(202)}`, w.ben.h)).status, 200)
 })
 
 test('dettaglio: sconosciuto, ex amico, senza sessione, privato, inesistente, cancellato: la stessa 404', async () => {
@@ -240,28 +240,28 @@ test('dettaglio: sconosciuto, ex amico, senza sessione, privato, inesistente, ca
     const r = await call(path, h)
     answers.set(label, `${r.status} ${await r.text()}`)
   }
-  const mine = `/api/amici/${w.ann.user.id}/allenamenti`
+  const mine = `/api/friends/${w.ann.user.id}/workouts`
   await ask('sconosciuto', `${mine}/${U(200)}`, w.cat.h)
   await ask('ex amico', `${mine}/${U(200)}`, w.dan.h)
   await ask('privato', `${mine}/${U(201)}`, w.ben.h)
   await ask('inesistente', `${mine}/${U(999)}`, w.ben.h)
   await ask('uuid rotto', `${mine}/non-un-uuid-non-un-uuid-non-un-uuid-1`, w.ben.h)
-  await ask('utente inesistente', `/api/amici/99999/allenamenti/${U(200)}`, w.ben.h)
+  await ask('utente inesistente', `/api/friends/99999/workouts/${U(200)}`, w.ben.h)
   // cancellato
   put(w.ann, [{ kind: 'workout', uuid: U(203), data: { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 1000), note: '', name: 'x', focus: '', visibility: 'friends' } }])
   assert.equal((await call(`${mine}/${U(203)}`, w.ben.h)).status, 200)
   put(w.ann, [{ kind: 'workout', uuid: U(203), data: null, deleted: true }])
   await ask('cancellato', `${mine}/${U(203)}`, w.ben.h)
-  assert.deepEqual([...new Set(answers.values())], ['404 {"error":"non trovato"}'], JSON.stringify([...answers]))
+  assert.deepEqual([...new Set(answers.values())], ['404 {"error":"not found"}'], JSON.stringify([...answers]))
   assert.equal((await call(`${mine}/${U(200)}`, { 'sec-fetch-site': 'same-origin' })).status, 401)
   assert.equal((await call(`${mine}/${U(200)}`, {})).status, 401)
   // la foto di un allenamento privato non esce
-  assert.equal((await call(`${mine}/${U(201)}/foto/${w.P2}`, w.ben.h)).status, 404)
+  assert.equal((await call(`${mine}/${U(201)}/photos/${w.P2}`, w.ben.h)).status, 404)
 })
 
 test('foto dell\'allenamento: solo agli amici e solo se è una delle sue; mai quelle dei progressi o degli esercizi', async () => {
   const w = world()
-  const mine = `/api/amici/${w.ann.user.id}/allenamenti/${U(200)}/foto`
+  const mine = `/api/friends/${w.ann.user.id}/workouts/${U(200)}/photos`
   const ok = await call(`${mine}/${w.P1}`, w.ben.h)
   assert.equal(ok.status, 200)
   assert.equal(ok.headers.get('content-type'), 'image/jpeg')
@@ -271,18 +271,18 @@ test('foto dell\'allenamento: solo agli amici e solo se è una delle sue; mai qu
   assert.equal((await call(`${mine}/${w.PROG}`, w.ben.h)).status, 404, 'foto dei progressi: mai')
   assert.equal((await call(`${mine}/${w.EXP}`, w.ben.h)).status, 404, 'foto di un esercizio: no')
   assert.equal((await call(`${mine}/${sha('e')}`, w.ben.h)).status, 404)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(202)}/foto/${w.P1}`, w.ben.h)).status, 404, 'una foto di un altro allenamento')
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/workouts/${U(202)}/photos/${w.P1}`, w.ben.h)).status, 404, 'una foto di un altro allenamento')
   // l'amico non può più leggerla se l'allenamento torna privato
   const wk = { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 1000), note: '', name: 'tmp', focus: '', photos: [w.P1] }
   put(w.ann, [{ kind: 'workout', uuid: U(204), data: { ...wk, visibility: 'friends' } }])
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(204)}/foto/${w.P1}`, w.ben.h)).status, 200)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/workouts/${U(204)}/photos/${w.P1}`, w.ben.h)).status, 200)
   put(w.ann, [{ kind: 'workout', uuid: U(204), data: wk }])
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/allenamenti/${U(204)}/foto/${w.P1}`, w.ben.h)).status, 404)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/workouts/${U(204)}/photos/${w.P1}`, w.ben.h)).status, 404)
 })
 
 test('profilo: numeri dei soli allenamenti visibili, grafico a 12 settimane; vecchi e privati non entrano', async () => {
   const w = world()
-  const r = await call(`/api/amici/${w.ann.user.id}/profilo`, w.ben.h)
+  const r = await call(`/api/friends/${w.ann.user.id}/profile`, w.ben.h)
   assert.equal(r.status, 200)
   const p = await r.json() as any
   assertClean('profilo', p)
@@ -297,11 +297,11 @@ test('profilo: numeri dei soli allenamenti visibili, grafico a 12 settimane; vec
   assert.equal(p.muted, false)
   // silenziare un amico (impostazione dell'utente che chiede) si vede nel suo profilo
   put(w.eve, [{ kind: 'setting', uuid: 'mutedFriends', data: { value: ['WANN'] } }])
-  assert.equal((await json(`/api/amici/${w.ann.user.id}/profilo`, w.eve.h)).muted, true, 'senza badare alle maiuscole')
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, w.ann.h)).status, 200, 'il proprio')
-  for (const [label, h] of [['sconosciuto', w.cat.h], ['ex amico', w.dan.h]] as const) assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, h)).status, 404, label)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/profilo`, {})).status, 401)
-  assert.equal((await call(`/api/amici/99999/profilo`, w.ben.h)).status, 404)
+  assert.equal((await json(`/api/friends/${w.ann.user.id}/profile`, w.eve.h)).muted, true, 'senza badare alle maiuscole')
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/profile`, w.ann.h)).status, 200, 'il proprio')
+  for (const [label, h] of [['sconosciuto', w.cat.h], ['ex amico', w.dan.h]] as const) assert.equal((await call(`/api/friends/${w.ann.user.id}/profile`, h)).status, 404, label)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/profile`, {})).status, 401)
+  assert.equal((await call(`/api/friends/99999/profile`, w.ben.h)).status, 404)
 })
 
 test('confronto: totali e radar dei due, esercizi in comune con 1RM e differenze; l\'amico solo sui suoi allenamenti visibili', async () => {
@@ -309,7 +309,7 @@ test('confronto: totali e radar dei due, esercizi in comune con 1RM e differenze
   // ben ha una panca (90 x 5) in un allenamento di ieri
   put(w.ben, [{ kind: 'exercise', uuid: U(1), data: exercise({ name: 'Bench di Ben' }) }])
   workout(w.ben, 700, 1, [1], {}, { weight: 90, reps: 5 })
-  const r = await call(`/api/amici/${w.ann.user.id}/confronto?periodo=30`, w.ben.h)
+  const r = await call(`/api/friends/${w.ann.user.id}/compare?period=30`, w.ben.h)
   assert.equal(r.status, 200)
   const c = await r.json() as any
   assertClean('confronto', c)
@@ -331,16 +331,16 @@ test('confronto: totali e radar dei due, esercizi in comune con 1RM e differenze
   assert.deepEqual([best(e.me).weight, best(e.friend).weight, e.delta.records.best], [90, 100, -10])
   assert.ok(!JSON.stringify(e).includes('"set"') && !JSON.stringify(e).includes('"workout"') && !JSON.stringify(e).includes('"date"'), 'niente uuid di serie o date')
   // il periodo: 7 giorni lascia fuori l'allenamento di venti giorni fa
-  const week = await json(`/api/amici/${w.ann.user.id}/confronto?periodo=7`, w.ben.h)
+  const week = await json(`/api/friends/${w.ann.user.id}/compare?period=7`, w.ben.h)
   assert.deepEqual([week.friend.workouts, Math.round(week.exercises[0].friend.oneRm)], [1, 120])
-  const all = await json(`/api/amici/${w.ann.user.id}/confronto?periodo=0`, w.ben.h)
+  const all = await json(`/api/friends/${w.ann.user.id}/compare?period=0`, w.ben.h)
   assert.equal(all.friend.workouts, 2)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto?periodo=5`, w.ben.h)).status, 400)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/compare?period=5`, w.ben.h)).status, 400)
   // chi non può guardare, o non ha il proprio: 404 / 401
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.cat.h)).status, 404)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.dan.h)).status, 404)
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, w.ann.h)).status, 404, 'con sé stessi no')
-  assert.equal((await call(`/api/amici/${w.ann.user.id}/confronto`, {})).status, 401)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/compare`, w.cat.h)).status, 404)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/compare`, w.dan.h)).status, 404)
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/compare`, w.ann.h)).status, 404, 'con sé stessi no')
+  assert.equal((await call(`/api/friends/${w.ann.user.id}/compare`, {})).status, 401)
 })
 
 test('classifica per periodo: serie del periodo, e il tocco sull\'allenamento del record solo se lo vedi', async () => {
@@ -350,54 +350,54 @@ test('classifica per periodo: serie del periodo, e il tocco sull\'allenamento de
   workout(cy, 800, 100, [1], { visibility: 'friends' }, { weight: 150, reps: 1 }) // vecchio e visibile: il migliore di sempre
   workout(cy, 801, 3, [1], { visibility: 'friends' }, { weight: 100, reps: 5 }) // recente e visibile
   workout(di, 810, 2, [1], { visibility: 'friends' }, { weight: 60, reps: 10 })
-  const board = async (h: Record<string, string>, q = '') => (await json(`/api/classifica/bench-press-barbell${q}`, h)).righe as any[]
+  const board = async (h: Record<string, string>, q = '') => (await json(`/api/leaderboard/bench-press-barbell${q}`, h)).rows as any[]
   let rows = await board(di.h)
   assert.deepEqual(rows.map((r) => [r.username, r.oneRm, r.workout]), [['cy', 150, U(800)], ['di', 80, U(810)]])
-  assert.deepEqual(Object.keys(rows[0]).sort(), ['date', 'id', 'name', 'oneRm', 'reps', 'tu', 'username', 'weight', 'workout'])
-  rows = await board(di.h, '?periodo=30')
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['date', 'id', 'name', 'oneRm', 'reps', 'username', 'weight', 'workout', 'you'])
+  rows = await board(di.h, '?period=30')
   assert.deepEqual(rows.map((r) => [r.username, r.weight, r.reps, r.workout]), [['cy', 100, 5, U(801)], ['di', 60, 10, U(810)]], 'l\'allenamento di 100 giorni fa è fuori')
-  assert.equal((await call('/api/classifica/bench-press-barbell?periodo=5', di.h)).status, 400)
+  assert.equal((await call('/api/leaderboard/bench-press-barbell?period=5', di.h)).status, 400)
   // un record fatto in un allenamento privato: la classifica c'era già, ma il link all'allenamento no
   workout(cy, 802, 1, [1], {}, { weight: 200, reps: 1 })
-  rows = await board(di.h, '?periodo=30')
+  rows = await board(di.h, '?period=30')
   assert.equal(rows[0].username, 'cy'); assert.equal(rows[0].weight, 200)
   assert.ok(!('workout' in rows[0]), 'privato: nessun riferimento all\'allenamento')
   // chi non è amico non vede nessuno
   assert.deepEqual((await board(ed.h)).map((r) => r.username), [])
-  assert.equal((await call('/api/classifica/bench-press-barbell', {})).status, 401)
+  assert.equal((await call('/api/leaderboard/bench-press-barbell', {})).status, 401)
   // il tuo record: il link c'è solo se l'allenamento è visibile
-  assert.ok((await board(cy.h, '?periodo=7')).every((r) => !('workout' in r) || r.workout !== U(802)))
+  assert.ok((await board(cy.h, '?period=7')).every((r) => !('workout' in r) || r.workout !== U(802)))
   // l'elenco degli esercizi in classifica
-  const list = await json('/api/classifiche?periodo=30', di.h)
-  assert.deepEqual(list.esercizi.map((e: any) => [e.catalog, e.participants, e.me, typeof e.name]), [['bench-press-barbell', 2, true, 'string']])
-  assert.deepEqual((await json('/api/classifiche', ed.h)).esercizi, [])
-  assert.equal((await call('/api/classifiche?periodo=1', di.h)).status, 400)
+  const list = await json('/api/leaderboards?period=30', di.h)
+  assert.deepEqual(list.exercises.map((e: any) => [e.catalog, e.participants, e.me, typeof e.name]), [['bench-press-barbell', 2, true, 'string']])
+  assert.deepEqual((await json('/api/leaderboards', ed.h)).exercises, [])
+  assert.equal((await call('/api/leaderboards?period=1', di.h)).status, 400)
 })
 
 // ---- 9.2 mi piace e commenti ------------------------------------------------------------------------------------------
 
-const wkPath = (owner: Who, n: number) => `/api/amici/${owner.user.id}/allenamenti/${U(n)}`
+const wkPath = (owner: Who, n: number) => `/api/friends/${owner.user.id}/workouts/${U(n)}`
 const dbCount = (table: 'likes' | 'comments', owner: number) => Number((app.store.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE owner = ?`).get(owner) as { n: number }).n)
 
 test('mi piace: l\'amico lo mette e lo toglie, conta nel feed e nel dettaglio; stesso mi piace due volte = uno', async () => {
   const o = login('lk_o'), f = login('lk_f'), g = login('lk_g'), x = login('lk_x')
   befriend(o, f); befriend(o, g)
   put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 900, 1, [1], { visibility: 'friends' })
-  assert.deepEqual((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'POST' })).likes, { n: 1, me: true, recent: [{ username: 'lk_f', name: 'LK_F' }] })
-  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'POST' })).likes.n, 1, 'due volte = uno')
-  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, g.h, { method: 'POST' })).likes.n, 2)
-  const feed = (await json('/api/feed', f.h)).allenamenti[0]
+  assert.deepEqual((await json(`${wkPath(o, 900)}/likes`, f.h, { method: 'POST' })).likes, { n: 1, me: true, recent: [{ username: 'lk_f', name: 'LK_F' }] })
+  assert.equal((await json(`${wkPath(o, 900)}/likes`, f.h, { method: 'POST' })).likes.n, 1, 'due volte = uno')
+  assert.equal((await json(`${wkPath(o, 900)}/likes`, g.h, { method: 'POST' })).likes.n, 2)
+  const feed = (await json('/api/feed', f.h)).workouts[0]
   assert.deepEqual([feed.likes, feed.commentCount], [{ n: 2, me: true }, 0])
   const d = await json(wkPath(o, 900), g.h)
   assert.deepEqual([d.likes, d.recentLikes.map((p: any) => p.username)], [{ n: 2, me: true }, ['lk_g', 'lk_f']])
-  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'DELETE' })).likes.n, 1)
+  assert.equal((await json(`${wkPath(o, 900)}/likes`, f.h, { method: 'DELETE' })).likes.n, 1)
   assert.equal((await json(wkPath(o, 900), f.h)).likes.me, false)
-  assert.equal((await json(`${wkPath(o, 900)}/mipiace`, o.h, { method: 'POST' })).likes.n, 2, 'anche il proprietario')
+  assert.equal((await json(`${wkPath(o, 900)}/likes`, o.h, { method: 'POST' })).likes.n, 2, 'anche il proprietario')
   // chi non può vedere l'allenamento non può metterci mi piace: la solita 404
-  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, x.h, { method: 'POST' })).status, 404)
-  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, {}, { method: 'POST' })).status, 401)
-  assert.equal((await call(`${wkPath(o, 999)}/mipiace`, f.h, { method: 'POST' })).status, 404)
-  assert.equal((await call(`${wkPath(o, 900)}/mipiace`, f.h, { method: 'PUT' })).status, 404, 'metodo non previsto')
+  assert.equal((await call(`${wkPath(o, 900)}/likes`, x.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 900)}/likes`, {}, { method: 'POST' })).status, 401)
+  assert.equal((await call(`${wkPath(o, 999)}/likes`, f.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 900)}/likes`, f.h, { method: 'PUT' })).status, 404, 'metodo non previsto')
 })
 
 test('mi piace e commenti spariscono subito: allenamento reso privato, cancellato, amico tolto', async () => {
@@ -405,14 +405,14 @@ test('mi piace e commenti spariscono subito: allenamento reso privato, cancellat
   befriend(o, f); befriend(o, g)
   put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }])
   const mk = (n: number, vis = true) => workout(o, n, 1, [1], vis ? { visibility: 'friends' } : {})
-  for (const n of [910, 911, 912]) { mk(n); await call(`${wkPath(o, n)}/mipiace`, f.h, { method: 'POST' }); await call(`${wkPath(o, n)}/commenti`, f.h, { body: { testo: 'bravo' } }); await call(`${wkPath(o, n)}/mipiace`, g.h, { method: 'POST' }) }
+  for (const n of [910, 911, 912]) { mk(n); await call(`${wkPath(o, n)}/likes`, f.h, { method: 'POST' }); await call(`${wkPath(o, n)}/comments`, f.h, { body: { text: 'bravo' } }); await call(`${wkPath(o, n)}/likes`, g.h, { method: 'POST' }) }
   assert.equal(dbCount('likes', o.user.id), 6)
   // reso privato: l'amico non vede più né l'allenamento né i suoi mi piace/commenti, e non può più metterne
   mk(910, false)
   assert.equal((await call(wkPath(o, 910), f.h)).status, 404)
-  assert.equal((await call(`${wkPath(o, 910)}/mipiace`, f.h, { method: 'POST' })).status, 404)
-  assert.equal((await call(`${wkPath(o, 910)}/commenti`, f.h, { body: { testo: 'x' } })).status, 404)
-  assert.ok(!(await json('/api/feed', f.h)).allenamenti.some((w: any) => w.uuid === U(910)))
+  assert.equal((await call(`${wkPath(o, 910)}/likes`, f.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 910)}/comments`, f.h, { body: { text: 'x' } })).status, 404)
+  assert.ok(!(await json('/api/feed', f.h)).workouts.some((w: any) => w.uuid === U(910)))
   // ...e se torna visibile ritrova i suoi
   mk(910)
   assert.equal((await json(wkPath(o, 910), f.h)).likes.n, 2)
@@ -426,7 +426,7 @@ test('mi piace e commenti spariscono subito: allenamento reso privato, cancellat
   assert.deepEqual([dbCount('likes', o.user.id), dbCount('comments', o.user.id)], [2, 0])
   const d = await json(wkPath(o, 912), g.h)
   assert.deepEqual([d.likes.n, d.comments.length], [1, 0])
-  assert.equal((await call(`${wkPath(o, 912)}/mipiace`, f.h, { method: 'POST' })).status, 404)
+  assert.equal((await call(`${wkPath(o, 912)}/likes`, f.h, { method: 'POST' })).status, 404)
   // anche se le righe ci fossero ancora (inserite a mano), chi non è più amico non conta
   app.store.addLike(o.user.id, U(912), f.user.id)
   assert.equal((await json(wkPath(o, 912), g.h)).likes.n, 1)
@@ -436,26 +436,26 @@ test('commenti: testo semplice fino a 500 caratteri; li cancella l\'autore o il 
   const o = login('cm_o'), f = login('cm_f'), g = login('cm_g'), x = login('cm_x')
   befriend(o, f); befriend(o, g)
   put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 920, 1, [1], { visibility: 'friends' })
-  const post = (who: Who, testo: unknown) => call(`${wkPath(o, 920)}/commenti`, who.h, { body: { testo } })
-  const r = await json(`${wkPath(o, 920)}/commenti`, f.h, { body: { testo: '  <b>Forza</b> & "bravo"\nbis  ' } })
+  const post = (who: Who, text: unknown) => call(`${wkPath(o, 920)}/comments`, who.h, { body: { text } })
+  const r = await json(`${wkPath(o, 920)}/comments`, f.h, { body: { text: '  <b>Forza</b> & "bravo"\nbis  ' } })
   assert.deepEqual([r.comment.text, r.comment.mine, r.comment.canDelete, r.comment.user.username], ['<b>Forza</b> & "bravo"\nbis', true, true, 'cm_f'], 'testo semplice: niente HTML da togliere, il client lo mostra come testo')
   assert.equal((await post(g, 'ok')).status, 200)
   assert.equal((await post(f, 'a'.repeat(500))).status, 200)
-  assert.equal((await post(f, '🏋️'.repeat(100))).status, 200, '500 caratteri sono punti di codice, non unità UTF-16')
+  assert.equal((await post(f, '🏋️'.repeat(100))).status, 200, '500 caratteri sono punti di code, non unità UTF-16')
   for (const bad of ['', '   ', 'a'.repeat(501), 'ciao\u0000', 'ciao\u0007', 'x‮y', 42, null, ['a'], { a: 1 }]) assert.equal((await post(f, bad)).status, 400, JSON.stringify(bad))
-  assert.equal((await call(`${wkPath(o, 920)}/commenti`, f.h, { body: {} })).status, 400)
+  assert.equal((await call(`${wkPath(o, 920)}/comments`, f.h, { body: {} })).status, 400)
   assert.equal((await post(x, 'ciao')).status, 404, 'sconosciuto')
   assert.equal((await post({ h: {} } as Who, 'ciao')).status, 401)
   const d = await json(wkPath(o, 920), g.h)
   assert.equal(d.commentCount, 4)
   assert.deepEqual(d.comments.map((c: any) => [c.user.username, c.mine, c.canDelete]), [['cm_f', false, false], ['cm_g', true, true], ['cm_f', false, false], ['cm_f', false, false]])
   const ids = d.comments.map((c: any) => c.id)
-  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, g.h, { method: 'DELETE' })).status, 404, 'un altro amico non cancella')
-  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, x.h, { method: 'DELETE' })).status, 404, 'uno sconosciuto nemmeno')
-  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, f.h, { method: 'DELETE' })).status, 200, 'l\'autore')
-  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[0]}`, f.h, { method: 'DELETE' })).status, 404, 'già cancellato')
-  assert.equal((await call(`${wkPath(o, 920)}/commenti/${ids[1]}`, o.h, { method: 'DELETE' })).status, 200, 'il proprietario cancella quello di un altro')
-  assert.equal((await call(`${wkPath(o, 921)}/commenti/${ids[2]}`, o.h, { method: 'DELETE' })).status, 404, 'solo sul suo allenamento')
+  assert.equal((await call(`${wkPath(o, 920)}/comments/${ids[0]}`, g.h, { method: 'DELETE' })).status, 404, 'un altro amico non cancella')
+  assert.equal((await call(`${wkPath(o, 920)}/comments/${ids[0]}`, x.h, { method: 'DELETE' })).status, 404, 'uno sconosciuto nemmeno')
+  assert.equal((await call(`${wkPath(o, 920)}/comments/${ids[0]}`, f.h, { method: 'DELETE' })).status, 200, 'l\'autore')
+  assert.equal((await call(`${wkPath(o, 920)}/comments/${ids[0]}`, f.h, { method: 'DELETE' })).status, 404, 'già cancellato')
+  assert.equal((await call(`${wkPath(o, 920)}/comments/${ids[1]}`, o.h, { method: 'DELETE' })).status, 200, 'il proprietario cancella quello di un altro')
+  assert.equal((await call(`${wkPath(o, 921)}/comments/${ids[2]}`, o.h, { method: 'DELETE' })).status, 404, 'solo sul suo allenamento')
   assert.deepEqual((await json(wkPath(o, 920), o.h)).comments.map((c: any) => c.id), [ids[2], ids[3]])
 })
 
@@ -464,12 +464,12 @@ test('commenti: al massimo 20 al minuto per utente e 200 per allenamento', async
   befriend(o, f)
   put(o, [{ kind: 'exercise', uuid: U(1), data: exercise() }]); workout(o, 930, 1, [1], { visibility: 'friends' })
   const statuses: number[] = []
-  for (let i = 0; i < 22; i++) statuses.push((await call(`${wkPath(o, 930)}/commenti`, f.h, { body: { testo: `n${i}` } })).status)
+  for (let i = 0; i < 22; i++) statuses.push((await call(`${wkPath(o, 930)}/comments`, f.h, { body: { text: `n${i}` } })).status)
   assert.deepEqual([statuses.filter((s) => s === 200).length, statuses.filter((s) => s === 429).length], [20, 2])
   // il tetto per allenamento: si riempie a mano, il 201° è un 409
   for (let i = 20; i < 200; i++) app.store.addComment(o.user.id, U(930), f.user.id, 'x')
   const g = login('rl_g'); befriend(o, g)
-  assert.equal((await call(`${wkPath(o, 930)}/commenti`, g.h, { body: { testo: 'ultimo' } })).status, 409)
+  assert.equal((await call(`${wkPath(o, 930)}/comments`, g.h, { body: { text: 'ultimo' } })).status, 409)
 })
 
 test('notifiche: una raffica di mi piace e commenti è un solo avviso push, solo a chi lo sa mostrare; l\'amico silenziato non ne fa', async () => {
@@ -481,40 +481,40 @@ test('notifiche: una raffica di mi piace e commenti è un solo avviso push, solo
   assert.equal((await call('/api/push', o.h, { body: { endpoint: E_NEW, social: true } })).status, 200)
   assert.equal((await call('/api/push', o.h, { body: { endpoint: E_OLD } })).status, 200, 'un client che non dice «social» (service worker vecchio) non riceve avvisi sociali')
   sent.length = 0
-  for (const f of [f1, f2, f3]) { await call(`${wkPath(o, 940)}/mipiace`, f.h, { method: 'POST' }); await call(`${wkPath(o, 941)}/mipiace`, f.h, { method: 'POST' }) }
-  await call(`${wkPath(o, 940)}/commenti`, f1.h, { body: { testo: 'ciao' } })
-  await call(`${wkPath(o, 940)}/mipiace`, o.h, { method: 'POST' }) // il proprietario non si avvisa da solo
+  for (const f of [f1, f2, f3]) { await call(`${wkPath(o, 940)}/likes`, f.h, { method: 'POST' }); await call(`${wkPath(o, 941)}/likes`, f.h, { method: 'POST' }) }
+  await call(`${wkPath(o, 940)}/comments`, f1.h, { body: { text: 'ciao' } })
+  await call(`${wkPath(o, 940)}/likes`, o.h, { method: 'POST' }) // il proprietario non si avvisa da solo
   assert.deepEqual(sent, [], 'subito niente: si aspetta la fine della raffica')
   await sleep(SOCIAL.delay + 80)
   assert.deepEqual(sent, [E_NEW], 'un solo avviso per sette eventi, e non al browser senza «social»')
   // le novità, raggruppate per allenamento, con i nomi
-  const n = await json('/api/notifiche', o.h)
-  assert.deepEqual(n.nuove.map((e: any) => [e.name, e.likes, e.comments, e.people.length]).sort(), [['Gambe', 3, 1, 3], ['Schiena', 3, 0, 3]])
-  assert.deepEqual(n.nuove.map((e: any) => e.owner), [o.user.id, o.user.id])
+  const n = await json('/api/notifications', o.h)
+  assert.deepEqual(n.unread.map((e: any) => [e.name, e.likes, e.comments, e.people.length]).sort(), [['Gambe', 3, 1, 3], ['Schiena', 3, 0, 3]])
+  assert.deepEqual(n.unread.map((e: any) => e.owner), [o.user.id, o.user.id])
   // l'amico silenziato: il mi piace c'è sull'allenamento ma non fa avvisi né novità
-  await call(`${wkPath(o, 940)}/mipiace`, mm.h, { method: 'POST' })
+  await call(`${wkPath(o, 940)}/likes`, mm.h, { method: 'POST' })
   assert.equal((await json(wkPath(o, 940), o.h)).likes.n, 5, 'il mi piace c\'è')
   await sleep(SOCIAL.delay + SOCIAL.cooldown + 80)
   assert.deepEqual(sent, [E_NEW], 'silenziato: nessun avviso')
-  assert.ok(!JSON.stringify((await json('/api/notifiche', o.h)).nuove).includes('nt_mm'))
+  assert.ok(!JSON.stringify((await json('/api/notifications', o.h)).unread).includes('nt_mm'))
   // dopo la pausa, un nuovo evento dà un nuovo avviso
-  await call(`${wkPath(o, 941)}/commenti`, f2.h, { body: { testo: 'ancora' } })
+  await call(`${wkPath(o, 941)}/comments`, f2.h, { body: { text: 'ancora' } })
   await sleep(SOCIAL.delay + 80)
   assert.deepEqual(sent, [E_NEW, E_NEW])
   // le novità si ricalcolano con le regole di adesso: allenamento reso privato o amico tolto = sparisce
   put(o, [{ kind: 'workout', uuid: U(941), data: { date: iso(NOW - DAY), endedAt: iso(NOW - DAY + 3600_000), note: '', name: 'Schiena', focus: '' } }])
   app.store.removeFriend(o.user.id, f3.user.id)
-  const after = await json('/api/notifiche', o.h)
-  assert.deepEqual(after.nuove.map((e: any) => [e.name, e.likes, e.comments]), [['Gambe', 2, 1]], 'solo Gambe (941 è privato), senza il mi piace di f3 (non è più amico)')
+  const after = await json('/api/notifications', o.h)
+  assert.deepEqual(after.unread.map((e: any) => [e.name, e.likes, e.comments]), [['Gambe', 2, 1]], 'solo Gambe (941 è privato), senza il mi piace di f3 (non è più amico)')
   // segnate come lette: vuote; e le rotte sono chiuse agli altri
-  assert.equal((await call('/api/notifiche/lette', o.h, { method: 'POST' })).status, 200)
-  assert.deepEqual((await json('/api/notifiche', o.h)).nuove, [])
-  assert.deepEqual((await json('/api/notifiche', x.h)).nuove, [], 'nessuna novità per gli altri')
-  assert.equal((await call('/api/notifiche', {})).status, 401)
-  assert.equal((await call('/api/notifiche/lette', { 'sec-fetch-site': 'same-origin' }, { method: 'POST' })).status, 401)
+  assert.equal((await call('/api/notifications/read', o.h, { method: 'POST' })).status, 200)
+  assert.deepEqual((await json('/api/notifications', o.h)).unread, [])
+  assert.deepEqual((await json('/api/notifications', x.h)).unread, [], 'nessuna novità per gli altri')
+  assert.equal((await call('/api/notifications', {})).status, 401)
+  assert.equal((await call('/api/notifications/read', { 'sec-fetch-site': 'same-origin' }, { method: 'POST' })).status, 401)
   // un cookie dall'esterno (cross-site) non vale: la protezione è quella delle altre rotte di scrittura
-  assert.equal((await call(`${wkPath(o, 940)}/mipiace`, { cookie: o.h.cookie, 'sec-fetch-site': 'cross-site' }, { method: 'POST' })).status, 401)
-  assert.equal((await call(`${wkPath(o, 940)}/commenti`, { cookie: f1.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { testo: 'x' } })).status, 401)
+  assert.equal((await call(`${wkPath(o, 940)}/likes`, { cookie: o.h.cookie, 'sec-fetch-site': 'cross-site' }, { method: 'POST' })).status, 401)
+  assert.equal((await call(`${wkPath(o, 940)}/comments`, { cookie: f1.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { text: 'x' } })).status, 401)
 })
 
 test('database esistente: si apre senza perdere nulla, le iscrizioni push vecchie restano senza avvisi sociali; account cancellato = sociale cancellato', async () => {
@@ -568,7 +568,7 @@ function sharedWorld(name: string) {
     { kind: 'exercise', uuid: U(1), data: exercise({ name: 'La mia panca', catalog: 'bench-press-barbell' }) },
     { kind: 'exercise', uuid: U(9), data: exercise({ name: 'MIO ATTREZZO', catalog: '', custom: true }) },
   ])
-  const create = async (who: Who, tipo: string, uuid: string) => json('/api/condivisioni', who.h, { body: { tipo, uuid } })
+  const create = async (who: Who, kind: string, uuid: string) => json('/api/shares', who.h, { body: { kind, uuid } })
   return { o, i, x, create }
 }
 const planRows = (plan: any) => plan.days.map((d: any) => [d.name, d.rows.map((r: any) => `${r.name}:${r.sets}x${r.repsMin}-${r.repsMax}`)])
@@ -577,7 +577,7 @@ test('condivisione: il link si apre senza account e mostra solo il piano; token 
   const w = sharedWorld('sh1')
   const made = await w.create(w.o, 'template', U(81))
   assert.match(made.token, /^\d+\.[A-Za-z0-9_-]{43}$/)
-  assert.equal(made.url, `http://x.test/scheda/${made.token}`)
+  assert.equal(made.url, `http://x.test/shared/${made.token}`)
   const secret = made.token.split('.')[1]
   const rows = app.store.db.prepare('SELECT * FROM shares WHERE user_id = ?').all(w.o.user.id) as Record<string, unknown>[]
   assert.equal(rows.length, 1)
@@ -596,16 +596,16 @@ test('condivisione: il link si apre senza account e mostra solo il piano; token 
   // con sessione o senza, lo stesso; un altro utente (qualsiasi) lo apre
   assert.equal((await call(`/api/c/${made.token}`, w.x.h)).status, 200)
   // l'elenco dei miei link: niente token; gli altri non vedono i miei
-  const mine = await json('/api/condivisioni', w.o.h)
-  assert.deepEqual(mine.condivisioni.map((c: any) => [c.tipo, c.uuid, c.nome]), [['template', U(81), 'Giorno A']])
+  const mine = await json('/api/shares', w.o.h)
+  assert.deepEqual(mine.shares.map((c: any) => [c.kind, c.uuid, c.name]), [['template', U(81), 'Giorno A']])
   assert.ok(!JSON.stringify(mine).includes(secret))
-  assert.deepEqual((await json('/api/condivisioni', w.x.h)).condivisioni, [])
+  assert.deepEqual((await json('/api/shares', w.x.h)).shares, [])
   // chi non e' il proprietario non crea link di schede altrui
-  assert.equal((await call('/api/condivisioni', w.x.h, { body: { tipo: 'template', uuid: U(81) } })).status, 404)
-  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'template', uuid: U(999) } })).status, 404)
-  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'workout', uuid: U(81) } })).status, 400)
-  assert.equal((await call('/api/condivisioni', {}, { body: { tipo: 'template', uuid: U(81) } })).status, 401)
-  assert.equal((await call('/api/condivisioni', { cookie: w.o.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { tipo: 'template', uuid: U(81) } })).status, 401, 'come le altre rotte di scrittura')
+  assert.equal((await call('/api/shares', w.x.h, { body: { kind: 'template', uuid: U(81) } })).status, 404)
+  assert.equal((await call('/api/shares', w.o.h, { body: { kind: 'template', uuid: U(999) } })).status, 404)
+  assert.equal((await call('/api/shares', w.o.h, { body: { kind: 'workout', uuid: U(81) } })).status, 400)
+  assert.equal((await call('/api/shares', {}, { body: { kind: 'template', uuid: U(81) } })).status, 401)
+  assert.equal((await call('/api/shares', { cookie: w.o.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { kind: 'template', uuid: U(81) } })).status, 401, 'come le altre rotte di scrittura')
 })
 
 test('condivisione di una scheda intera: giorni in ordine, il nascosto no; un giorno nascosto si condivide se lo scegli', async () => {
@@ -629,22 +629,22 @@ test('condivisione: revoca, link sbagliati e schede cancellate sono la stessa 40
   await ask(`${Number(id) + 1000}.${secret}`) // segreto giusto, id sbagliato
   await ask(`${id}.${secret}x`); await ask('non-un-token'); await ask(`${id}`); await ask('x'.repeat(500)); await ask(`${id}.${secret.slice(1)}`)
   // revoca: solo il proprietario
-  assert.equal((await call(`/api/condivisioni/${a.id}`, w.x.h, { method: 'DELETE' })).status, 404)
+  assert.equal((await call(`/api/shares/${a.id}`, w.x.h, { method: 'DELETE' })).status, 404)
   assert.equal((await call(`/api/c/${a.token}`, {})).status, 200)
-  assert.equal((await call(`/api/condivisioni/${a.id}`, w.o.h, { method: 'DELETE' })).status, 200)
+  assert.equal((await call(`/api/shares/${a.id}`, w.o.h, { method: 'DELETE' })).status, 200)
   await ask(a.token)
-  assert.equal((await call(`/api/condivisioni/${a.id}`, w.o.h, { method: 'DELETE' })).status, 404, 'già revocato')
+  assert.equal((await call(`/api/shares/${a.id}`, w.o.h, { method: 'DELETE' })).status, 404, 'già revocato')
   // la scheda cancellata porta via il link (e la riga)
   assert.equal((await call(`/api/c/${b.token}`, {})).status, 200)
   put(w.o, [{ kind: 'program', uuid: U(90), data: null, deleted: true }])
   await ask(b.token)
   assert.equal((app.store.db.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ?').get(w.o.user.id) as { n: number }).n, 0)
-  assert.deepEqual([...answers], ['404 {"error":"non trovato"}'], 'ogni link non valido risponde uguale')
+  assert.deepEqual([...answers], ['404 {"error":"not found"}'], 'ogni link non valido risponde uguale')
   // il tetto: 30 link attivi
   const tpl = (await w.create(w.o, 'template', U(81)))
   assert.ok(tpl.token)
   for (let n = 1; n < 30; n++) assert.ok(app.store.createShare(w.o.user.id, 'template', U(81), 30))
-  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'template', uuid: U(81) } })).status, 409)
+  assert.equal((await call('/api/shares', w.o.h, { body: { kind: 'template', uuid: U(81) } })).status, 409)
   // l'account cancellato porta via anche i link
   app.store.purgeSocial(w.o.user.id)
   assert.equal((await call(`/api/c/${tpl.token}`, {})).status, 404)
@@ -653,8 +653,8 @@ test('condivisione: revoca, link sbagliati e schede cancellate sono la stessa 40
 test('condivisione: importare crea schede ed esercizi normali nel tuo account, riusando quelli che hai', async () => {
   const w = sharedWorld('sh4')
   const prog = await w.create(w.o, 'program', U(90))
-  assert.equal((await call(`/api/c/${prog.token}/importa`, {}, { method: 'POST' })).status, 401, 'importare richiede un account')
-  const r = await json(`/api/c/${prog.token}/importa`, w.x.h, { method: 'POST' })
+  assert.equal((await call(`/api/c/${prog.token}/import`, {}, { method: 'POST' })).status, 401, 'importare richiede un account')
+  const r = await json(`/api/c/${prog.token}/import`, w.x.h, { method: 'POST' })
   assert.equal(r.templates.length, 2)
   assert.deepEqual([typeof r.program, r.exercises], ['string', 3], 'Lat, Panca e Mio attrezzo non c\'erano')
   const docs = app.store.live(w.x.user.id)
@@ -670,13 +670,13 @@ test('condivisione: importare crea schede ed esercizi normali nel tuo account, r
   assert.ok(app.store.pull(w.x.user.id, 0).docs.some((d) => d.kind === 'template' && !d.deleted))
   // un utente che ha già gli esercizi: li riusa (per voce del catalogo, o per nome se personalizzati), non ne crea
   const single = await w.create(w.o, 'template', U(81))
-  const r2 = await json(`/api/c/${single.token}/importa`, w.i.h, { method: 'POST' })
+  const r2 = await json(`/api/c/${single.token}/import`, w.i.h, { method: 'POST' })
   assert.deepEqual([r2.program, r2.templates.length, r2.exercises], [null, 1, 0])
   const t = app.store.docsOfKind(w.i.user.id, 'template')[0].data
   assert.deepEqual(t.items.map((it) => it.exercise), [U(1), U(9)], 'la sua panca (stessa voce del catalogo) e il suo «MIO ATTREZZO» (stesso nome)')
   // un link revocato non si importa
-  await call(`/api/condivisioni/${single.id}`, w.o.h, { method: 'DELETE' })
-  assert.equal((await call(`/api/c/${single.token}/importa`, w.i.h, { method: 'POST' })).status, 404)
+  await call(`/api/shares/${single.id}`, w.o.h, { method: 'DELETE' })
+  assert.equal((await call(`/api/c/${single.token}/import`, w.i.h, { method: 'POST' })).status, 404)
 })
 
 // ---- la prova di tutto: ogni risposta, per ogni tipo di utente, serializzata intera -------------------------------------
@@ -686,18 +686,18 @@ test('utente con tutto compilato: nessuna risposta, per nessuno, contiene un val
   const a = w.ann.user.id
   const viewers: [string, Record<string, string>][] = [['amico', w.ben.h], ['altro amico', w.eve.h], ['sconosciuto', w.cat.h], ['ex amico', w.dan.h], ['senza sessione', {}], ['proprietario', w.ann.h]]
   // un po' di vita sociale e i link, perche' ci sia di che serializzare
-  await call(`${wkPath(w.ann, 200)}/mipiace`, w.ben.h, { method: 'POST' })
-  await call(`${wkPath(w.ann, 200)}/commenti`, w.eve.h, { body: { testo: 'bella!' } })
-  const tpl = await json('/api/condivisioni', w.ann.h, { body: { tipo: 'template', uuid: U(80) } })
-  const progs = await json('/api/condivisioni', w.ann.h, { body: { tipo: 'template', uuid: U(80) } })
+  await call(`${wkPath(w.ann, 200)}/likes`, w.ben.h, { method: 'POST' })
+  await call(`${wkPath(w.ann, 200)}/comments`, w.eve.h, { body: { text: 'bella!' } })
+  const tpl = await json('/api/shares', w.ann.h, { body: { kind: 'template', uuid: U(80) } })
+  const progs = await json('/api/shares', w.ann.h, { body: { kind: 'template', uuid: U(80) } })
   assert.ok(tpl.token && progs.token)
   const gets = [
-    '/api/feed', `/api/amici/${a}`, `/api/amici/${a}/allenamenti`, `/api/amici/${a}/profilo`,
-    `/api/amici/${a}/allenamenti/${U(200)}`, `/api/amici/${a}/allenamenti/${U(201)}`, `/api/amici/${a}/allenamenti/${U(202)}`,
-    ...[7, 30, 90, 365, 0].map((p) => `/api/amici/${a}/confronto?periodo=${p}`),
-    '/api/lega', '/api/novita', '/api/classifiche', '/api/classifiche?periodo=30',
-    '/api/classifica/bench-press-barbell', '/api/classifica/bench-press-barbell?periodo=7', '/api/classifica/pec-deck', '/api/classifica/lat-pulldown',
-    '/api/notifiche', '/api/amici', `/api/c/${tpl.token}`,
+    '/api/feed', `/api/friends/${a}`, `/api/friends/${a}/workouts`, `/api/friends/${a}/profile`,
+    `/api/friends/${a}/workouts/${U(200)}`, `/api/friends/${a}/workouts/${U(201)}`, `/api/friends/${a}/workouts/${U(202)}`,
+    ...[7, 30, 90, 365, 0].map((p) => `/api/friends/${a}/compare?period=${p}`),
+    '/api/league', '/api/news', '/api/leaderboards', '/api/leaderboards?period=30',
+    '/api/leaderboard/bench-press-barbell', '/api/leaderboard/bench-press-barbell?period=7', '/api/leaderboard/pec-deck', '/api/leaderboard/lat-pulldown',
+    '/api/notifications', '/api/friends', `/api/c/${tpl.token}`,
   ]
   let checked = 0
   for (const [who, h] of viewers) {
@@ -706,7 +706,7 @@ test('utente con tutto compilato: nessuna risposta, per nessuno, contiene un val
       const text = await r.text()
       assertClean(`${who} GET ${path}`, text)
       // chi non e' amico non riceve niente di ann (tranne il link pubblico)
-      if ((who === 'sconosciuto' || who === 'ex amico') && path.includes(`/amici/${a}`)) assert.ok([403, 404].includes(r.status), `${who} ${path} -> ${r.status}`)
+      if ((who === 'sconosciuto' || who === 'ex amico') && path.includes(`/friends/${a}`)) assert.ok([403, 404].includes(r.status), `${who} ${path} -> ${r.status}`)
       if (who === 'senza sessione' && !path.startsWith('/api/c/')) assert.equal(r.status, 401, `${who} ${path}`)
       checked++
     }
@@ -714,21 +714,21 @@ test('utente con tutto compilato: nessuna risposta, per nessuno, contiene un val
   assert.ok(checked > 100)
   // le risposte alle scritture
   for (const [who, h] of viewers.slice(0, 2)) {
-    for (const [path, body] of [[`${wkPath(w.ann, 200)}/mipiace`, undefined], [`${wkPath(w.ann, 200)}/commenti`, { testo: 'ok' }]] as const) {
+    for (const [path, body] of [[`${wkPath(w.ann, 200)}/likes`, undefined], [`${wkPath(w.ann, 200)}/comments`, { text: 'ok' }]] as const) {
       const r = await call(path, h, body ? { body } : { method: 'POST' })
       assertClean(`${who} POST ${path}`, await r.text())
     }
   }
   // e il piano importato da un link: documenti nuovi di chi importa, senza niente di ann oltre il piano
-  const imp = await call(`/api/c/${tpl.token}/importa`, w.cat.h, { method: 'POST' })
+  const imp = await call(`/api/c/${tpl.token}/import`, w.cat.h, { method: 'POST' })
   assertClean('importa', await imp.text())
   const imported = JSON.stringify(app.store.live(w.cat.user.id))
   for (const bad of ['SENTINEL', '"note"', '"rest"', '"today"', '"superset"', '"rows"']) assert.ok(!imported.includes(bad), `documenti importati: ${bad}`)
   // l'esercizio nascosto e le foto non passano mai da un amico, nemmeno nell'elenco dei documenti dell'amico (non esiste una rotta)
   for (const sha of [w.PROG, w.EXP]) for (const [, h] of viewers.slice(0, 4)) {
-    for (const n of [200, 201, 202]) assert.notEqual((await call(`${wkPath(w.ann, n)}/foto/${sha}`, h)).status, 200)
+    for (const n of [200, 201, 202]) assert.notEqual((await call(`${wkPath(w.ann, n)}/photos/${sha}`, h)).status, 200)
   }
-  assert.equal((await call(`/api/foto/${w.PROG}`, w.ben.h)).status, 404, 'la rotta delle foto di sempre: solo del proprietario')
+  assert.equal((await call(`/api/photos/${w.PROG}`, w.ben.h)).status, 404, 'la rotta delle foto di sempre: solo del proprietario')
 })
 
 test('link pubblico: al massimo 60 richieste al minuto per indirizzo', async () => {

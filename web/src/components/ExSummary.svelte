@@ -52,13 +52,13 @@
 
 	<ExStrength {ex} {m} {sets} {manual} />
 
-	{#if catalog && F.friends?.amici.length && board && board.length > 1}
+	{#if catalog && F.friends?.friends.length && board && board.length > 1}
 		<div class="card">
 			<div class="sec-title" style="margin:0 0 var(--s-s)">{t('Classifica amici')}</div>
 			<div class="stack" style="gap:var(--s-s)">
 				{#each board as r, i (r.id)}
-					<button class="row between" style="text-align:left;color:inherit;padding:var(--s-xs) 0" onclick={() => !r.tu && go(`amici/${r.id}`)}>
-						<span class="row" style="gap:var(--s-m)"><b class="num" style="width:var(--s-xl);color:{i === 0 ? 'var(--accent)' : 'var(--text-3)'}">{i + 1}</b><span style="font-weight:{r.tu ? 800 : 600}">{r.tu ? t('Tu') : '@' + r.username}</span></span>
+					<button class="row between" style="text-align:left;color:inherit;padding:var(--s-xs) 0" onclick={() => !r.you && go(`amici/${r.id}`)}>
+						<span class="row" style="gap:var(--s-m)"><b class="num" style="width:var(--s-xl);color:{i === 0 ? 'var(--accent)' : 'var(--text-3)'}">{i + 1}</b><span style="font-weight:{r.you ? 800 : 600}">{r.you ? t('Tu') : '@' + r.username}</span></span>
 						<span class="num"><b>{W(r.oneRm)}</b> <span class="small muted">{t('1RM')}</span></span>
 					</button>
 				{/each}

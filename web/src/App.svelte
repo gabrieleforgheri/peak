@@ -44,7 +44,7 @@
 
 	const m = $derived(getModel())
 	const TABS = ['allenamento', 'macchinari', 'me', 'amici', 'impostazioni']
-	const tab = $derived(TABS.includes(route.parts[0] ?? '') ? route.parts[0]! : route.parts[0] === 'invito' ? 'invito' : route.parts[0] === 'scheda' ? 'scheda' : 'allenamento')
+	const tab = $derived(TABS.includes(route.parts[0] ?? '') ? route.parts[0]! : route.parts[0] === 'invite' ? 'invite' : route.parts[0] === 'shared' ? 'shared' : 'allenamento')
 	const deep = $derived(route.parts.length > 1)
 	const tabs = [
 		{ id: 'allenamento', icon: 'dumbbell', label: 'Allenamento' },
@@ -94,9 +94,9 @@
 		<!-- la pagina nuova entra con una breve dissolvenza e uno scivolo (fx.pageIn); nessuna uscita: la vecchia sparisce subito -->
 		{#key route.parts.join('/')}
 		<div class="view" use:pageIn={route.dir}>
-			{#if tab === 'invito'}
+			{#if tab === 'invite'}
 				<Invite code={route.parts[1] ?? ''} />
-			{:else if tab === 'scheda'}
+			{:else if tab === 'shared'}
 				<SharedPlan token={route.parts[1] ?? ''} />
 			{:else if tab === 'macchinari'}
 				{#if route.parts[1]}<ExerciseDetail id={route.parts[1]} />{:else}<Maxes />{/if}

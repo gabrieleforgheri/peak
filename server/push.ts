@@ -92,8 +92,8 @@ export function createPush(store: Store, dataDir: string, baseUrl: string, send:
     subscribe(userId: number, endpoint: string, social = false) { q.upsert.run(userId, endpoint, social ? 1 : 0) },
     /**
      * Qualcuno ha messo un mi piace o un commento a un allenamento di `userId`. Il messaggio e' vuoto: il service worker legge
-     * `GET /api/notifiche` e raggruppa. Una raffica da' un solo avviso, `delay` dopo il primo evento e mai prima di `cooldown`
-     * dall'avviso precedente. In memoria: un riavvio perde gli avvisi in attesa (le novita' restano leggibili in `/api/notifiche`).
+     * `GET /api/notifications` e raggruppa. Una raffica da' un solo avviso, `delay` dopo il primo evento e mai prima di `cooldown`
+     * dall'avviso precedente. In memoria: un riavvio perde gli avvisi in attesa (le novita' restano leggibili in `/api/notifications`).
      */
     notifySocial(userId: number, now = Date.now()) {
       const st = social.get(userId) ?? social.set(userId, { last: 0 }).get(userId)!
