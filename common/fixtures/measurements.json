@@ -1,0 +1,119 @@
+{
+ "note": "Date locali senza fuso (YYYY-MM-DDTHH:mm), settimane lunedi-domenica; weekStart e' il lunedi (YYYY-MM-DD). Medie a due decimali.",
+ "weeks": [
+  {
+   "name": "nessuna pesata",
+   "entries": [],
+   "weeks": [],
+   "trend": []
+  },
+  {
+   "name": "una pesata: la media e' lei",
+   "entries": [{ "date": "2026-11-04T07:30", "weight": 80.4 }],
+   "weeks": [{ "weekStart": "2026-11-02", "average": 80.4, "count": 1 }],
+   "trend": [80.4]
+  },
+  {
+   "name": "tre pesate in una settimana, domenica compresa; lunedi dopo e' un'altra settimana",
+   "entries": [
+    { "date": "2026-11-02T07:00", "weight": 80 },
+    { "date": "2026-11-05T07:00", "weight": 81 },
+    { "date": "2026-11-08T23:30", "weight": 79 },
+    { "date": "2026-11-09T00:10", "weight": 78 }
+   ],
+   "weeks": [
+    { "weekStart": "2026-11-02", "average": 80, "count": 3 },
+    { "weekStart": "2026-11-09", "average": 78, "count": 1 }
+   ],
+   "trend": [80, 80, 80, 78]
+  },
+  {
+   "name": "ordine in ingresso qualsiasi, settimana vuota nel mezzo non compare, due decimali",
+   "entries": [
+    { "date": "2026-11-18T08:00", "weight": 77.35 },
+    { "date": "2026-11-03T08:00", "weight": 80.1 },
+    { "date": "2026-11-04T08:00", "weight": 79.9 },
+    { "date": "2026-11-19T08:00", "weight": 77.1 },
+    { "date": "2026-11-20T08:00", "weight": 77.3 }
+   ],
+   "weeks": [
+    { "weekStart": "2026-11-02", "average": 80, "count": 2 },
+    { "weekStart": "2026-11-16", "average": 77.25, "count": 3 }
+   ],
+   "trend": [80, 80, 77.25, 77.25, 77.25]
+  }
+ ],
+ "last": [
+  {
+   "name": "l'ultimo valore di ogni campo, anche da voci diverse",
+   "entries": [
+    { "date": "2026-10-01T09:00", "waist": 85, "bicepsL": 34, "bodyFat": 20 },
+    { "date": "2026-11-01T09:00", "waist": 83, "hips": 97 },
+    { "date": "2026-10-15T09:00", "waist": 84, "bicepsR": 35.5 }
+   ],
+   "expected": { "bodyFat": 20, "waist": 83, "hips": 97, "bicepsL": 34, "bicepsR": 35.5 }
+  },
+  {
+   "name": "nessuna voce: nessun valore",
+   "entries": [],
+   "expected": {}
+  }
+ ],
+ "lengths": [
+  { "cm": 100, "unit": "cm", "shown": 100 },
+  { "cm": 100, "unit": "in", "shown": 39.4 },
+  { "cm": 82.5, "unit": "in", "shown": 32.5 },
+  { "typed": 32, "unit": "in", "cm": 81.28 },
+  { "typed": 82.54, "unit": "cm", "cm": 82.54 }
+ ],
+ "photo": [
+  {
+   "name": "con la foto sull'account la voce parte intera",
+   "doc": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" },
+   "onAccount": ["a"],
+   "wire": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" }
+  },
+  {
+   "name": "con la foto solo sul dispositivo la voce parte senza photo",
+   "doc": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" },
+   "onAccount": [],
+   "wire": { "date": "2026-11-01T08:00:00Z", "waist": 80 }
+  },
+  {
+   "name": "senza foto non cambia nulla",
+   "doc": { "date": "2026-11-01T08:00:00Z", "note": "x" },
+   "onAccount": [],
+   "wire": { "date": "2026-11-01T08:00:00Z", "note": "x" }
+  }
+ ],
+ "pull": [
+  {
+   "name": "arriva la stessa voce senza foto: il legame locale resta se la foto non e' sull'account",
+   "incoming": { "date": "2026-11-01T08:00:00Z", "waist": 81 },
+   "local": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" },
+   "onAccount": [],
+   "result": { "date": "2026-11-01T08:00:00Z", "waist": 81, "photo": "a" }
+  },
+  {
+   "name": "foto sull'account e tolta altrove: vince chi arriva",
+   "incoming": { "date": "2026-11-01T08:00:00Z", "waist": 81 },
+   "local": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" },
+   "onAccount": ["a"],
+   "result": { "date": "2026-11-01T08:00:00Z", "waist": 81 }
+  },
+  {
+   "name": "arriva con una foto sua: vince quella",
+   "incoming": { "date": "2026-11-01T08:00:00Z", "waist": 81, "photo": "b" },
+   "local": { "date": "2026-11-01T08:00:00Z", "waist": 80, "photo": "a" },
+   "onAccount": [],
+   "result": { "date": "2026-11-01T08:00:00Z", "waist": 81, "photo": "b" }
+  },
+  {
+   "name": "voce nuova: niente da tenere",
+   "incoming": { "date": "2026-11-01T08:00:00Z", "waist": 81 },
+   "local": null,
+   "onAccount": [],
+   "result": { "date": "2026-11-01T08:00:00Z", "waist": 81 }
+  }
+ ]
+}
