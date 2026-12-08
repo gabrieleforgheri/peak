@@ -18,14 +18,17 @@ const MAX_IMPORT_BODY = 32_000_000
 const MAX_PHOTO = 1_000_000
 const MAX_PHOTOS_PER_USER = 500
 
-export function createApi(store: Store, auth: Auth, push: Push, commit: () => string) {
-  const social = createSocialApi(store, push)
+export function createApi(store: Store, auth: Auth, push: Push, commit: () => string, baseUrl = '') {
+  const social = createSocialApi(store, push, baseUrl)
   /** Gestisce /api/*. Restituisce false se il percorso non è suo. */
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
     if (!path.startsWith('/api/')) return false
     const method = req.method ?? 'GET'
 
     if (path === '/api/health' && method === 'GET') { sendJson(res, 200, { ok: true, commit: commit() }); return true }
+
+    // l'unico percorso pubblico oltre a /api/health: il link di una scheda condivisa (solo lettura)
+    if (social.pub(req, res, path)) return true
 
     const who = auth.userOf(req, 'api')
     if (!who) { sendJson(res, 401, { error: 'non autenticato' }); return true }
@@ -208,7 +211,7 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
       return true
     }
 
-    if (await social(req, res, path, query, user)) return true
+    if (await social.handle(req, res, path, query, user)) return true
 
     throw new HttpError(404, 'non trovato')
   }

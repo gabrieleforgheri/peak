@@ -10,6 +10,7 @@ import { createLimiter } from './limit.ts'
 import type { Push } from './push.ts'
 import { CATALOG } from './catalog.ts'
 import { bestByCatalog, sinceOf } from './social.ts'
+import { importPlan, MAX_SHARES, planOf } from './condivisioni.ts'
 import { HttpError, readJson, SECURITY_HEADERS, sendJson } from './http.ts'
 import type { Store, User } from './store.ts'
 
@@ -25,8 +26,9 @@ export function cleanComment(raw: unknown): string | null {
 const tooMany = () => new HttpError(429, 'troppe richieste')
 const MAX_COMMENTS_PER_WORKOUT = 200
 
-export function createSocialApi(store: Store, push: Push) {
+export function createSocialApi(store: Store, push: Push, baseUrl: string) {
   const likeLimit = createLimiter(60, 60_000), commentLimit = createLimiter(20, 60_000)
+  const shareLimit = createLimiter(10, 3600_000), importLimit = createLimiter(10, 60_000), publicLimit = createLimiter(60, 60_000)
   /** Avvisa il proprietario (non sé stessi, non chi ha silenziato l'autore): il push fonde le raffiche. */
   const notifyOwner = (owner: number, actor: User) => {
     if (actor.id !== owner && !mutedBy(store, owner).has(actor.username.toLowerCase())) push.notifySocial(owner)
@@ -54,7 +56,22 @@ export function createSocialApi(store: Store, push: Push) {
     return { owner, uuid, w }
   }
 
-  return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams, user: User): Promise<boolean> {
+  /**
+   * Il link di una scheda, aperto da chiunque (anche senza account): solo il piano e il nome di chi l'ha fatto.
+   * Link sconosciuto, revocato, rotto o con la scheda cancellata: la stessa 404. Per indirizzo: 60 richieste al minuto.
+   */
+  function pub(req: IncomingMessage, res: ServerResponse, path: string): boolean {
+    const m = /^\/api\/c\/([^/]+)$/.exec(path)
+    if (!m || (req.method ?? 'GET') !== 'GET') return false
+    if (!publicLimit(req.socket.remoteAddress ?? '?')) throw tooMany()
+    const share = store.findShare(m[1])
+    const plan = share ? planOf(store, share) : null
+    if (!plan) throw notFound()
+    sendJson(res, 200, plan)
+    return true
+  }
+
+  async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams, user: User): Promise<boolean> {
     const method = req.method ?? 'GET'
 
     // gli allenamenti degli amici, dal più recente: tu non ci sei (i tuoi li vedi già)
@@ -144,6 +161,40 @@ export function createSocialApi(store: Store, push: Push) {
     }
     if (path === '/api/notifiche/lette' && method === 'POST') { store.markSeen(user.id); sendJson(res, 200, { ok: true }); return true }
 
+    // condivisioni con link: crea, elenca, revoca. Il token in chiaro si vede solo nella risposta di creazione.
+    if (path === '/api/condivisioni' && method === 'POST') {
+      if (!shareLimit(`s${user.id}`)) throw tooMany()
+      const { tipo, uuid } = (await readJson(req, 1024)) as { tipo?: unknown; uuid?: unknown }
+      const id = normUuid(uuid)
+      if (tipo !== 'template' && tipo !== 'program') throw new HttpError(400, 'tipo')
+      if (!id || !store.docsOfKind(user.id, tipo).some((d) => d.uuid === id)) throw notFound()
+      const made = store.createShare(user.id, tipo, id, MAX_SHARES)
+      if (!made) throw new HttpError(409, 'troppe condivisioni')
+      sendJson(res, 200, { id: made.id, token: made.token, url: `${baseUrl}/scheda/${made.token}` })
+      return true
+    }
+    if (path === '/api/condivisioni' && method === 'GET') {
+      const names = new Map([...store.docsOfKind(user.id, 'template'), ...store.docsOfKind(user.id, 'program')].map((d) => [`${d.kind}:${d.uuid}`, d.data.name]))
+      sendJson(res, 200, { condivisioni: store.listShares(user.id).map((r) => ({ id: r.id, tipo: r.kind, uuid: r.uuid, nome: names.get(`${r.kind}:${r.uuid}`) ?? '', creata: r.created_at })) })
+      return true
+    }
+    const share = /^\/api\/condivisioni\/(\d{1,12})$/.exec(path)
+    if (share && method === 'DELETE') {
+      if (!store.revokeShare(user.id, Number(share[1]))) throw notFound()
+      sendJson(res, 200, { ok: true })
+      return true
+    }
+    // importa il piano di un link nel tuo account (schede e, se mancano, esercizi): documenti normali che poi si sincronizzano
+    const imp = /^\/api\/c\/([^/]+)\/importa$/.exec(path)
+    if (imp && method === 'POST') {
+      if (!importLimit(`i${user.id}`)) throw tooMany()
+      const found = store.findShare(imp[1])
+      const plan = found ? planOf(store, found) : null
+      if (!plan) throw notFound()
+      sendJson(res, 200, importPlan(store, user.id, plan))
+      return true
+    }
+
     // gli esercizi che hanno una classifica fra te e i tuoi amici (con il periodo, come `GET /api/classifica/<catalog>`)
     if (path === '/api/classifiche' && method === 'GET') {
       const since = sinceOf(query.get('periodo'))
@@ -181,4 +232,6 @@ export function createSocialApi(store: Store, push: Push) {
 
     return false
   }
+
+  return { handle, pub }
 }

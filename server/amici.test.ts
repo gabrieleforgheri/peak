@@ -540,3 +540,200 @@ test('database esistente: si apre senza perdere nulla, le iscrizioni push vecchi
     s2.close()
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
+
+// ---- 9.7 condividere una scheda con un link ----------------------------------------------------------------------------
+
+function sharedWorld(name: string) {
+  const o = login(`${name}_o`), i = login(`${name}_i`), x = login(`${name}_x`)
+  befriend(o, i) // non serve ad aprire il link: lo prova il test con `x`
+  const item = (e: number, extra: object = {}) => ({ exercise: U(e), sets: 3, repsMin: 5, repsMax: 8, weight: 70, note: 'SENTINEL_NOTA', rest: 77, superset: 2, today: 'SENTINEL_OGGI', ...extra })
+  const tpl = (n: number, name: string, items: object[], extra: object = {}) => ({ kind: 'template', uuid: U(n), data: { name, items, sortIndex: n, createdAt: iso(NOW - 9 * DAY), hidden: false, icon: '', program: '', weekday: -1, ...extra } })
+  put(o, [
+    { kind: 'exercise', uuid: U(1), data: exercise({ name: 'Panca', notes: 'SENTINEL_EXNOTE' }) },
+    { kind: 'exercise', uuid: U(2), data: exercise({ name: 'SENTINEL_NASCOSTO', hidden: true, catalog: 'pec-deck' }) },
+    { kind: 'exercise', uuid: U(3), data: exercise({ name: 'Mio attrezzo', catalog: '', custom: true, muscles: ['chest'], measure: 'reps' }) },
+    { kind: 'exercise', uuid: U(4), data: exercise({ name: 'SENTINEL_ARCHIVIATO', isArchived: true, catalog: 'leg-extension' }) },
+    { kind: 'exercise', uuid: U(5), data: exercise({ name: 'Lat', catalog: 'lat-pulldown' }) },
+    { kind: 'program', uuid: U(90), data: { name: 'Scheda 3 giorni', sortIndex: 0, createdAt: iso(NOW - 9 * DAY), useDays: true } },
+    tpl(81, 'Giorno A', [item(1), item(2), item(3), item(4)]),
+    tpl(82, 'Mercoledi', [item(1)], { program: U(90), weekday: 2 }),
+    tpl(83, 'Lunedi', [item(5), item(2), item(3)], { program: U(90), weekday: 0 }),
+    tpl(84, 'Nascosto', [item(1)], { program: U(90), weekday: 4, hidden: true }),
+    { kind: 'setting', uuid: 'sex', data: { value: 'f' } },
+  ])
+  put(i, [
+    { kind: 'exercise', uuid: U(1), data: exercise({ name: 'La mia panca', catalog: 'bench-press-barbell' }) },
+    { kind: 'exercise', uuid: U(9), data: exercise({ name: 'MIO ATTREZZO', catalog: '', custom: true }) },
+  ])
+  const create = async (who: Who, tipo: string, uuid: string) => json('/api/condivisioni', who.h, { body: { tipo, uuid } })
+  return { o, i, x, create }
+}
+const planRows = (plan: any) => plan.days.map((d: any) => [d.name, d.rows.map((r: any) => `${r.name}:${r.sets}x${r.repsMin}-${r.repsMax}`)])
+
+test('condivisione: il link si apre senza account e mostra solo il piano; token a caso, nel database solo l\'hash', async () => {
+  const w = sharedWorld('sh1')
+  const made = await w.create(w.o, 'template', U(81))
+  assert.match(made.token, /^\d+\.[A-Za-z0-9_-]{43}$/)
+  assert.equal(made.url, `http://x.test/scheda/${made.token}`)
+  const secret = made.token.split('.')[1]
+  const rows = app.store.db.prepare('SELECT * FROM shares WHERE user_id = ?').all(w.o.user.id) as Record<string, unknown>[]
+  assert.equal(rows.length, 1)
+  assert.ok(!JSON.stringify(rows).includes(secret), 'il token in chiaro non e\' nel database')
+  assert.equal(rows[0].token_hash, createHash('sha256').update(secret).digest('hex'))
+  // senza sessione, da chiunque
+  const res = await call(`/api/c/${made.token}`, {})
+  assert.equal(res.status, 200)
+  const text = await res.text()
+  const plan = JSON.parse(text)
+  assert.deepEqual(planRows(plan), [['Giorno A', ['Panca:3x5-8', 'Mio attrezzo:3x5-8']]], 'né l\'esercizio nascosto né quello archiviato')
+  assert.deepEqual(plan.days[0].rows[1], { catalog: '', name: 'Mio attrezzo', group: 'petto', measure: 'reps', muscles: ['chest'], sets: 3, repsMin: 5, repsMax: 8 })
+  assert.deepEqual(Object.keys(plan).sort(), ['days', 'from', 'kind', 'name'])
+  assert.equal(plan.from, 'SH1_O', 'solo il nome da mostrare')
+  for (const bad of [...FORBIDDEN, w.o.user.email, w.o.user.sub, 'sh1_o', '"weight"', '"id"', '"username"']) assert.ok(!text.includes(bad), `il link pubblico contiene ${bad}`)
+  // con sessione o senza, lo stesso; un altro utente (qualsiasi) lo apre
+  assert.equal((await call(`/api/c/${made.token}`, w.x.h)).status, 200)
+  // l'elenco dei miei link: niente token; gli altri non vedono i miei
+  const mine = await json('/api/condivisioni', w.o.h)
+  assert.deepEqual(mine.condivisioni.map((c: any) => [c.tipo, c.uuid, c.nome]), [['template', U(81), 'Giorno A']])
+  assert.ok(!JSON.stringify(mine).includes(secret))
+  assert.deepEqual((await json('/api/condivisioni', w.x.h)).condivisioni, [])
+  // chi non e' il proprietario non crea link di schede altrui
+  assert.equal((await call('/api/condivisioni', w.x.h, { body: { tipo: 'template', uuid: U(81) } })).status, 404)
+  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'template', uuid: U(999) } })).status, 404)
+  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'workout', uuid: U(81) } })).status, 400)
+  assert.equal((await call('/api/condivisioni', {}, { body: { tipo: 'template', uuid: U(81) } })).status, 401)
+  assert.equal((await call('/api/condivisioni', { cookie: w.o.h.cookie, 'sec-fetch-site': 'cross-site' }, { body: { tipo: 'template', uuid: U(81) } })).status, 401, 'come le altre rotte di scrittura')
+})
+
+test('condivisione di una scheda intera: giorni in ordine, il nascosto no; un giorno nascosto si condivide se lo scegli', async () => {
+  const w = sharedWorld('sh2')
+  const prog = await w.create(w.o, 'program', U(90))
+  const plan = await json(`/api/c/${prog.token}`, {})
+  assert.deepEqual([plan.kind, plan.name, plan.useDays], ['program', 'Scheda 3 giorni', true])
+  assert.deepEqual(planRows(plan), [['Lunedi', ['Lat:3x5-8', 'Mio attrezzo:3x5-8']], ['Mercoledi', ['Panca:3x5-8']]])
+  assert.deepEqual(plan.days.map((d: any) => d.weekday), [0, 2])
+  const day = await w.create(w.o, 'template', U(84))
+  assert.deepEqual(planRows(await json(`/api/c/${day.token}`, {})), [['Nascosto', ['Panca:3x5-8']]])
+})
+
+test('condivisione: revoca, link sbagliati e schede cancellate sono la stessa 404; al massimo 30 link', async () => {
+  const w = sharedWorld('sh3')
+  const a = await w.create(w.o, 'template', U(81)), b = await w.create(w.o, 'program', U(90))
+  const answers = new Set<string>()
+  const ask = async (token: string) => { const r = await call(`/api/c/${token}`, {}); answers.add(`${r.status} ${await r.text()}`) }
+  const [id, secret] = a.token.split('.')
+  await ask(`${id}.${'A'.repeat(43)}`) // id giusto, segreto sbagliato
+  await ask(`${Number(id) + 1000}.${secret}`) // segreto giusto, id sbagliato
+  await ask(`${id}.${secret}x`); await ask('non-un-token'); await ask(`${id}`); await ask('x'.repeat(500)); await ask(`${id}.${secret.slice(1)}`)
+  // revoca: solo il proprietario
+  assert.equal((await call(`/api/condivisioni/${a.id}`, w.x.h, { method: 'DELETE' })).status, 404)
+  assert.equal((await call(`/api/c/${a.token}`, {})).status, 200)
+  assert.equal((await call(`/api/condivisioni/${a.id}`, w.o.h, { method: 'DELETE' })).status, 200)
+  await ask(a.token)
+  assert.equal((await call(`/api/condivisioni/${a.id}`, w.o.h, { method: 'DELETE' })).status, 404, 'già revocato')
+  // la scheda cancellata porta via il link (e la riga)
+  assert.equal((await call(`/api/c/${b.token}`, {})).status, 200)
+  put(w.o, [{ kind: 'program', uuid: U(90), data: null, deleted: true }])
+  await ask(b.token)
+  assert.equal((app.store.db.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ?').get(w.o.user.id) as { n: number }).n, 0)
+  assert.deepEqual([...answers], ['404 {"error":"non trovato"}'], 'ogni link non valido risponde uguale')
+  // il tetto: 30 link attivi
+  const tpl = (await w.create(w.o, 'template', U(81)))
+  assert.ok(tpl.token)
+  for (let n = 1; n < 30; n++) assert.ok(app.store.createShare(w.o.user.id, 'template', U(81), 30))
+  assert.equal((await call('/api/condivisioni', w.o.h, { body: { tipo: 'template', uuid: U(81) } })).status, 409)
+  // l'account cancellato porta via anche i link
+  app.store.purgeSocial(w.o.user.id)
+  assert.equal((await call(`/api/c/${tpl.token}`, {})).status, 404)
+})
+
+test('condivisione: importare crea schede ed esercizi normali nel tuo account, riusando quelli che hai', async () => {
+  const w = sharedWorld('sh4')
+  const prog = await w.create(w.o, 'program', U(90))
+  assert.equal((await call(`/api/c/${prog.token}/importa`, {}, { method: 'POST' })).status, 401, 'importare richiede un account')
+  const r = await json(`/api/c/${prog.token}/importa`, w.x.h, { method: 'POST' })
+  assert.equal(r.templates.length, 2)
+  assert.deepEqual([typeof r.program, r.exercises], ['string', 3], 'Lat, Panca e Mio attrezzo non c\'erano')
+  const docs = app.store.live(w.x.user.id)
+  const progDoc = docs.find((d) => d.kind === 'program')!
+  assert.equal((progDoc.data as any).name, 'Scheda 3 giorni')
+  const tpls = docs.filter((d) => d.kind === 'template').map((d) => d.data as any).sort((a, b) => a.sortIndex - b.sortIndex)
+  assert.deepEqual(tpls.map((t) => [t.name, t.program === progDoc.uuid, t.weekday, t.hidden]), [['Lunedi', true, 0, false], ['Mercoledi', true, 2, false]])
+  for (const t of tpls) for (const it of t.items) assert.deepEqual([it.weight, 'rows' in it, 'note' in it, 'rest' in it, 'today' in it, 'superset' in it], [null, false, false, false, false, false])
+  const exNames = docs.filter((d) => d.kind === 'exercise').map((d) => (d.data as any).name).sort()
+  assert.ok(exNames.includes('Mio attrezzo'))
+  assert.equal(exNames.length, 3)
+  // si sincronizzano come ogni altro documento
+  assert.ok(app.store.pull(w.x.user.id, 0).docs.some((d) => d.kind === 'template' && !d.deleted))
+  // un utente che ha già gli esercizi: li riusa (per voce del catalogo, o per nome se personalizzati), non ne crea
+  const single = await w.create(w.o, 'template', U(81))
+  const r2 = await json(`/api/c/${single.token}/importa`, w.i.h, { method: 'POST' })
+  assert.deepEqual([r2.program, r2.templates.length, r2.exercises], [null, 1, 0])
+  const t = app.store.docsOfKind(w.i.user.id, 'template')[0].data
+  assert.deepEqual(t.items.map((it) => it.exercise), [U(1), U(9)], 'la sua panca (stessa voce del catalogo) e il suo «MIO ATTREZZO» (stesso nome)')
+  // un link revocato non si importa
+  await call(`/api/condivisioni/${single.id}`, w.o.h, { method: 'DELETE' })
+  assert.equal((await call(`/api/c/${single.token}/importa`, w.i.h, { method: 'POST' })).status, 404)
+})
+
+// ---- la prova di tutto: ogni risposta, per ogni tipo di utente, serializzata intera -------------------------------------
+
+test('utente con tutto compilato: nessuna risposta, per nessuno, contiene un valore proibito', async () => {
+  const w = world()
+  const a = w.ann.user.id
+  const viewers: [string, Record<string, string>][] = [['amico', w.ben.h], ['altro amico', w.eve.h], ['sconosciuto', w.cat.h], ['ex amico', w.dan.h], ['senza sessione', {}], ['proprietario', w.ann.h]]
+  // un po' di vita sociale e i link, perche' ci sia di che serializzare
+  await call(`${wkPath(w.ann, 200)}/mipiace`, w.ben.h, { method: 'POST' })
+  await call(`${wkPath(w.ann, 200)}/commenti`, w.eve.h, { body: { testo: 'bella!' } })
+  const tpl = await json('/api/condivisioni', w.ann.h, { body: { tipo: 'template', uuid: U(80) } })
+  const progs = await json('/api/condivisioni', w.ann.h, { body: { tipo: 'template', uuid: U(80) } })
+  assert.ok(tpl.token && progs.token)
+  const gets = [
+    '/api/feed', `/api/amici/${a}`, `/api/amici/${a}/allenamenti`, `/api/amici/${a}/profilo`,
+    `/api/amici/${a}/allenamenti/${U(200)}`, `/api/amici/${a}/allenamenti/${U(201)}`, `/api/amici/${a}/allenamenti/${U(202)}`,
+    ...[7, 30, 90, 365, 0].map((p) => `/api/amici/${a}/confronto?periodo=${p}`),
+    '/api/lega', '/api/novita', '/api/classifiche', '/api/classifiche?periodo=30',
+    '/api/classifica/bench-press-barbell', '/api/classifica/bench-press-barbell?periodo=7', '/api/classifica/pec-deck', '/api/classifica/lat-pulldown',
+    '/api/notifiche', '/api/amici', `/api/c/${tpl.token}`,
+  ]
+  let checked = 0
+  for (const [who, h] of viewers) {
+    for (const path of gets) {
+      const r = await call(path, h)
+      const text = await r.text()
+      assertClean(`${who} GET ${path}`, text)
+      // chi non e' amico non riceve niente di ann (tranne il link pubblico)
+      if ((who === 'sconosciuto' || who === 'ex amico') && path.includes(`/amici/${a}`)) assert.ok([403, 404].includes(r.status), `${who} ${path} -> ${r.status}`)
+      if (who === 'senza sessione' && !path.startsWith('/api/c/')) assert.equal(r.status, 401, `${who} ${path}`)
+      checked++
+    }
+  }
+  assert.ok(checked > 100)
+  // le risposte alle scritture
+  for (const [who, h] of viewers.slice(0, 2)) {
+    for (const [path, body] of [[`${wkPath(w.ann, 200)}/mipiace`, undefined], [`${wkPath(w.ann, 200)}/commenti`, { testo: 'ok' }]] as const) {
+      const r = await call(path, h, body ? { body } : { method: 'POST' })
+      assertClean(`${who} POST ${path}`, await r.text())
+    }
+  }
+  // e il piano importato da un link: documenti nuovi di chi importa, senza niente di ann oltre il piano
+  const imp = await call(`/api/c/${tpl.token}/importa`, w.cat.h, { method: 'POST' })
+  assertClean('importa', await imp.text())
+  const imported = JSON.stringify(app.store.live(w.cat.user.id))
+  for (const bad of ['SENTINEL', '"note"', '"rest"', '"today"', '"superset"', '"rows"']) assert.ok(!imported.includes(bad), `documenti importati: ${bad}`)
+  // l'esercizio nascosto e le foto non passano mai da un amico, nemmeno nell'elenco dei documenti dell'amico (non esiste una rotta)
+  for (const sha of [w.PROG, w.EXP]) for (const [, h] of viewers.slice(0, 4)) {
+    for (const n of [200, 201, 202]) assert.notEqual((await call(`${wkPath(w.ann, n)}/foto/${sha}`, h)).status, 200)
+  }
+  assert.equal((await call(`/api/foto/${w.PROG}`, w.ben.h)).status, 404, 'la rotta delle foto di sempre: solo del proprietario')
+})
+
+test('link pubblico: al massimo 60 richieste al minuto per indirizzo', async () => {
+  const w = sharedWorld('sh5')
+  const made = await w.create(w.o, 'template', U(81))
+  const out: number[] = []
+  for (let i = 0; i < 70; i++) out.push((await call(`/api/c/${made.token}`, {})).status)
+  assert.ok(out.includes(429), 'prima o poi 429')
+  assert.ok(out.filter((s) => s === 200).length <= 60)
+  assert.equal(out.slice(-1)[0], 429)
+})

@@ -2,7 +2,7 @@
 // Un solo processo e DatabaseSync sincrono: il contatore `rev` in memoria è sicuro (vedi push()).
 
 import { DatabaseSync } from 'node:sqlite'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
@@ -46,6 +46,12 @@ CREATE TABLE IF NOT EXISTS comments (
 CREATE INDEX IF NOT EXISTS comments_wk ON comments(owner, workout, id);
 CREATE INDEX IF NOT EXISTS comments_user ON comments(user_id);
 CREATE INDEX IF NOT EXISTS comments_new ON comments(owner, created_at);
+-- condivisioni di una scheda o di un giorno: del token si tiene solo l'hash; sparisce con l'utente e con il documento condiviso
+CREATE TABLE IF NOT EXISTS shares (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('template', 'program')), uuid TEXT NOT NULL, token_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS shares_user ON shares(user_id);
+CREATE INDEX IF NOT EXISTS shares_doc ON shares(user_id, kind, uuid);
 CREATE TABLE IF NOT EXISTS notif_seen (user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, seen_at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS push_subs (
   id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE, due_at INTEGER);
@@ -153,6 +159,12 @@ export function openStore(dataDir: string) {
     newComments: db.prepare('SELECT c.workout, c.user_id, c.created_at, u.username, u.name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.owner = ? AND c.created_at > ? AND c.user_id != ?1'),
     getSeen: db.prepare('SELECT seen_at FROM notif_seen WHERE user_id = ?'),
     putSeen: db.prepare('INSERT INTO notif_seen (user_id, seen_at) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET seen_at = excluded.seen_at'),
+    insertShare: db.prepare('INSERT INTO shares (user_id, kind, uuid, token_hash, created_at) VALUES (?, ?, ?, ?, ?)'),
+    countShares: db.prepare('SELECT COUNT(*) AS n FROM shares WHERE user_id = ?'),
+    listShares: db.prepare('SELECT id, kind, uuid, created_at FROM shares WHERE user_id = ? ORDER BY id DESC'),
+    getShare: db.prepare('SELECT id, user_id, kind, uuid, token_hash FROM shares WHERE id = ?'),
+    delShare: db.prepare('DELETE FROM shares WHERE id = ? AND user_id = ?'),
+    delDocShares: db.prepare('DELETE FROM shares WHERE user_id = ? AND kind = ? AND uuid = ?'),
     allUsers: db.prepare('SELECT * FROM users'),
     delUserSessions: db.prepare('DELETE FROM sessions WHERE user_id = ?'),
     delUserDevices: db.prepare('DELETE FROM devices WHERE user_id = ?'),
@@ -224,6 +236,8 @@ export function openStore(dataDir: string) {
 
   const write = (userId: number, kind: Kind, uuid: string, data: unknown, m: number, deleted: boolean) => {
     q.putDoc.run(userId, kind, uuid, deleted ? null : JSON.stringify(data), m, ++rev, deleted ? 1 : 0)
+    // una scheda o un giorno cancellati non hanno piu' un link
+    if (deleted && (kind === 'template' || kind === 'program')) q.delDocShares.run(userId, kind, uuid)
     if (deleted && kind === 'workout') { q.delWorkoutSocialL.run(userId, uuid); q.delWorkoutSocialC.run(userId, uuid) }
   }
 
@@ -528,8 +542,34 @@ export function openStore(dataDir: string) {
       type Ev = { workout: string; user_id: number; created_at: number; username: string; name: string }
       return { likes: q.newLikes.all(owner, since) as Ev[], comments: q.newComments.all(owner, since) as Ev[] }
     },
-    /** Toglie tutto il sociale di un utente (mi piace e commenti fatti e ricevuti): per la cancellazione dell'account. */
-    purgeSocial(user: number) { tx(() => { q.delUserLikes.run(user); q.delUserComments.run(user); db.prepare('DELETE FROM notif_seen WHERE user_id = ?').run(user) }) },
+    /** Toglie tutto il sociale di un utente (mi piace e commenti fatti e ricevuti, link condivisi): per la cancellazione dell'account. */
+    purgeSocial(user: number) { tx(() => { q.delUserLikes.run(user); q.delUserComments.run(user); db.prepare('DELETE FROM notif_seen WHERE user_id = ?').run(user); db.prepare('DELETE FROM shares WHERE user_id = ?').run(user) }) },
+
+    // ---- condivisioni con link (fase 9.7) ----
+    /**
+     * Crea il link di una scheda o di un giorno: `<id>.<casuale>`. Il casuale esiste solo qui, nel database c'e' il suo hash.
+     * `null` se ne hai gia' `max`.
+     */
+    createShare(user: number, kind: 'template' | 'program', uuid: string, max: number, now = Date.now()): { id: number; token: string } | null {
+      return tx(() => {
+        if (Number((q.countShares.get(user) as { n: number }).n) >= max) return null
+        const secret = newToken()
+        const id = Number(q.insertShare.run(user, kind, uuid, hash(secret), now).lastInsertRowid)
+        return { id, token: `${id}.${secret}` }
+      })
+    },
+    listShares: (user: number) => (q.listShares.all(user) as { id: number; kind: 'template' | 'program'; uuid: string; created_at: number }[]),
+    revokeShare: (user: number, id: number) => Number(q.delShare.run(id, user).changes) > 0,
+    /** Il link aperto da chiunque: confronto dell'hash a tempo costante. `null` per ogni link non valido, revocato o sconosciuto. */
+    findShare(token: string): { userId: number; kind: 'template' | 'program'; uuid: string } | null {
+      const m = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(token)
+      const row = m ? (q.getShare.get(Number(m[1])) as { user_id: number; kind: 'template' | 'program'; uuid: string; token_hash: string } | undefined) : undefined
+      // anche senza riga si confronta qualcosa: il tempo non dice se l'id esiste
+      const stored = Buffer.from(row?.token_hash ?? '0'.repeat(64), 'hex')
+      const given = Buffer.from(m ? hash(m[2]) : '0'.repeat(64), 'hex')
+      const same = timingSafeEqual(stored, given)
+      return row && m && same ? { userId: row.user_id, kind: row.kind, uuid: row.uuid } : null
+    },
 
     // ---- foto ----
     savePhoto: (userId: number, sha: string, bytes: Uint8Array, now = Date.now()) => void q.insertPhoto.run(userId, sha, bytes, now),
