@@ -63,7 +63,9 @@ enum BackupService {
 
     // MARK: - Snapshot
 
-    static func snapshot(context: ModelContext) throws -> BackupFile {
+    /// `includeProgressPhotos`: le foto dei progressi nel file. Un file che resta sul telefono o va all'utente le ha sempre; quello
+    /// che parte per il server solo con `photosOnAccount` acceso.
+    static func snapshot(context: ModelContext, includeProgressPhotos: Bool = true) throws -> BackupFile {
         let exercises = try context.fetch(
             FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.sortIndex)])
         )
@@ -79,6 +81,12 @@ enum BackupService {
         let programs = try context.fetch(
             FetchDescriptor<WorkoutProgram>(sortBy: [SortDescriptor(\.sortIndex)])
         )
+        // una voce che senza la foto resterebbe vuota non è un documento valido per il server: non entra nel file
+        let measurements: [MeasurementDTO] = try context.fetch(FetchDescriptor<BodyMeasurement>()).sorted(by: { $0.date < $1.date }).compactMap { m in
+            let photo = includeProgressPhotos ? ProgressPhotos.data(m.photoSha)?.base64EncodedString() : nil
+            guard Measurements.hasContent(values: m.values, photo: photo, note: m.note) else { return nil }
+            return MeasurementDTO(uuid: m.uuid, date: m.date, values: m.values, note: m.note.isEmpty ? nil : String(m.note.prefix(500)), photo: photo)
+        }
         let liveExercises = Set(exercises.map(\.uuid))
         func dtos(_ items: [TemplateItem]) -> [TemplateItemDTO] {
             items.filter { liveExercises.contains($0.exercise) }.map(TemplateItemDTO.init)
@@ -182,12 +190,32 @@ enum BackupService {
             programs: programs.isEmpty ? nil : programs.map { program in
                 ProgramDTO(uuid: program.uuid, name: program.name, sortIndex: program.sortIndex,
                            createdAt: program.createdAt, useDays: program.useDays ? true : nil)
-            }
+            },
+            measurements: measurements.isEmpty ? nil : measurements
         )
     }
 
-    static func data(context: ModelContext) throws -> Data {
-        try encoder().encode(snapshot(context: context))
+    static func data(context: ModelContext, includeProgressPhotos: Bool = true) throws -> Data {
+        try encoder().encode(snapshot(context: context, includeProgressPhotos: includeProgressPhotos))
+    }
+
+    /// Lo stesso file senza le foto dei progressi, per un file scelto dall'utente che sta per partire per il server con l'opzione spenta.
+    /// Lavora sul JSON così com'è: un campo che questa versione non conosce non va perso.
+    static func removingProgressPhotos(from data: Data) -> Data {
+        guard var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let list = root["measurements"] as? [[String: Any]] else { return data }
+        // e una voce che resta senza nulla (aveva solo la foto) non è valida per il server
+        root["measurements"] = list.map { var m = $0; m["photo"] = nil; return m }.filter { $0.keys.contains { $0 != "uuid" && $0 != "date" } }
+        return (try? JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys])) ?? data
+    }
+
+    /// Rimette le foto dei progressi di un file alle voci con lo stesso uuid che ne sono senza: dopo un ripristino passato dal server,
+    /// che non le ha (opzione spenta) e le avrebbe lasciate indietro.
+    static func attachProgressPhotos(from data: Data, context: ModelContext) {
+        guard let file = try? decoder().decode(BackupFile.self, from: data), let list = file.measurements else { return }
+        let photos = Dictionary(list.compactMap { dto in dto.photo.flatMap { Data(base64Encoded: $0) }.map { (dto.uuid, $0) } }, uniquingKeysWith: { first, _ in first })
+        guard !photos.isEmpty, let local = try? context.fetch(FetchDescriptor<BodyMeasurement>()) else { return }
+        for m in local where m.photoSha.isEmpty { if let bytes = photos[m.uuid], let sha = ProgressPhotos.write(bytes) { m.photoSha = sha } }
+        try? context.save()
     }
 
     // MARK: - File su disco
@@ -244,6 +272,7 @@ enum BackupService {
             try context.delete(model: MaxRecord.self)
             try context.delete(model: Exercise.self)
             try context.delete(model: BodyWeightEntry.self)
+            try context.delete(model: BodyMeasurement.self)
             try context.delete(model: WorkoutTemplate.self)
             try context.delete(model: WorkoutProgram.self)
             try context.save()
@@ -346,6 +375,22 @@ enum BackupService {
             context.insert(entry)
         }
 
+        // Misure: stessi limiti del server (`parseDoc`), così una voce ripristinata può sempre partire. Foto: file sul telefono.
+        var existingMeasurementUUIDs = Set<UUID>()
+        for m in try context.fetch(FetchDescriptor<BodyMeasurement>()) { existingMeasurementUUIDs.insert(m.uuid) }
+        for dto in file.measurements ?? [] where !existingMeasurementUUIDs.contains(dto.uuid) {
+            let m = BodyMeasurement(date: dto.date)
+            m.uuid = dto.uuid
+            for (field, value) in dto.values {
+                let range: ClosedRange<Double> = field == "bodyFat" ? 0...80 : (field == "leanMass" ? 1...400 : 5...300)
+                m[field] = min(max(value, range.lowerBound), range.upperBound)
+            }
+            m.note = String((dto.note ?? "").prefix(500))
+            if let bytes = dto.photo.flatMap({ Data(base64Encoded: $0) }), let sha = ProgressPhotos.write(bytes) { m.photoSha = sha }
+            guard m.hasContent else { continue }
+            context.insert(m)
+        }
+
         var existingProgramUUIDs = Set<UUID>()
         for program in try context.fetch(FetchDescriptor<WorkoutProgram>()) { existingProgramUUIDs.insert(program.uuid) }
         for dto in file.programs ?? [] where !existingProgramUUIDs.contains(dto.uuid) {
@@ -377,6 +422,10 @@ enum BackupService {
         }
 
         try context.save()
+        if mode == .replace {
+            // le foto di prima, che nessuna voce richiama più, vanno via: «sostituisci» riparte dal file
+            ProgressPhotos.prune(keeping: Set(try context.fetch(FetchDescriptor<BodyMeasurement>()).map(\.photoSha)))
+        }
         // I record "da allenamento" non si importano: si ricalcolano dalle serie (RecordService).
         RecordService.recomputeAll(context: context)
         return file

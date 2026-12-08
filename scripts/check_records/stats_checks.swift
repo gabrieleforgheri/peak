@@ -125,7 +125,7 @@ func runStatsChecks(exerciseStats: String, strength: String, statistics: String,
         check("statistiche: fascia consigliata \(c["start"]!) \(c["bucket"]!)", same(got, c["expected"]), "\(got)")
     }
     for c in st["comparePeriods"] as! [[String: Any]] {
-        check("statistiche: periodo contro precedente \(c["days"]!) giorni", same(json(Statistics.comparePeriods(ds, days: int(c["days"])!, today: today)), c["expected"]))
+        check("statistiche: periodo contro precedente \(c["days"]!) giorni", same(json(Statistics.comparePeriods(ds, days: int(c["days"])!, today: today, groupIds: ["petto", "schiena", "gambe", "spalle", "braccia", "core"])), c["expected"]))
     }
     for c in st["lastDays"] as! [[String: Any]] { check("statistiche: ultimi \(c["n"]!) giorni", same(json(Statistics.lastDays(ds, n: int(c["n"])!, today: today)), c["expected"])) }
     for c in st["weekMuscles"] as! [[String: Any]] { check("statistiche: muscoli della settimana \(c["week"]!)", same(json(Statistics.weekMuscles(ds, week: c["week"] as! String)), c["expected"])) }

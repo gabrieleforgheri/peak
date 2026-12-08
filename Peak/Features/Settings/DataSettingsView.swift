@@ -59,8 +59,8 @@ struct DataSettingsView: View {
             Button("Annulla", role: .cancel) {}
         } message: {
             Text(sync.isConnected
-                ? "Macchinari, massimali, allenamenti e pesate verranno eliminati da questo iPhone, da Peak sul server e da ogni dispositivo collegato. Esporta un backup prima di procedere."
-                : "Macchinari, massimali, allenamenti e pesate verranno eliminati. Esporta un backup prima di procedere.")
+                ? "Macchinari, massimali, allenamenti, pesate, misure e foto dei progressi verranno eliminati da questo iPhone, da Peak sul server e da ogni dispositivo collegato. Esporta un backup prima di procedere."
+                : "Macchinari, massimali, allenamenti, pesate, misure e foto dei progressi verranno eliminati. Esporta un backup prima di procedere.")
         }
         .alert("Errore", isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } })) {
             Button("Ok", role: .cancel) {}
@@ -81,11 +81,13 @@ struct DataSettingsView: View {
             try context.delete(model: MaxRecord.self)
             try context.delete(model: Exercise.self)
             try context.delete(model: BodyWeightEntry.self)
+            try context.delete(model: BodyMeasurement.self)
             try context.delete(model: WorkoutTemplate.self)
             try context.delete(model: WorkoutProgram.self)
             // collegato, la cancellazione deve arrivare al server: la guardia contro le cancellazioni di massa non la ferma
             sync.permitMassDeletion()
             try context.save()
+            ProgressPhotos.prune(keeping: []) // le foto dei progressi sono file sul telefono: via anche loro
             Haptics.warning()
         } catch {
             errorMessage = error.localizedDescription

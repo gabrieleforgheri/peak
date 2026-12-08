@@ -252,9 +252,8 @@ enum Statistics {
         return ((from, today), (addDays(from, -days), addDays(from, -1)))
     }
 
-    private static let groupIds = ["petto", "schiena", "gambe", "spalle", "braccia", "core"]
 
-    private static func totals(_ ds: [Digest], _ range: (String, String)) -> PeriodTotals {
+    private static func totals(_ ds: [Digest], _ range: (String, String), groupIds: [String]) -> PeriodTotals {
         var out = PeriodTotals(workouts: 0, seconds: 0, volume: 0, sets: 0, groups: Dictionary(uniqueKeysWithValues: groupIds.map { ($0, 0) }))
         for d in ds where d.day >= range.0 && d.day <= range.1 {
             out.workouts += 1; out.seconds += d.seconds; out.volume += d.volume; out.sets += d.sets
@@ -263,9 +262,9 @@ enum Statistics {
         return out
     }
 
-    static func comparePeriods(_ ds: [Digest], days: Int, today: String) -> PeriodComparison {
+    static func comparePeriods(_ ds: [Digest], days: Int, today: String, groupIds: [String]) -> PeriodComparison {
         let r = periodRanges(days, today: today)
-        let current = totals(ds, r.current), previous = totals(ds, r.previous)
+        let current = totals(ds, r.current, groupIds: groupIds), previous = totals(ds, r.previous, groupIds: groupIds)
         return PeriodComparison(current: current, previous: previous, delta: .init(workouts: current.workouts - previous.workouts, seconds: current.seconds - previous.seconds,
                                                                                    volume: current.volume - previous.volume, sets: current.sets - previous.sets))
     }
