@@ -3325,5 +3325,146 @@
         ]
       }
     }
+  ],
+  "loadStatus": [
+    {
+      "name": "nessuna sessione",
+      "history": [],
+      "expected": "learning"
+    },
+    {
+      "name": "una sola sessione, anche in cima alle ripetizioni",
+      "history": [
+        [
+          {
+            "weight": 60,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 12
+          }
+        ]
+      ],
+      "expected": "learning"
+    },
+    {
+      "name": "due sessioni, tutte le serie in cima: sale",
+      "history": [
+        [
+          {
+            "weight": 60,
+            "reps": 10
+          }
+        ],
+        [
+          {
+            "weight": 60,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 12
+          }
+        ]
+      ],
+      "expected": "up"
+    },
+    {
+      "name": "due sessioni, una serie sotto la cima: resta",
+      "history": [
+        [
+          {
+            "weight": 60,
+            "reps": 12
+          }
+        ],
+        [
+          {
+            "weight": 60,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 11
+          }
+        ]
+      ],
+      "expected": "hold"
+    },
+    {
+      "name": "la serie leggera non conta, conta il carico massimo",
+      "history": [
+        [
+          {
+            "weight": 60,
+            "reps": 8
+          }
+        ],
+        [
+          {
+            "weight": 40,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 12
+          },
+          {
+            "weight": 60,
+            "reps": 12
+          }
+        ]
+      ],
+      "expected": "up"
+    },
+    {
+      "name": "fascia personale 6-8: otto ripetizioni bastano",
+      "history": [
+        [
+          {
+            "weight": 100,
+            "reps": 6
+          }
+        ],
+        [
+          {
+            "weight": 100,
+            "reps": 8
+          },
+          {
+            "weight": 100,
+            "reps": 8
+          }
+        ]
+      ],
+      "range": [
+        6,
+        8
+      ],
+      "expected": "up"
+    },
+    {
+      "name": "a corpo libero (peso 0): niente da far salire",
+      "history": [
+        [
+          {
+            "weight": 0,
+            "reps": 20
+          }
+        ],
+        [
+          {
+            "weight": 0,
+            "reps": 25
+          }
+        ]
+      ],
+      "expected": "hold"
+    }
   ]
 }

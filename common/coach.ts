@@ -453,3 +453,18 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
     level, goal, daysPerWeek: out.length, days: out, minutes: out.map((dd) => estimateMinutes(dd)), weeklySets,
   }
 }
+
+// ---- 10.2 l'etichetta del carico -------------------------------------------------------------------------------------------
+
+export type LoadStatus = 'up' | 'learning' | 'hold'
+
+/**
+ * L'etichetta accanto al recupero (non cambia il carico: quello resta `nextLoad`, la doppia progressione).
+ * `history`: le serie di lavoro (riscaldamento escluso) delle sessioni concluse dello stesso esercizio, dalla più vecchia alla più recente.
+ * 'learning' = meno di due sessioni, Peak non ha ancora abbastanza dati; 'up' = oggi si propone più peso dell'ultima volta (tutte le serie al
+ * carico massimo hanno raggiunto la cima delle ripetizioni); 'hold' = si resta, o non c'è un peso da far salire.
+ */
+export function loadStatus(history: readonly (readonly { weight: number; reps: number }[])[], range: [number, number] = [8, 12]): LoadStatus {
+  if (history.length < 2) return 'learning'
+  return nextLoad([...history[history.length - 1]!], 1, range)?.up ? 'up' : 'hold'
+}

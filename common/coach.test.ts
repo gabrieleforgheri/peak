@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import {
   equipmentAllows, generateProgram, isCompoundMovement, MAX_WEEKLY_SETS, movementOf, splitFor, TARGET_SETS,
   type CoachAnswers, type DayKind, type GeneratedProgram,
+  loadStatus, type LoadStatus,
 } from './coach.ts'
 import type { CatalogEntry } from './catalog.ts'
 import { EQUIPMENT, type Equipment } from './docs.ts'
@@ -50,6 +51,7 @@ const compactProgram = (p: GeneratedProgram) => ({
 
 interface Fx {
   generate: { name: string; answers: CoachAnswers; owned: string[]; expected: ReturnType<typeof compactProgram> }[]
+  loadStatus: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number]; expected: LoadStatus }[]
 }
 
 
@@ -67,9 +69,20 @@ const GENERATE: { name: string; answers: CoachAnswers; owned?: string[]; rotateT
 ]
 const build = (c: (typeof GENERATE)[number]): GeneratedProgram => generateProgram(c.answers, CATALOG, c.owned)
 
+const LOAD: { name: string; history: { weight: number; reps: number }[][]; range?: [number, number] }[] = [
+  { name: 'nessuna sessione', history: [] },
+  { name: 'una sola sessione, anche in cima alle ripetizioni', history: [[{ weight: 60, reps: 12 }, { weight: 60, reps: 12 }]] },
+  { name: 'due sessioni, tutte le serie in cima: sale', history: [[{ weight: 60, reps: 10 }], [{ weight: 60, reps: 12 }, { weight: 60, reps: 12 }, { weight: 60, reps: 12 }]] },
+  { name: 'due sessioni, una serie sotto la cima: resta', history: [[{ weight: 60, reps: 12 }], [{ weight: 60, reps: 12 }, { weight: 60, reps: 11 }]] },
+  { name: 'la serie leggera non conta, conta il carico massimo', history: [[{ weight: 60, reps: 8 }], [{ weight: 40, reps: 12 }, { weight: 60, reps: 12 }, { weight: 60, reps: 12 }]] },
+  { name: 'fascia personale 6-8: otto ripetizioni bastano', history: [[{ weight: 100, reps: 6 }], [{ weight: 100, reps: 8 }, { weight: 100, reps: 8 }]], range: [6, 8] },
+  { name: 'a corpo libero (peso 0): niente da far salire', history: [[{ weight: 0, reps: 20 }], [{ weight: 0, reps: 25 }]] },
+]
+
 const writeFixture = (): void => {
   const fx: Fx = {
     generate: GENERATE.map((c) => ({ name: c.name, answers: c.answers, owned: c.owned ?? [], expected: compactProgram(build(c)) })),
+    loadStatus: LOAD.map((c) => ({ ...c, expected: loadStatus(c.history, c.range) })),
   }
   writeFileSync(FIXTURE, JSON.stringify({ _: 'Vettori di prova dell\'allenatore (coach.ts). Generati da coach.test.ts con COACH_FIXTURE_WRITE=1; i programmi sono in forma compatta (righe di riscaldamento da 8 ripetizioni + serie uguali). Il catalogo è catalog.json; il report usa gli allenamenti di statistics.json.', ...fx }, null, 2) + '\n')
 }
@@ -224,5 +237,13 @@ test('coach: le schede della fixture (da leggere come specifica per Swift)', () 
     // la forma compatta è la stessa dei programmi pronti
     assert.deepEqual(p.days.map((d) => d.items), c.expected.days.map((d) => d.items.map(expand)), c.name)
   })
+})
+
+// ---- 10.2 ------------------------------------------------------------------------------------------------------------------------
+
+test('loadStatus: in apprendimento, sale o resta (il carico resta nextLoad)', () => {
+  assert.equal(fx.loadStatus.length, LOAD.length)
+  for (const c of fx.loadStatus) assert.equal(loadStatus(c.history, c.range), c.expected, c.name)
+  assert.deepEqual(fx.loadStatus.map((c) => c.expected), ['learning', 'learning', 'up', 'hold', 'up', 'up', 'hold'])
 })
 
