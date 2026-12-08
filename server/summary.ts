@@ -13,8 +13,11 @@ export interface Summary {
   unita: 'kg' | 'lb'
   ultimo: { data: string; durataSec: number; volumeKg: number; record: number; nome: string } | null
   trentaGiorni: { sessioni: number; volumeKg: number; record: number; settimane: number }
-  ultimiRecord: { esercizio: string; pesoKg: number; rip: number; data: string; auto: boolean }[]
+  /** `secondi`/`distanzaM` solo per i record dei tipi a durata e distanza (pesoKg e rip allora sono 0): assenti per gli altri. */
+  ultimiRecord: { esercizio: string; pesoKg: number; rip: number; data: string; auto: boolean; secondi?: number; distanzaM?: number }[]
 }
+
+const sec = (r: object) => r as { seconds?: number; distance?: number }
 
 export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
   const d = split(docs)
@@ -59,6 +62,7 @@ export function summarize(docs: Iterable<LiveDoc>, now = Date.now()): Summary {
       settimane: weeklyStreak(stat, now),
     },
     ultimiRecord: all.sort((a, b) => b.date - a.date).slice(0, 5)
-      .map((r) => ({ esercizio: exName.get(r.exercise)!, pesoKg: r.weight, rip: r.reps, data: new Date(r.date).toISOString(), auto: r.auto })),
+      .map((r) => ({ esercizio: exName.get(r.exercise)!, pesoKg: r.weight, rip: r.reps, data: new Date(r.date).toISOString(), auto: r.auto,
+        ...(sec(r).seconds !== undefined ? { secondi: sec(r).seconds } : {}), ...(sec(r).distance !== undefined ? { distanzaM: sec(r).distance } : {}) })),
   }
 }
