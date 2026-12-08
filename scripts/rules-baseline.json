@@ -110,7 +110,6 @@
   "web-color-literal": {
     "web/src/components/AddSetSheet.svelte": 9,
     "web/src/components/CardBackground.svelte": 3,
-    "web/src/components/Donut.svelte": 2,
     "web/src/components/FriendsList.svelte": 1,
     "web/src/components/GoalPicker.svelte": 2,
     "web/src/components/Heatmap.svelte": 1,
@@ -126,10 +125,8 @@
     "web/src/components/TemplateEditor.svelte": 1,
     "web/src/components/Tip.svelte": 2,
     "web/src/components/Tour.svelte": 4,
-    "web/src/components/WeekBars.svelte": 1,
     "web/src/pages/ExerciseDetail.svelte": 1,
     "web/src/pages/Friends.svelte": 3,
-    "web/src/pages/Me.svelte": 2,
     "web/src/pages/Session.svelte": 3,
     "web/src/pages/Settings.svelte": 2,
     "web/src/pages/Summary.svelte": 1
@@ -150,7 +147,7 @@
     "web/src/components/WeekBars.svelte": 1,
     "web/src/pages/ExerciseDetail.svelte": 2,
     "web/src/pages/Maxes.svelte": 1,
-    "web/src/pages/Me.svelte": 6,
+    "web/src/pages/Me.svelte": 5,
     "web/src/pages/Onboarding.svelte": 7,
     "web/src/pages/Session.svelte": 2,
     "web/src/pages/Summary.svelte": 2,

@@ -4,7 +4,7 @@
 	import { PLATES_KG_ALL, PLATES_LB_ALL, round2, toDisplay } from '@common/domain.ts'
 	import { changeUnit, eraseAll, setSetting } from '../lib/actions.ts'
 	import { fromUnit, toUnit, unit } from '../lib/fmt.ts'
-	import { applyLang, lang, t, tn } from '../lib/i18n.ts'
+	import { applyLang, lang, locale, t, tn } from '../lib/i18n.ts'
 	import { play, setSounds, soundsOn } from '../lib/sound.ts'
 	import { go, route } from '../lib/router.svelte.ts'
 	import { S, getModel } from '../lib/store.svelte.ts'
@@ -19,6 +19,9 @@
 	const m = $derived(getModel())
 	const s = $derived(m.settings)
 	const ACCENT_RGB: Record<string, string> = { lime: '184,240,77', ember: '255,148,61', ice: '115,204,255', violet: '173,140,255', coral: '255,115,115' }
+	// il primo giorno della settimana del calendario: i nomi dei giorni dalla lingua, 2024-01-01 è un lunedì
+	const DAY_NAME = (i: number) => new Intl.DateTimeFormat(locale, { weekday: 'long' }).format(new Date(2024, 0, 1 + i))
+	const WEEK_START: [string, number][] = [['mon', 0], ['sun', 6], ['sat', 5]]
 	const ACCENT_NAME: Record<string, string> = { lime: t('Lime'), ember: t('Brace'), ice: t('Ghiaccio'), violet: t('Viola'), coral: t('Corallo') }
 
 	let devices = $state<{ id: number; name: string; created_at: number; used_at: number | null }[]>([])
@@ -149,6 +152,9 @@
 					<button aria-label={ACCENT_NAME[a]} onclick={() => setSetting('accent', a)} style="width:38px;height:38px;border-radius:50%;border:3px solid {s.accent === a ? '#fff' : 'transparent'};background:rgb({ACCENT_RGB[a]})"></button>
 				{/each}
 			</div></div>
+		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Primo giorno della settimana')}</span>
+			<div class="seg">{#each WEEK_START as [id, d]}<button style="text-transform:capitalize" class:on={s.weekStart === id} onclick={() => setSetting('weekStart', id)}>{DAY_NAME(d)}</button>{/each}</div>
+			<div class="small muted" style="margin:6px 4px 0">{t('Vale solo per il calendario: serie di settimane e obiettivo restano da lunedì.')}</div></div>
 		<label class="row between"><span>{t('Suoni')}<br /><span class="small muted">{t('Effetti sonori per serie, record e fine allenamento.')}</span></span>
 			<input class="toggle" type="checkbox" checked={sounds} onchange={(e) => { sounds = e.currentTarget.checked; setSounds(sounds); play('set') }} /></label>
 		<button class="btn block" onclick={() => setSetting('tutorialDone', false)}>{t('Rivedi il tutorial')}</button>

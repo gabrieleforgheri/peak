@@ -7,7 +7,7 @@ Componenti Svelte 5 riusabili dell'app Peak: fogli modali, selettori, grafici e 
 - Fogli: `Sheet.svelte` (base: `title`, `onclose`, `children`, `action`; blocca lo scroll del body, chiude con Esc), `AddSetSheet`, `BodyWeightSheet`, `EditMaxSheet`, `MuscleDetailSheet`.
 - Editor: `ExerciseEditor`, `TemplateEditor`, `ProgramEditor`.
 - Selettori: `CatalogPicker`, `ExercisePicker`, `FocusPicker`, `GoalPicker`, `IconPicker`, `Stepper`.
-- Grafici e figure: `Heatmap`, `LineChart`, `WeekBars`, `Donut`, `Podium`, `MuscleFigure`, `PlateBar`, `SummitHero`, `BodyWeightCard`, `MonthGroups`, `Medal`, `CardBackground`.
+- Grafici e figure: `Heatmap`, `LineChart`, `WeekBars` (valori e formato dalle proprieta'), `MultiLineChart`, `Radar`, `BodyMap`, `Sparkline`, `MonthGrid` (questi cinque sono puri: proprieta' in, nessun accesso allo store, alternativa testuale con `label`/`summary`; riusabili per il report e il confronto con gli amici; colori dalle variabili `--cat-1..16`, `--band` di `app.css`), `Podium`, `MuscleFigure`, `PlateBar`, `SummitHero`, `BodyWeightCard`, `MonthGroups`, `Medal`, `CardBackground`.
 - Icone e miniature: `Icon` (nome -> glifo), `Glyph`, `TemplateIcon`, `Thumb`, `FigThumb`; `solid-icons.ts` (set di icone); licenze in `Icon.LICENSE.txt` e `solid-icons.LICENSE.txt`.
 - Altro: `Tour` (tutorial al primo avvio, ancorato agli attributi `data-tour`), `InstallBanner`, `FriendsList`.
 - Le pagine che li montano sono in [../pages](../pages/README.md); logica e stato in [../lib](../lib/README.md).
