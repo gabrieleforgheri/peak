@@ -79,8 +79,7 @@ struct TrainingSettingsView: View {
                         Stepper(value: $settings.warmupSteps[index].reps, in: 1...30) {
                             Text("× \(settings.warmupSteps[index].reps)").font(Theme.Text.body.monospacedDigit())
                         }
-                        Button { settings.warmupSteps.remove(at: index) } label: { Image(systemName: "minus.circle") }
-                            .frame(width: 44, height: 44)
+                        Button { settings.warmupSteps.remove(at: index) } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44).contentShape(.rect) }
                             .accessibilityLabel("Togli il passo")
                     }
                 }
@@ -112,8 +111,7 @@ struct TrainingSettingsView: View {
                         Text(bar.name).font(Theme.Text.subhead)
                         Spacer()
                         Text(Fmt.weight(bar.weight, unit: settings.unit)).font(Theme.Text.body.monospacedDigit()).foregroundStyle(Theme.textSecondary)
-                        Button { settings.bars.removeAll { $0.id == bar.id } } label: { Image(systemName: "minus.circle") }
-                            .frame(width: 44, height: 44)
+                        Button { settings.bars.removeAll { $0.id == bar.id } } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44).contentShape(.rect) }
                             .accessibilityLabel("Togli \(bar.name)")
                     }
                 }

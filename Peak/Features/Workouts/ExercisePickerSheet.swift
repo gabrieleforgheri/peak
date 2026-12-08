@@ -14,21 +14,24 @@ struct ExercisePickerSheet: View {
 
     /// I gruppi di oggi. Vuoto = tutti.
     let focus: Set<MuscleGroup>
+    /// Macchinari da non proporre: quando si sostituisce, quelli già nell'allenamento.
+    let hiding: Set<UUID>
     let onSelect: (Exercise) -> Void
     /// Scelta multipla (HEVY 1.13): si segnano più voci e si aggiungono con un tocco. `nil` = si sceglie una voce sola.
     let onSelectMany: (([Exercise]) -> Void)?
     @State private var picked: [Exercise] = []
 
-    init(focus: Set<MuscleGroup> = [], onSelect: @escaping (Exercise) -> Void) {
-        self.init(focus: focus, onSelect: onSelect, onSelectMany: nil)
+    init(focus: Set<MuscleGroup> = [], hiding: Set<UUID> = [], onSelect: @escaping (Exercise) -> Void) {
+        self.init(focus: focus, hiding: hiding, onSelect: onSelect, onSelectMany: nil)
     }
 
     init(focus: Set<MuscleGroup> = [], onSelectMany: @escaping ([Exercise]) -> Void) {
-        self.init(focus: focus, onSelect: { _ in }, onSelectMany: onSelectMany)
+        self.init(focus: focus, hiding: [], onSelect: { _ in }, onSelectMany: onSelectMany)
     }
 
-    private init(focus: Set<MuscleGroup>, onSelect: @escaping (Exercise) -> Void, onSelectMany: (([Exercise]) -> Void)?) {
+    private init(focus: Set<MuscleGroup>, hiding: Set<UUID>, onSelect: @escaping (Exercise) -> Void, onSelectMany: (([Exercise]) -> Void)?) {
         self.focus = focus
+        self.hiding = hiding
         self.onSelect = onSelect
         self.onSelectMany = onSelectMany
         var descriptor = FetchDescriptor<WorkoutSet>(
@@ -61,7 +64,7 @@ struct ExercisePickerSheet: View {
     private var isFiltering: Bool { !focus.isEmpty && !showAll }
 
     private func isVisible(_ exercise: Exercise) -> Bool {
-        !isFiltering || focus.contains(exercise.muscleGroup)
+        !hiding.contains(exercise.uuid) && (!isFiltering || focus.contains(exercise.muscleGroup))
     }
 
     private var grouped: [(group: MuscleGroup, items: [Exercise])] {

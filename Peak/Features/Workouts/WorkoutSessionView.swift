@@ -382,7 +382,7 @@ struct WorkoutSessionView: View {
             })
         }
         .sheet(item: $replacing) { old in
-            ExercisePickerSheet(focus: workout.focus, onSelect: { new in
+            ExercisePickerSheet(focus: workout.focus, hiding: Set(list.map(\.exercise)), onSelect: { new in
                 let known = freshKnown()
                 if items(known).contains(where: { $0.exercise == new.uuid }) {
                     Haptics.warning()

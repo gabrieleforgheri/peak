@@ -126,8 +126,7 @@ struct WarmupSheet: View {
                     Stepper(value: $steps[index].reps, in: 1...30) {
                         Text("× \(steps[index].reps)").font(Theme.Text.body.monospacedDigit())
                     }
-                    Button { steps.remove(at: index) } label: { Image(systemName: "minus.circle") }
-                        .frame(width: 44, height: 44)
+                    Button { steps.remove(at: index) } label: { Image(systemName: "minus.circle").frame(width: 44, height: 44).contentShape(.rect) }
                         .accessibilityLabel("Togli il passo")
                 }
             }
