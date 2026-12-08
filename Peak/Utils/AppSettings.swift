@@ -97,6 +97,12 @@ final class AppSettings {
         static let rpeEnabled = false
         static let previousFrom = "any"
         static let supersetScroll = true
+        // fase 2, 4 e 5 di HEVY.md
+        static let weekStart = Statistics.WeekStart.mon
+        static let sex = ""
+        static let birthYear = 0
+        static let photosOnAccount = false
+        static let lengthUnit = Measurements.LengthUnit.cm
     }
 
     private enum Key {
@@ -127,6 +133,11 @@ final class AppSettings {
         static let rpeEnabled = "settings.rpeEnabled"
         static let previousFrom = "settings.previousFrom"
         static let supersetScroll = "settings.supersetScroll"
+        static let weekStart = "settings.weekStart"
+        static let sex = "settings.sex"
+        static let birthYear = "settings.birthYear"
+        static let photosOnAccount = "settings.photosOnAccount"
+        static let lengthUnit = "settings.lengthUnit"
     }
 
     private let defaults: UserDefaults
@@ -278,6 +289,31 @@ final class AppSettings {
         didSet { defaults.set(supersetScroll, forKey: Key.supersetScroll) }
     }
 
+    /// Da che giorno parte la settimana nel Calendario (solo lì: serie di settimane, obiettivo e statistiche restano da lunedì). Segue l'account.
+    var weekStart: Statistics.WeekStart {
+        didSet { defaults.set(weekStart.rawValue, forKey: Key.weekStart) }
+    }
+
+    /// Per il livello di forza: "" = non detto, "m" o "f". Privato: non esce mai verso gli amici. Segue l'account.
+    var sex: String {
+        didSet { defaults.set(sex, forKey: Key.sex) }
+    }
+
+    /// Anno di nascita per il livello di forza; 0 = non detto. Privato come `sex`. Segue l'account.
+    var birthYear: Int {
+        didSet { defaults.set(birthYear, forKey: Key.birthYear) }
+    }
+
+    /// Le foto dei progressi vanno anche sull'account (di base restano su questo iPhone). Segue l'account.
+    var photosOnAccount: Bool {
+        didSet { defaults.set(photosOnAccount, forKey: Key.photosOnAccount) }
+    }
+
+    /// Unità delle lunghezze mostrate (nei dati restano cm). Segue l'account.
+    var lengthUnit: Measurements.LengthUnit {
+        didSet { defaults.set(lengthUnit.rawValue, forKey: Key.lengthUnit) }
+    }
+
     var lastBackupDate: Date? {
         didSet { defaults.set(lastBackupDate, forKey: Key.lastBackup) }
     }
@@ -311,6 +347,11 @@ final class AppSettings {
         self.rpeEnabled = defaults.object(forKey: Key.rpeEnabled) as? Bool ?? Defaults.rpeEnabled
         self.previousFrom = defaults.string(forKey: Key.previousFrom) ?? Defaults.previousFrom
         self.supersetScroll = defaults.object(forKey: Key.supersetScroll) as? Bool ?? Defaults.supersetScroll
+        self.weekStart = Statistics.WeekStart(rawValue: defaults.string(forKey: Key.weekStart) ?? "") ?? Defaults.weekStart
+        self.sex = ["m", "f"].contains(defaults.string(forKey: Key.sex) ?? "") ? defaults.string(forKey: Key.sex)! : Defaults.sex
+        self.birthYear = defaults.object(forKey: Key.birthYear) as? Int ?? Defaults.birthYear
+        self.photosOnAccount = defaults.object(forKey: Key.photosOnAccount) as? Bool ?? Defaults.photosOnAccount
+        self.lengthUnit = Measurements.LengthUnit(rawValue: defaults.string(forKey: Key.lengthUnit) ?? "") ?? Defaults.lengthUnit
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)

@@ -123,7 +123,8 @@ struct PeakAPI {
     }
 
     func pull(since cursor: Int) async throws -> (rev: Int, docs: [WireDoc]) {
-        let answer = try object(await send("api/sync", query: [URLQueryItem(name: "dopo", value: String(cursor))]))
+        // `formato`: senza, il server non manda le misure (un iPhone di prima non saprebbe cosa farne)
+        let answer = try object(await send("api/sync", query: [URLQueryItem(name: "dopo", value: String(cursor)), URLQueryItem(name: "formato", value: String(Self.formato))]))
         guard let rev = (answer["rev"] as? NSNumber)?.intValue, let docs = answer["docs"] as? [Any] else { throw PeakAPIError.invalidAnswer }
         return (rev, docs.compactMap(WireDoc.init(json:)))
     }

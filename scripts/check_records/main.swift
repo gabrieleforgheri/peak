@@ -233,4 +233,9 @@ planTotal += sessionResult.total
 planFailed += sessionResult.failed
 print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
 
-exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)
+// Esercizio, statistiche, misure e volume col peso corporeo: scripts/check_records/stats_checks.swift.
+let statisticsFailed = runStatsChecks(exerciseStats: argument(7, "common/fixtures/exercise-stats.json"), strength: argument(8, "common/strength.json"),
+                                      statistics: argument(9, "common/fixtures/statistics.json"), measurements: argument(10, "common/fixtures/measurements.json"),
+                                      volume: argument(11, "common/fixtures/volume.json"))
+
+exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed == 0 ? 0 : 1)

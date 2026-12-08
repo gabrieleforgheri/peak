@@ -182,9 +182,12 @@ final class SyncService {
         return photoCache.sha(exercise.uuid, photo)
     }
 
+    /// La foto dei progressi è sull'account (salita da qui o scaricata dal server): solo allora il suo sha entra nei documenti.
+    private func onAccount(_ sha: String) -> Bool { store.uploadedPhotos.contains(sha) }
+
     /// Tutto, sul contesto principale: solo per `commit`, che deve registrare ciò che ha appena applicato.
     private func encode() throws -> SyncDocs.Encoded {
-        try SyncDocs.encodeAll(context: context, settings: settings!, photoSha: { sha(of: $0) })
+        try SyncDocs.encodeAll(context: context, settings: settings!, photoSha: { sha(of: $0) }, onAccount: { onAccount($0) })
     }
 
     /// L'istantanea dei documenti locali. La parte pesante (leggere ogni macchinario, serie, pesata, codificare,
@@ -194,6 +197,8 @@ final class SyncService {
         let container = container!
         let cache = photoCache
         let uploaded = store.uploadedPhotos
+        // le foto dei progressi salgono solo con l'opzione accesa: spenta, nessun byte né sha lascia il telefono
+        let sendProgress = settings!.photosOnAccount
         var snapshot = try await Task.detached(priority: .utility) { () throws -> SyncSnapshot in
             let context = ModelContext(container)
             var snapshot = SyncSnapshot()
@@ -203,6 +208,8 @@ final class SyncService {
                 snapshot.photoShas.insert(sha)
                 if !uploaded.contains(sha) { snapshot.newPhotos[sha] = photo }
                 return sha
+            }, onAccount: { uploaded.contains($0) }, localPhoto: { sha in
+                if sendProgress, snapshot.newProgressPhotos[sha] == nil, let bytes = ProgressPhotos.data(sha) { snapshot.newProgressPhotos[sha] = bytes }
             })
             snapshot.add(encoded)
             return snapshot
@@ -277,7 +284,10 @@ final class SyncService {
         guard formatDue || !pending.isEmpty else { return false }
         let answer = try await api.pull(since: 0)
         let candidates = formatDue ? answer.docs.filter(SyncDocs.hasNewFields) : []
-        let photos = try await downloadPhotos(for: candidates, api)
+        // Le misure (fase 5): fino a questo aggiornamento il server non le mandava a chi non dichiarava `formato`, quindi il cursore
+        // salvato è già oltre di loro e il pull di sempre non le vedrebbe mai. Questa lettura da 0 le porta, una volta sola.
+        let measurementDocs = formatDue ? answer.docs.filter { $0.kind == "measurement" } : []
+        let photos = try await downloadPhotos(for: candidates + measurementDocs, api)
         guard state == .connected, epoch == generation else { needsAnotherRound = state == .connected; return nil }
 
         // da qui nessun `await`: ciò che si decide vale quando si applica
@@ -297,6 +307,8 @@ final class SyncService {
             case .ignore: break
             }
         }
+        // le misure seguono le regole del pull di sempre (modifica locale più nuova, o fatta dopo l'istantanea, vince)
+        refresh += filterWanted(measurementDocs, current: current, force: false)
         for doc in answer.docs where !doc.deleted && doc.kind == "setting" && pending.contains(doc.key) {
             // cambiata qui mentre si scaricava: vince quella locale
             if hashChanged(doc.key) == false { refresh.append(doc) } else { needsAnotherRound = true }
@@ -335,6 +347,38 @@ final class SyncService {
                 store.uploadedPhotos.insert(digest) // troppe foto sul server: il macchinario resta senza, non si blocca tutto
             }
         }
+        // Foto dei progressi (solo con l'opzione accesa, `takeSnapshot`): se il server dice «troppe foto» restano sul telefono e si
+        // riprova al giro dopo. Salite, il documento della voce le richiama: serve un altro giro, che le vede in `uploadedPhotos`.
+        progressPhotosFull = false
+        for (digest, data) in snapshot.newProgressPhotos where !store.uploadedPhotos.contains(digest) {
+            do {
+                try await api.putPhoto(sha: digest, data: data)
+                store.uploadedPhotos.insert(digest)
+                needsAnotherRound = true
+            } catch PeakAPIError.accountNotEmpty {
+                progressPhotosFull = true
+            }
+        }
+    }
+
+    /// Il server ha rifiutato una foto dei progressi perché ne ha già troppe: resta solo sul telefono (lo dice la pagina Misure).
+    private(set) var progressPhotosFull = false
+
+    /// Spegnendo `photosOnAccount`, dopo conferma: le foto già sull'account non vi stanno più. I documenti ripartono senza `photo`, le
+    /// copie sul telefono restano e il server toglie i byte con la pulizia notturna (nessuna voce li richiama più).
+    func removeProgressPhotosFromAccount() {
+        guard let container else { return }
+        let shas = Set(((try? container.mainContext.fetch(FetchDescriptor<BodyMeasurement>())) ?? []).map(\.photoSha).filter { !$0.isEmpty })
+        store.uploadedPhotos.subtract(shas)
+        persist()
+        requestSync()
+    }
+
+    /// Quante foto dei progressi sono già sull'account e quante solo su questo iPhone.
+    func progressPhotoCounts(_ measurements: [BodyMeasurement]) -> (onAccount: Int, deviceOnly: Int) {
+        let shas = measurements.map(\.photoSha).filter { !$0.isEmpty }
+        let on = shas.filter { store.uploadedPhotos.contains($0) }.count
+        return (on, shas.count - on)
     }
 
     private func downloadPhotos(for docs: [WireDoc], _ api: PeakAPI) async throws -> [String: Data] {
@@ -352,6 +396,18 @@ final class SyncService {
                 continue // il server non ha la foto (rifiutata o mai caricata): il macchinario resta senza, come sul web
             }
             store.uploadedPhotos.insert(digest)
+        }
+        // Foto dei progressi che il server richiama: sull'account lo sono comunque (il documento le porta); i byte si scaricano
+        // solo se questo iPhone non li ha già. Una foto che il server non ha resta senza file: la vista mostra un segnaposto.
+        for doc in docs where doc.kind == "measurement" && !doc.deleted {
+            guard let digest = doc.data?["photo"] as? String, !digest.isEmpty else { continue }
+            store.uploadedPhotos.insert(digest)
+            guard !ProgressPhotos.has(digest), out[digest] == nil else { continue }
+            do {
+                out[digest] = try await api.photo(sha: digest)
+            } catch PeakAPIError.server(404) {
+                continue
+            }
         }
         return out
     }
@@ -407,7 +463,15 @@ final class SyncService {
         // Una modifica fatta dopo l'istantanea non è ancora "sporca" per lo stato: si vede dal documento
         // locale di adesso, che non ha più l'hash registrato. Quel documento non si sovrascrive: parte al prossimo giro.
         let current = force ? [:] : try encode()
-        let wanted = docs.filter { doc in
+        let wanted = filterWanted(docs, current: current, force: force)
+        guard !wanted.isEmpty else { return }
+        let photos = try await downloadPhotos(for: wanted, api)
+        try commit(wanted, photos: photos)
+    }
+
+    /// Quali dei documenti arrivati si applicano: non quelli con una modifica locale più nuova, né già uguali, né toccati dopo l'istantanea.
+    private func filterWanted(_ docs: [WireDoc], current: SyncDocs.Encoded, force: Bool) -> [WireDoc] {
+        docs.filter { doc in
             guard !force, let entry = store.entries[doc.key] else { return true }
             if entry.dirty && entry.m > doc.m { return false }
             if !entry.dirty && entry.m == doc.m && entry.deleted == doc.deleted { return false }
@@ -417,15 +481,12 @@ final class SyncService {
             }
             return true
         }
-        guard !wanted.isEmpty else { return }
-        let photos = try await downloadPhotos(for: wanted, api)
-        try commit(wanted, photos: photos)
     }
 
     /// La parte che tocca i modelli: sincrona, dopo che la rete ha finito.
     private func commit(_ docs: [WireDoc], photos: [String: Data]) throws {
         knownPhotos = nil // le foto locali stanno per cambiare: l'elenco dell'istantanea non vale più
-        let applied = try SyncDocs.apply(docs, context: context, settings: settings!, photos: photos)
+        let applied = try SyncDocs.apply(docs, context: context, settings: settings!, photos: photos, onAccount: { onAccount($0) })
         try context.save()
         RecordService.recomputeAll(context: context)
 
@@ -516,7 +577,8 @@ final class SyncService {
         let workouts = (try? context.fetchCount(FetchDescriptor<Workout>())) ?? 0
         let records = (try? context.fetchCount(FetchDescriptor<MaxRecord>())) ?? 0
         let weights = (try? context.fetchCount(FetchDescriptor<BodyWeightEntry>())) ?? 0
-        return workouts + records + weights > 0
+        let measurements = (try? context.fetchCount(FetchDescriptor<BodyMeasurement>())) ?? 0
+        return workouts + records + weights + measurements > 0
     }
 
     var localHasExercises: Bool {
@@ -536,19 +598,26 @@ final class SyncService {
     /// Carica i dati dell'iPhone sul server (`first`: la prima scelta su un account vuoto).
     func uploadLocalData(replace: Bool, first: Bool) async throws {
         guard let api else { throw PeakAPIError.unauthorized }
-        try await api.importBackup(BackupService.data(context: context), replace: replace, first: first)
+        // le foto dei progressi vanno col file solo se l'utente ha acceso l'opzione: altrimenti restano sul telefono
+        try await api.importBackup(BackupService.data(context: context, includeProgressPhotos: settings?.photosOnAccount ?? false), replace: replace, first: first)
     }
 
     func uploadBackup(_ data: Data, replace: Bool, first: Bool) async throws {
         guard let api else { throw PeakAPIError.unauthorized }
-        try await api.importBackup(data, replace: replace, first: first)
+        // le foto dei progressi di un file non partono per il server se l'opzione è spenta (`replaceLocalWithServer(attachingPhotosFrom:)` le rimette qui)
+        let body = settings?.photosOnAccount == true ? data : BackupService.removingProgressPhotos(from: data)
+        try await api.importBackup(body, replace: replace, first: first)
     }
 
     /// Sostituisce i dati dell'iPhone con quelli del server. La rete si usa per prima: se cade, i dati
     /// locali non sono stati toccati.
-    func replaceLocalWithServer() async throws {
+    /// Le foto dei progressi che il server non ha restano legate alle loro voci (stesso uuid): quelle già qui, e quelle di un file appena importato
+    /// (`attachingPhotosFrom`).
+    func replaceLocalWithServer(attachingPhotosFrom backup: Data? = nil) async throws {
         guard let api else { throw PeakAPIError.unauthorized }
         let answer = try await api.pull(since: 0)
+        let devicePhotos = Dictionary(((try? context.fetch(FetchDescriptor<BodyMeasurement>())) ?? []).filter { !$0.photoSha.isEmpty && !onAccount($0.photoSha) }.map { ($0.uuid, $0.photoSha) },
+                                      uniquingKeysWith: { first, _ in first })
         knownPhotos = nil // un giro in corso non deve prestare il suo elenco: qui le foto locali si leggono davvero
         let photos = try await downloadPhotos(for: answer.docs, api)
 
@@ -557,6 +626,7 @@ final class SyncService {
         try context.delete(model: MaxRecord.self)
         try context.delete(model: Exercise.self)
         try context.delete(model: BodyWeightEntry.self)
+        try context.delete(model: BodyMeasurement.self)
         try context.delete(model: WorkoutTemplate.self)
         try context.delete(model: WorkoutProgram.self)
         try context.save()
@@ -565,6 +635,11 @@ final class SyncService {
         store.entries = [:]
 
         try commit(answer.docs, photos: photos)
+        for m in (try? context.fetch(FetchDescriptor<BodyMeasurement>())) ?? [] where m.photoSha.isEmpty {
+            if let sha = devicePhotos[m.uuid], ProgressPhotos.has(sha) { m.photoSha = sha }
+        }
+        try context.save()
+        if let backup { BackupService.attachProgressPhotos(from: backup, context: context) }
         store.cursor = answer.rev
         // tutto scaricato e applicato da questa versione: niente da recuperare
         store.format = PeakAPI.formato
@@ -586,6 +661,8 @@ private struct SyncSnapshot: Sendable {
     var photoShas: Set<String> = []
     /// Foto non ancora salite, coi byte letti insieme allo sha: documento e file non possono divergere.
     var newPhotos: [String: Data] = [:]
+    /// Foto dei progressi ancora solo sul telefono, da caricare solo con `photosOnAccount`.
+    var newProgressPhotos: [String: Data] = [:]
 
     mutating func add(_ docs: SyncDocs.Encoded) {
         for (key, doc) in docs {

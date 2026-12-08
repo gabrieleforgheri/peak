@@ -26,7 +26,9 @@ enum PeakSchemaV1: VersionedSchema {
             WorkoutSet.self,
             BodyWeightEntry.self,
             WorkoutTemplate.self,
-            WorkoutProgram.self
+            WorkoutProgram.self,
+            // aggiunta senza una nuova versione: un'entità nuova la crea SwiftData da solo (HEVY 5.1)
+            BodyMeasurement.self
         ]
     }
 }

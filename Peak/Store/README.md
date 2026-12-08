@@ -1,0 +1,26 @@
+# Store
+
+## Overview
+Persistenza, rete e integrazioni di sistema: contenitore SwiftData, backup, sincronizzazione con peak.yrb4g.com, Salute, Watch, Live Activity, social.
+
+## Interface
+- `AppStore` (schema, `makeContainer`, `sharedContainer`, `isFallback`).
+- `RecordService`: `addSet`, `recompute` (unico percorso di scrittura delle serie).
+- `BackupService`, `RestoreMode`, `BackupError`, DTO in `BackupFile`/`*DTO`.
+- `SyncService` (`State`, `SyncStore`), `SyncDocs`, `PeakAPI`, `WireDoc`, `PeakAPIError`, `PeakLogin`, `PeakKeychain`/`PeakCredentials`.
+- `PeakSocial` (`FriendPerson`, `FriendLists`, `LeagueRow`, `SharedMax`, `NewsEvent`…), `SocialStore`, `Insights`.
+- `HealthService`, `WatchBridge` (messaggi da `../WatchShared/`), `WorkoutActivity` (attributi in `../Shared/`), `RestTimer`.
+
+## Invariants
+- Se `AppStore.isFallback` è `true` niente esce dall'app: né backup automatico né sincronizzazione.
+- La sincronizzazione confronta hash per documento; vince l'ultima modifica (`m` in ms); i record da allenamento non viaggiano.
+- Prima di cancellare/sostituire dati locali si scrive `Documents/Peak-prima-del-collegamento.json`; la rete si usa prima delle modifiche locali.
+- Il token sta solo nel portachiavi; `PeakAPI.base` è un indirizzo fisso.
+- Date di backup/sync a secondi interi (`PeakDates`).
+
+## Side Effects
+- Disco (`Documents/backup-latest.json`, stato di sync), portachiavi, rete verso peak.yrb4g.com, HealthKit, WatchConnectivity, ActivityKit.
+
+## Verification
+- Run: `xcodebuild test -scheme Peak -destination 'id=<iPhone UDID>' -allowProvisioningUpdates` (solo iPhone fisico, mai simulatore; non eseguirlo su questo Mac senza chiedere).
+- Controllo di compilazione senza esecuzione: `swiftc -typecheck` sui sorgenti di `Peak/`, `Shared/` e `WatchShared/` (percorsi dalla radice del repo).

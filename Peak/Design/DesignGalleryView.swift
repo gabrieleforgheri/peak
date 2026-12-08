@@ -202,6 +202,16 @@ private struct GalleryComponents: View {
             }
         }
 
+        GallerySection(title: "Grafici: radar, figura, andamento, tavolozza") {
+            RadarChart(axes: ["Petto", "Schiena", "Gambe", "Spalle", "Braccia", "Core"], current: [12, 18, 9, 7, 10, 4], previous: [8, 14, 12, 9, 6, 5],
+                       colors: MuscleGroup.allCases.map(\.tint), summary: "Esempio")
+            BodyMapView(sets: ["chest": 8, "biceps": 3, "quadriceps": 12], label: "Esempio")
+            Sparkline(points: [60, 62, 61, 65, 68, 70])
+            HStack(spacing: Theme.Space.xs) {
+                ForEach(Theme.categorical.indices, id: \.self) { Circle().fill(Theme.categorical[$0]).frame(width: 16, height: 16) }
+            }
+        }
+
         GallerySection(title: "Schede") {
             GlassCard {
                 Text(verbatim: "GlassCard")

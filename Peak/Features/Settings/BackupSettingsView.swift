@@ -174,7 +174,7 @@ struct BackupSettingsView: View {
                 try sync.writePreConnectionBackup()
                 await sync.syncNow() // le modifiche locali non ancora salite non si perdono nel riallineamento
                 try await sync.uploadBackup(data, replace: replace, first: false)
-                try await sync.replaceLocalWithServer()
+                try await sync.replaceLocalWithServer(attachingPhotosFrom: data)
                 Haptics.success()
                 alert = AlertPayload(title: "Backup importato", message: "I dati sono su Peak e su questo iPhone.")
             } catch {

@@ -14,7 +14,7 @@ enum SyncDocs {
     typealias Encoded = [String: [String: Any]]
 
     /// Ordine di applicazione: prima i genitori (macchinari, allenamenti), poi ciò che li richiama.
-    static let applyOrder = ["setting", "exercise", "program", "template", "workout", "record", "set", "bodyweight"]
+    static let applyOrder = ["setting", "exercise", "program", "template", "workout", "record", "set", "bodyweight", "measurement"]
 
     nonisolated static func key(_ kind: String, _ uuid: UUID) -> String { "\(kind):\(uuid.uuidString)" }
 
@@ -24,7 +24,8 @@ enum SyncDocs {
     nonisolated static let settingKeys = [
         "unit", "accent", "restTimerEnabled", "restSeconds", "warmupRestPercent", "progressionEnabled", "repRangeMin",
         "repRangeMax", "plateCalculatorEnabled", "availablePlates", "tutorialDone", "tourSeen", "machineTipsSeen", "weeklyGoal", "language", "activeProgram",
-        "rpeEnabled", "previousFrom", "supersetScroll" // fase 1
+        "rpeEnabled", "previousFrom", "supersetScroll", // fase 1
+        "weekStart", "sex", "birthYear", "photosOnAccount", "lengthUnit"
     ]
 
     private static func settingValue(_ name: String, _ settings: AppSettings) -> Any {
@@ -49,6 +50,11 @@ enum SyncDocs {
         case "rpeEnabled": return settings.rpeEnabled
         case "previousFrom": return settings.previousFrom
         case "supersetScroll": return settings.supersetScroll
+        case "weekStart": return settings.weekStart.rawValue
+        case "sex": return settings.sex
+        case "birthYear": return settings.birthYear
+        case "photosOnAccount": return settings.photosOnAccount
+        case "lengthUnit": return settings.lengthUnit.rawValue
         default: return NSNull()
         }
     }
@@ -76,6 +82,11 @@ enum SyncDocs {
         case "rpeEnabled": return D.rpeEnabled
         case "previousFrom": return D.previousFrom
         case "supersetScroll": return D.supersetScroll
+        case "weekStart": return D.weekStart.rawValue
+        case "sex": return D.sex
+        case "birthYear": return D.birthYear
+        case "photosOnAccount": return D.photosOnAccount
+        case "lengthUnit": return D.lengthUnit.rawValue
         default: return NSNull()
         }
     }
@@ -110,6 +121,11 @@ enum SyncDocs {
         case "rpeEnabled": guard let v = value as? Bool else { return false }; settings.rpeEnabled = v
         case "previousFrom": guard let v = value as? String, ["any", "template"].contains(v) else { return false }; settings.previousFrom = v
         case "supersetScroll": guard let v = value as? Bool else { return false }; settings.supersetScroll = v
+        case "weekStart": guard let raw = value as? String, let v = Statistics.WeekStart(rawValue: raw) else { return false }; settings.weekStart = v
+        case "sex": guard let v = value as? String, ["", "m", "f"].contains(v) else { return false }; settings.sex = v
+        case "birthYear": guard let v = number(0, 2025), v == 0 || v >= 1900 else { return false }; settings.birthYear = Int(v)
+        case "photosOnAccount": guard let v = value as? Bool else { return false }; settings.photosOnAccount = v
+        case "lengthUnit": guard let raw = value as? String, let v = Measurements.LengthUnit(rawValue: raw) else { return false }; settings.lengthUnit = v
         case "availablePlates":
             guard let list = value as? [NSNumber] else { return false }
             settings.availablePlates = list.map(\.doubleValue)
@@ -131,7 +147,10 @@ enum SyncDocs {
 
     /// Tutto il resto, da un contesto qualunque (anche creato fuori dal main: la sincronizzazione lo fa per
     /// non bloccare l'interfaccia). `photoSha` dà lo sha256 della foto di un macchinario.
-    nonisolated static func encodeModels(context: ModelContext, photoSha: (Exercise) -> String) throws -> Encoded {
+    /// `onAccount(sha)`: la foto dei progressi è già sull'account (solo allora il suo sha entra nel documento: di base non esce
+    /// dall'iPhone); `localPhoto(sha)` è chiamata per ogni foto dei progressi che resta solo qui (la sincronizzazione la carica se serve).
+    nonisolated static func encodeModels(context: ModelContext, photoSha: (Exercise) -> String,
+                                         onAccount: (String) -> Bool = { _ in false }, localPhoto: (String) -> Void = { _ in }) throws -> Encoded {
         var out: Encoded = [:]
 
         for exercise in try context.fetch(FetchDescriptor<Exercise>()) {
@@ -236,12 +255,25 @@ enum SyncDocs {
                 "fromHealth": entry.fromHealth
             ]
         }
+
+        // Misure (fase 5): campi vuoti assenti, come sul web. Una voce vuota non è un documento valido e non parte.
+        for m in try context.fetch(FetchDescriptor<BodyMeasurement>()) {
+            let photo: String? = m.photoSha.isEmpty ? nil : (onAccount(m.photoSha) ? m.photoSha : nil)
+            if !m.photoSha.isEmpty, photo == nil { localPhoto(m.photoSha) }
+            // una voce con la sola foto che resta sul telefono non ha nulla da dire al server (e lui la scarterebbe)
+            guard Measurements.hasContent(values: m.values, photo: photo, note: m.note) else { continue }
+            var doc: [String: Any] = ["date": PeakDates.string(m.date)]
+            for (field, value) in m.values { doc[field] = value }
+            if !m.note.isEmpty { doc["note"] = String(m.note.prefix(500)) }
+            if let photo { doc["photo"] = photo }
+            out[key("measurement", m.uuid)] = doc
+        }
         return out
     }
 
     /// Impostazioni e modelli insieme, sul contesto principale: per ciò che si è appena applicato.
-    static func encodeAll(context: ModelContext, settings: AppSettings, photoSha: (Exercise) -> String) throws -> Encoded {
-        try settingDocs(settings).merging(encodeModels(context: context, photoSha: photoSha)) { first, _ in first }
+    static func encodeAll(context: ModelContext, settings: AppSettings, photoSha: (Exercise) -> String, onAccount: (String) -> Bool) throws -> Encoded {
+        try settingDocs(settings).merging(encodeModels(context: context, photoSha: photoSha, onAccount: onAccount)) { first, _ in first }
     }
 
     /// Il JSON del documento, a chiavi ordinate: lo stesso contenuto dà sempre gli stessi byte.
@@ -318,7 +350,10 @@ enum SyncDocs {
 
     /// Applica i documenti arrivati dal server ai modelli, in una volta sola. `photos` ha i byte
     /// delle foto già scaricate (per sha256). Non salva e non ricalcola i record: lo fa il chiamante.
-    static func apply(_ docs: [WireDoc], context: ModelContext, settings: AppSettings, photos: [String: Data]) throws -> Applied {
+    /// `onAccount(sha)`: la foto dei progressi è sull'account; una voce che arriva senza foto non cancella il legame con quella che
+    /// resta solo sul telefono (`Measurements.photoAfterPull`).
+    static func apply(_ docs: [WireDoc], context: ModelContext, settings: AppSettings, photos: [String: Data],
+                      onAccount: (String) -> Bool = { _ in true }) throws -> Applied {
         var result = Applied()
 
         func index<T: PersistentModel>(_ type: T.Type, _ uuid: KeyPath<T, UUID>) throws -> [UUID: T] {
@@ -331,6 +366,7 @@ enum SyncDocs {
         var records = try index(MaxRecord.self, \.uuid)
         var sets = try index(WorkoutSet.self, \.uuid)
         var weights = try index(BodyWeightEntry.self, \.uuid)
+        var measurements = try index(BodyMeasurement.self, \.uuid)
 
         func text(_ d: [String: Any], _ k: String) -> String? { d[k] as? String }
         func number(_ d: [String: Any], _ k: String) -> Double? { (d[k] as? NSNumber)?.doubleValue }
@@ -353,6 +389,13 @@ enum SyncDocs {
                     case "record": if let m = records.removeValue(forKey: uuid) { context.delete(m) }
                     case "set": if let m = sets.removeValue(forKey: uuid) { context.delete(m) }
                     case "bodyweight": if let m = weights.removeValue(forKey: uuid) { context.delete(m) }
+                    case "measurement":
+                        if let m = measurements.removeValue(forKey: uuid) {
+                            // il file della foto va via solo se nessun'altra voce lo richiama
+                            let sha = m.photoSha
+                            context.delete(m)
+                            if !sha.isEmpty, !measurements.values.contains(where: { $0.photoSha == sha }) { ProgressPhotos.remove(sha) }
+                        }
                     default: break
                     }
                 }
@@ -518,6 +561,24 @@ enum SyncDocs {
                 entry.weight = weight
                 entry.date = when
                 entry.fromHealth = flag(d, "fromHealth")
+                result.upserted.insert(key)
+
+            case "measurement":
+                guard let uuid, let when = date(d, "date") else { result.skipped.insert(key); continue }
+                let entry = measurements[uuid] ?? {
+                    let m = BodyMeasurement(date: when)
+                    m.uuid = uuid
+                    context.insert(m)
+                    measurements[uuid] = m
+                    return m
+                }()
+                entry.date = when
+                // `formato` 2: un campo assente è un campo vuoto
+                for field in Measurements.valueFields { entry[field] = number(d, field) }
+                entry.note = text(d, "note") ?? ""
+                let incoming = text(d, "photo")
+                if let sha = incoming, let bytes = photos[sha] { ProgressPhotos.write(bytes) }
+                entry.photoSha = Measurements.photoAfterPull(incoming: incoming, local: entry.photoSha, onAccount: onAccount) ?? ""
                 result.upserted.insert(key)
 
             default:

@@ -12,8 +12,50 @@ struct BackupFile: Codable {
     var templates: [TemplateDTO]?
     /// Opzionale: i backup scritti prima delle schede generali restano leggibili.
     var programs: [ProgramDTO]?
+    /// Opzionale: i backup scritti prima delle misure restano leggibili. Stesso nome di server/backup.ts.
+    var measurements: [MeasurementDTO]?
 
     static let currentVersion = 1
+}
+
+/// Una voce delle misure: i valori hanno i nomi del formato di sync (`bodyFat`, `leanMass`, `waist`…, lunghezze in cm), `photo` è la
+/// foto dei progressi in base64 (come quella dei macchinari). Assente nei backup vecchi; i campi vuoti non si scrivono.
+struct MeasurementDTO: Codable {
+    var uuid: UUID
+    var date: Date
+    var values: [String: Double] = [:]
+    var note: String?
+    var photo: String?
+
+    private struct Key: CodingKey {
+        var stringValue: String
+        var intValue: Int? { nil }
+        init(_ name: String) { stringValue = name }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(uuid: UUID, date: Date, values: [String: Double], note: String?, photo: String?) {
+        self.uuid = uuid; self.date = date; self.values = values; self.note = note; self.photo = photo
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Key.self)
+        uuid = try c.decode(UUID.self, forKey: Key("uuid"))
+        date = try c.decode(Date.self, forKey: Key("date"))
+        for field in Measurements.valueFields { if let v = try c.decodeIfPresent(Double.self, forKey: Key(field)) { values[field] = v } }
+        note = try c.decodeIfPresent(String.self, forKey: Key("note"))
+        photo = try c.decodeIfPresent(String.self, forKey: Key("photo"))
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Key.self)
+        try c.encode(uuid, forKey: Key("uuid"))
+        try c.encode(date, forKey: Key("date"))
+        for (field, v) in values { try c.encode(v, forKey: Key(field)) }
+        try c.encodeIfPresent(note, forKey: Key("note"))
+        try c.encodeIfPresent(photo, forKey: Key("photo"))
+    }
 }
 
 struct ExerciseDTO: Codable {

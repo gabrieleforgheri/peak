@@ -93,7 +93,7 @@ final class ConnectFlow {
     func importBackup(_ data: Data) async {
         await run("Importo il backup…") {
             try await self.sync.uploadBackup(data, replace: false, first: true)
-            try await self.sync.replaceLocalWithServer()
+            try await self.sync.replaceLocalWithServer(attachingPhotosFrom: data)
         }
     }
 

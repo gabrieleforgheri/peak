@@ -1,0 +1,23 @@
+# Model
+
+## Overview
+Modello dati SwiftData e regole di dominio pure (record, medaglie, progressione, dischi, riscaldamento). Gran parte della logica ha un gemello web in `common/domain.ts`.
+
+## Interface
+- `@Model`: `Exercise`, `MaxRecord`, `Workout`, `WorkoutSet`, `BodyWeightEntry`, `WorkoutTemplate`, `WorkoutProgram`.
+- Tipi di supporto: `MuscleGroup`, `TemplateItem`/`TemplateItems`, `PlanSet`, `Plan`, `Programs`, `TemplateIcon`, `Catalog`/`CatalogEntry`.
+- `Progression.next` restituisce `Suggestion(weight, reps, up)`: `up` = si sale di carico, altrimenti si resta; mai un calo. Vettori condivisi in `common/fixtures/progression.json`.
+- Regole: `RecordRules`, `MaxRanking`, `OneRepMax`, `Progression`, `Warmup`, `Plates`, `Medals` (`MedalID`, `Medal`, `MedalInput`, `Motivation` (estensione in `MedalsAt`)).
+
+## Invariants
+- Ogni proprietà ha un valore di default e le relazioni sono opzionali (compatibilità CloudKit).
+- Pesi sempre in kg a disco; `uuid` è l'identità per backup e sincronizzazione.
+- Le regole sono funzioni pure su valori, senza `ModelContext`; i record `isEstimated` derivano dalle serie e non sono dati primari.
+- `Workout.sets` ha `deleteRule: .cascade`.
+
+## Side Effects
+- `Catalog` legge `common/catalog.json` dal bundle (e un aggiornamento da rete via `Catalog.refresh`); il resto non ha effetti.
+
+## Verification
+- Run: `xcodebuild test -scheme Peak -destination 'id=<iPhone UDID>' -allowProvisioningUpdates` (solo iPhone fisico, mai simulatore; non eseguirlo su questo Mac senza chiedere).
+- Controllo di compilazione senza esecuzione: `swiftc -typecheck` sui sorgenti di `Peak/`, `Shared/` e `WatchShared/` (percorsi dalla radice del repo).
