@@ -248,4 +248,7 @@ print(live.failed == 0 ? "\n\(live.total) controlli dell'allenamento in corso pa
 let profile = runProfileChecks(argument(18, "common/fixtures/onboarding.json"))
 print(profile.failed == 0 ? "\n\(profile.total) controlli del profilo passati." : "\n\(profile.failed) controlli del profilo falliti.")
 
-exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed == 0 ? 0 : 1)
+let lift = runLiftChecks(argument(19, "common/fixtures/lift.json"))
+print(lift.failed == 0 ? "\n\(lift.total) controlli del peso sollevato passati." : "\n\(lift.failed) controlli del peso sollevato falliti.")
+
+exit(failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
