@@ -217,6 +217,16 @@ choose("qui non c'è lo stato: lo vede il pull di sempre", .ignore, hasEntry: fa
 choose("cancellato in locale", .ignore, dirty: true, m: 300, deleted: true)
 choose("non applicabile (manca il genitore)", .ignore, skipped: true)
 choose("il documento locale non c'è più", .ignore, hashChanged: nil)
+// Impostazioni nuove: «in attesa del server» solo se mai viste e ancora al valore di base.
+func pendingSetting(_ name: String, _ expected: Bool, known: Bool = false, hasEntry: Bool = false, isDefault: Bool = true) {
+    let got = SyncRules.settingIsPending(known: known, hasEntry: hasEntry, isDefault: isDefault)
+    planCheck("sincronizzazione: impostazione nuova \(name)", got == expected, "\(got)")
+}
+pendingSetting("ancora al valore di base: si chiede al server, non si spinge", true)
+pendingSetting("già cambiata dall'utente: è una scelta, va come ogni modifica", false, isDefault: false)
+pendingSetting("chiave già nota: mai in attesa", false, known: true)
+pendingSetting("chiave con uno stato: mai in attesa", false, hasEntry: true)
+pendingSetting("nota, con stato e cambiata", false, known: true, hasEntry: true, isDefault: false)
 print(planFailed == 0 ? "\n\(planTotal) controlli del piano passati." : "\n\(planFailed) controlli del piano falliti.")
 
 exit(failed + progressionFailed + statsFailed + planFailed == 0 ? 0 : 1)

@@ -154,7 +154,8 @@ final class SyncService {
             knownPhotos = snapshot.photoShas
             try detect(snapshot)
             // Prima di spingere qualsiasi cosa: ciò che il server ha e qui manca (campi nuovi dei documenti, impostazioni nuove) si recupera.
-            if try await refreshBeforePush(api) {
+            guard let refreshed = try await refreshBeforePush(api, epoch: epoch) else { return } // lo stato è cambiato: niente push
+            if refreshed {
                 // il push spedisce i byte dell'istantanea: dopo aver cambiato i documenti va rifatta
                 snapshot = try await takeSnapshot()
                 guard state == .connected, epoch == generation else { needsAnotherRound = state == .connected; return }
@@ -216,12 +217,16 @@ final class SyncService {
     private func detect(_ snapshot: SyncSnapshot) throws {
         let now = Self.nowMs()
 
-        // Un'impostazione nata con un aggiornamento (chiave che questo stato non conosce) vale quella di base: spingerla
+        // Un'impostazione nata con un aggiornamento (chiave che questo stato non conosce) che vale ancora quella di base: spingerla
         // sovrascriverebbe il valore già scelto sul sito. Si registra pulita e si chiede prima al server (`refreshBeforePush`).
+        // Se è già diversa dal valore di base è una scelta dell'utente: va come ogni modifica (`SyncRules.settingIsPending`).
         let knownSettings = Set(store.settingKeys ?? store.entries.keys.compactMap { $0.hasPrefix("setting:") ? String($0.dropFirst(8)) : nil })
         for (key, h) in snapshot.hashes {
             if let entry = store.entries[key], entry.h == h, !entry.deleted { continue }
-            if store.entries[key] == nil, key.hasPrefix("setting:"), !knownSettings.contains(String(key.dropFirst(8))) {
+            let name = String(key.dropFirst(8))
+            if key.hasPrefix("setting:"), SyncRules.settingIsPending(
+                known: knownSettings.contains(name), hasEntry: store.entries[key] != nil, isDefault: SyncDocs.defaultSettingHash(name) == h
+            ) {
                 store.entries[key] = Entry(h: h, m: 0, dirty: false, deleted: false)
                 store.pendingSettings = (store.pendingSettings ?? []) + [key]
                 continue
@@ -263,14 +268,17 @@ final class SyncService {
     /// Rete e foto finiscono PRIMA: `encode()` e il controllo degli hash si fanno dopo l'ultimo `await`, subito prima di applicare,
     /// così una modifica fatta durante lo scaricamento non si perde. Se la rete manca a metà l'errore esce prima del push e né
     /// `format` né `pendingSettings` cambiano: si riprova al giro dopo, e nel frattempo non parte nulla.
-    /// Ritorna `true` se ha cambiato qualcosa in locale (l'istantanea va rifatta).
-    private func refreshBeforePush(_ api: PeakAPI) async throws -> Bool {
+    /// Ritorna `true` se ha cambiato qualcosa in locale (l'istantanea va rifatta), `false` se no.
+    /// Ritorna nil se durante l'attesa lo stato è cambiato (scollegamento, altro account, sostituzione dei dati): non si tocca
+    /// nulla e il chiamante esce SENZA spingere, con la stessa regola di `needsAnotherRound` di sempre.
+    private func refreshBeforePush(_ api: PeakAPI, epoch: Int) async throws -> Bool? {
         let formatDue = (store.format ?? 0) < PeakAPI.formato
         let pending = Set(store.pendingSettings ?? [])
         guard formatDue || !pending.isEmpty else { return false }
         let answer = try await api.pull(since: 0)
         let candidates = formatDue ? answer.docs.filter(SyncDocs.hasNewFields) : []
         let photos = try await downloadPhotos(for: candidates, api)
+        guard state == .connected, epoch == generation else { needsAnotherRound = state == .connected; return nil }
 
         // da qui nessun `await`: ciò che si decide vale quando si applica
         let current = try encode()
