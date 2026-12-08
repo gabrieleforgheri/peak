@@ -21,7 +21,8 @@ interface Wire { kind: Kind; uuid: string; data: unknown; m: number; deleted: bo
 class Unauthorized extends Error {}
 
 async function api(path: string, init?: RequestInit): Promise<Response> {
-	const res = await fetch(path, { credentials: 'same-origin', ...init })
+	// una richiesta bloccata (rete che c'è e non passa niente) non deve tenere ferma la sincronizzazione: si riprova
+	const res = await fetch(path, { credentials: 'same-origin', signal: AbortSignal.timeout(60_000), ...init })
 	if (res.status === 401) throw new Unauthorized()
 	return res
 }
@@ -148,7 +149,7 @@ export function syncNow(): Promise<void> {
 			S.lastSync = Date.now()
 		} catch (e) {
 			if (e instanceof Unauthorized) S.auth = 'expired'
-			else if (e instanceof TypeError) S.online = false // fetch senza rete
+			else if (e instanceof TypeError || (e as Error)?.name === 'TimeoutError') S.online = false // fetch senza rete, o rete che non risponde
 			else S.error = String(e)
 		} finally {
 			S.syncing = false
@@ -288,7 +289,7 @@ export async function boot() {
 	let sub = localStorage.getItem('peak.sub')
 	let info: { sub: string; name: string; username: string; vapid: string } | null = null
 	try {
-		const res = await fetch('/api/me', { credentials: 'same-origin' })
+		const res = await fetch('/api/me', { credentials: 'same-origin', signal: AbortSignal.timeout(10_000) }) // oltre, si apre la copia locale
 		if (res.status === 401) {
 			// niente sessione: con rete si va al login, senza si resta sulla copia locale se c'è
 			S.auth = 'expired'

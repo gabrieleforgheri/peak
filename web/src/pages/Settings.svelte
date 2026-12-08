@@ -47,7 +47,7 @@
 	async function exportNow() {
 		busy = true
 		try {
-			const res = await call('/api/backup')
+			const res = await call('/api/backup', { signal: AbortSignal.timeout(600_000) })
 			if (!res.ok) throw new Error(String(res.status))
 			const blob = await res.blob()
 			const name = `Peak-${new Date().toISOString().slice(0, 10)}.json`
@@ -77,7 +77,7 @@
 		busy = true
 		try {
 			await syncNow()
-			const res = await call(`/api/import?mode=${mode}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: importing })
+			const res = await call(`/api/import?mode=${mode}`, { signal: AbortSignal.timeout(600_000), method: 'POST', headers: { 'content-type': 'application/json' }, body: importing })
 			// una risposta non JSON (proxy, errore del server) non è un problema di rete
 			const out = await res.json().catch(() => ({}))
 			if (res.status === 422) result = out.error === 'version' ? t('Backup in versione {0}: serve una versione più recente di Peak.', out.version)
