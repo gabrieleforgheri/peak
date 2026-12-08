@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { startPastWorkout } from '../lib/actions.ts'
 	import { weeklyStreak } from '@common/stats.ts'
 	import { dayKey, restDays, workoutsByDay, yearOverview } from '@common/statistics.ts'
 	import { GROUP_NAMES, V, timeOnly } from '../lib/fmt.ts'
@@ -53,8 +54,13 @@
 	let choosing = $state<{ day: string; list: { id: string; name: string; time: number; volume: number; sets: number }[] } | null>(null)
 	function pick(day: string) {
 		const list = byDay.get(day) ?? []
-		if (list.length === 1) go(`allenamento/${list[0]!.wk.uuid}`)
+		if (list.length === 1) go(`allenamento/${list[0]!.wk.uuid}/dettaglio`)
 		else if (list.length > 1) choosing = { day, list: list.map((x) => ({ id: x.wk.uuid, name: nameOf(x.wk), time: x.date, volume: x.wk.volume, sets: x.wk.workingSets })) }
+	}
+	// 4.2: un giorno vuoto (fino a oggi) si tocca per registrarci un allenamento già fatto; si chiede, perché un tocco per sbaglio non lasci un allenamento vuoto
+	function add(day: string) {
+		if (!confirm(t('Aggiungere un allenamento il {0}?', dayTitle(day)))) return
+		go(`allenamento/${startPastWorkout(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8))))}`)
 	}
 	const dayLong = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long' })
 	const dayTitle = (day: string) => dayLong.format(new Date(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8))))
@@ -88,7 +94,7 @@
 		{/if}
 
 		{#if view === 'month'}
-			<div class="card"><MonthGrid {year} {month} {first} {names} {today} onpick={pick} /></div>
+			<div class="card"><MonthGrid {year} {month} {first} {names} {today} onpick={pick} onadd={add} /></div>
 			{#if !finished.length}<p class="small muted center" style="margin-top:12px">{t('Quando concludi un allenamento comparirà qui, nel suo giorno.')}</p>{/if}
 		{:else if view === 'year'}
 			<div class="year">
@@ -131,7 +137,7 @@
 	<Sheet title={dayTitle(choosing.day)} onclose={() => (choosing = null)}>
 		<div class="card list">
 			{#each choosing.list as w (w.id)}
-				<button class="item" onclick={() => { go(`allenamento/${w.id}`); choosing = null }}>
+				<button class="item" onclick={() => { go(`allenamento/${w.id}/dettaglio`); choosing = null }}>
 					<div class="grow"><b class="ellipsis" style="display:block">{w.name}</b><span class="small muted num">{timeOnly(w.time)} · {tn(w.sets, '1 serie', '{0} serie')} · {V(w.volume)}</span></div>
 					<Icon name="right" size={20} />
 				</button>

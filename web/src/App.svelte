@@ -20,6 +20,8 @@
 	import CoachReport from './pages/CoachReport.svelte'
 	import Session from './pages/Session.svelte'
 	import Summary from './pages/Summary.svelte'
+	import SaveWorkout from './pages/SaveWorkout.svelte'
+	import WorkoutDetail from './pages/WorkoutDetail.svelte'
 	import Me from './pages/Me.svelte'
 	import Statistics from './pages/Statistics.svelte'
 	import MonthReport from './pages/MonthReport.svelte'
@@ -67,7 +69,7 @@
 	const offline = $derived(S.error === 'offline' && !S.user)
 	// l'allenamento in corso ridotto a icona: la barra c'e' su ogni pagina tranne la sua sessione
 	const running = $derived(m.workouts.find((w) => w.isActive))
-	const bar = $derived(!!running && !offline && !loading && !onboarding && !(tab === 'allenamento' && route.parts[1] === running.uuid && !route.parts[2]))
+	const bar = $derived(!!running && !offline && !loading && !onboarding && !(tab === 'allenamento' && route.parts[1] === running.uuid && (!route.parts[2] || route.parts[2] === 'salva')))
 </script>
 
 <div class="app" class:rail={showNav && !offline && !loading && !onboarding} class:has-bar={bar}>
@@ -92,6 +94,8 @@
 				{#if route.parts[1]}<ExerciseDetail id={route.parts[1]} />{:else}<Maxes />{/if}
 			{:else if tab === 'allenamento'}
 				{#if route.parts[2] === 'riepilogo'}<Summary id={route.parts[1]} />
+				{:else if route.parts[2] === 'salva'}<SaveWorkout id={route.parts[1]} />
+				{:else if route.parts[2] === 'dettaglio'}<WorkoutDetail id={route.parts[1]} />
 				{:else if route.parts[1] === 'esplora'}{#if route.parts[2]}<ExploreProgram id={route.parts[2]} />{:else}<Explore />{/if}
 				{:else if route.parts[1] === 'allenatore'}{#if route.parts[2] === 'domande'}<CoachQuestions redo={route.parts[3] === 'rifai'} />{:else if route.parts[2] === 'report'}<CoachReport />{:else}<Coach />{/if}
 				{:else if route.parts[1]}<Session id={route.parts[1]} />

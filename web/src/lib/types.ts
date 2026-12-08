@@ -54,6 +54,8 @@ export interface Settings {
 	rpeEnabled: boolean; previousFrom: 'any' | 'template'; supersetScroll: boolean
 	warmupSteps: { percent: number; reps: number }[]
 	bars: { id: string; name: string; weight: number }[]
+	/** Chi vede gli allenamenti nuovi: '' = non l'hai ancora deciso (si chiede una volta; fino ad allora come 'me'). */
+	defaultVisibility: '' | 'me' | 'friends'
 	keepAwake: boolean; warmupInStats: boolean; timerVolume: number; checkVolume: number; recordVolume: number
 	/** L'allenatore automatico (fase 10): null = mai usato; `excludedExercises` = «non proporre più», id del catalogo. */
 	coach: CoachSetting | null; excludedExercises: string[]

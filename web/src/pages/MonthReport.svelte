@@ -90,7 +90,7 @@
 		for (const w of inMonth) { const k = dayKey(w.dateMs); out.set(k, [...(out.get(k) ?? []), nameOf(w)]) }
 		return out
 	})
-	const pick = (day: string) => { const w = inMonth.find((x) => dayKey(x.dateMs) === day); if (w) go(`allenamento/${w.uuid}`) }
+	const pick = (day: string) => { const w = inMonth.find((x) => dayKey(x.dateMs) === day); if (w) go(`allenamento/${w.uuid}/dettaglio`) }
 
 	// ---- radar e serie per muscolo ----
 	const axes = MUSCLE_GROUPS.map((g) => GROUP_NAMES[g]!)

@@ -4,7 +4,7 @@
 	import { hasWarmup } from '@common/domain.ts'
 	import type { Muscle } from '@common/muscle-info.ts'
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
-	import { deleteSet, deleteWorkout, endWorkout, setExerciseUnit, itemsFromWorkout, patchWorkout, templateChanged, todayItems, updateTemplateFromWorkout } from '../lib/actions.ts'
+	import { deleteSet, deleteWorkout, setExerciseUnit, itemsFromWorkout, patchWorkout, todayItems } from '../lib/actions.ts'
 	import { addExercises, clearSuperset, recordsOfSet, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
 	import type { RecordKind } from '@common/live-records.ts'
 	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
@@ -119,12 +119,10 @@
 	function finish() {
 		if (!wk) return
 		const left = totals.all - totals.done
-		if (!confirm(left > 0 ? t('{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?', left) : t('Terminare l\'allenamento?'))) return
-		const tpl = templateChanged(wk)
-		endWorkout(wk.uuid)
+		if (left > 0 && !confirm(t('{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?', left))) return
+		// 7.1: l'allenamento si chiude nella pagina di salvataggio, con «Salva»
 		stopRest()
-		if (tpl && confirm(t('Aggiornare il giorno «{0}» con le modifiche di oggi?', tpl.name))) updateTemplateFromWorkout(tpl, wk)
-		go(`allenamento/${wk.uuid}/riepilogo`, true)
+		go(`allenamento/${wk.uuid}/salva`)
 	}
 	function remove() {
 		if (!wk || !confirm(t('Eliminare questo allenamento e le sue serie?'))) return

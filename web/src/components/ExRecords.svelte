@@ -18,7 +18,7 @@
 	let all = $state(false)
 	const rows = $derived(all ? table : table.filter((r) => r.reps <= SHOWN))
 	const hidden = $derived(table.length - table.filter((r) => r.reps <= SHOWN).length)
-	const open = (workout: string | null) => { if (workout) go(`allenamento/${workout}`) }
+	const open = (workout: string | null) => { if (workout) go(`allenamento/${workout}/dettaglio`) }
 	const name = (kind: string) => METRIC_NAME[(kind === 'best' ? bestKind(ex.measure) : kind) as keyof typeof METRIC_NAME]
 </script>
 

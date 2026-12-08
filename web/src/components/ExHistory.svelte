@@ -42,7 +42,7 @@
 	{:else}
 		<div class="stack">
 			{#each visible as e (e.wk.uuid)}
-				<button class="card entry" onclick={() => go(`allenamento/${e.wk.uuid}`)} aria-label={t('{0}, {1}. Apri l\'allenamento.', title(e.wk), dateLong(e.wk.dateMs))}>
+				<button class="card entry" onclick={() => go(`allenamento/${e.wk.uuid}/dettaglio`)} aria-label={t('{0}, {1}. Apri l\'allenamento.', title(e.wk), dateLong(e.wk.dateMs))}>
 					<div class="row between">
 						<b class="ellipsis">{title(e.wk)}</b>
 						<span class="small muted num">{dateLong(e.wk.dateMs)}</span>

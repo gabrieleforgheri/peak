@@ -1,10 +1,10 @@
 // Le operazioni dell'utente sui documenti. Niente logica di record qui: i massimali automatici e i PR si
 // derivano dalle serie (common/records.ts), quindi cancellare o modificare una serie basta a tenerli giusti.
 
-import { isoSec, newUuid, MUSCLE_GROUPS, type CoachSetting, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
+import { isoSec, newUuid, MAX_WORKOUT_PHOTOS, MUSCLE_GROUPS, type CoachSetting, type DocDataMap, type ExerciseDoc, type Kind, type MuscleGroup, type SetDoc, type TemplateDoc, type TemplateItem, type WorkoutDoc } from '@common/docs.ts'
 import { settingsForUnitChange, type Unit } from '@common/domain.ts'
 import { editTimes, endPause, startPause } from '@common/stats.ts'
-import { addItem, differsFromTemplate, moveItem, placeDays, removeItem, replaceItem, sessionItems, withNewRowIds, type PlanSet } from '@common/plan.ts'
+import { addItem, hasPlanChanges, moveItem, placeDays, planChanges, removeItem, replaceItem, sessionItems, updatedTemplateItems, withNewRowIds, type PlanChanges, type PlanSet } from '@common/plan.ts'
 import type { AnyRecord } from '@common/records.ts'
 import { activeProgram, daysOf } from './derive.ts'
 import { batch, getModel, put, remove, rows } from './store.svelte.ts'
@@ -55,6 +55,39 @@ export function endWorkout(id: string) {
 	const { pausedAt: _p, paused: _t, ...rest } = d
 	const p = endPause({ paused: d.paused ?? 0, pausedAt: d.pausedAt ? Date.parse(d.pausedAt) : null }, Date.now())
 	put('workout', id, { ...rest, endedAt: now(), ...(p.paused ? { paused: p.paused } : {}) })
+}
+
+/** «Ripeti» un allenamento concluso (4.3): uno nuovo, in corso, con gli stessi esercizi e gli obiettivi di quello che si è fatto. */
+export function repeatWorkout(wk: Wk): string {
+	const exById = getModel().exById
+	const plan = withNewRowIds(itemsFromWorkout(wk))
+	const id = newUuid()
+	put('workout', id, { date: now(), endedAt: null, note: '', name: wk.name, focus: focusRaw(plan.map((i) => exById.get(i.exercise)!.muscleGroup)), template: wk.template, plan })
+	return id
+}
+
+/** Un allenamento già fatto, in un giorno passato (4.2): finito, di un'ora, a mezzogiorno di quel giorno (oggi: l'ora che si è appena chiusa). Poi si aggiusta dalla sessione. */
+export function startPastWorkout(day: Date): string {
+	const end = Math.min(Date.now(), new Date(day.getFullYear(), day.getMonth(), day.getDate(), 13).getTime())
+	const id = newUuid()
+	put('workout', id, { date: isoSec(end - 3_600_000), endedAt: isoSec(end), note: '', name: '', focus: '', template: '', plan: [] })
+	return id
+}
+
+/**
+ * La pagina di salvataggio (7.1): nome, descrizione, foto e chi lo vede; poi, se era in corso, lo chiude. `times` cambia a mano inizio e/o
+ * durata (si applica dopo la chiusura: così la durata è esatta). `visibility` assente = solo tu; `photos` vuoto = nessuna.
+ */
+export function saveWorkout(id: string, d: { name: string; note: string; photos: string[]; visibility: 'me' | 'friends'; times?: { date?: number; seconds?: number } }) {
+	const w = getModel().wkById.get(id)
+	const raw = docOf('workout', id)
+	if (!w || !raw) return
+	batch(() => {
+		const { photos: _p, visibility: _v, ...rest } = raw
+		put('workout', id, { ...rest, name: d.name.trim(), note: d.note, ...(d.photos.length ? { photos: d.photos.slice(0, MAX_WORKOUT_PHOTOS) } : {}), ...(d.visibility === 'friends' ? { visibility: 'friends' as const } : {}) })
+		if (w.isActive) endWorkout(id)
+		if (d.times) editWorkoutTimes(id, d.times)
+	})
 }
 
 /** Pausa e ripresa (1.14): il documento tiene il totale chiuso (`paused`) e, solo in pausa, l'inizio (`pausedAt`). */
@@ -120,15 +153,24 @@ export const moveInPlan = (wk: Wk, exercise: string, dir: -1 | 1) => setPlan(wk.
 /** Righe pronte per "salva come scheda": quello che si è fatto, dove si è fatto qualcosa. */
 export const itemsFromWorkout = (wk: Wk): TemplateItem[] => sessionItems(wk.plan, planSets(wk), exists, 'done')
 
-/** A fine allenamento: la lista è diversa dalla scheda da cui è partito? (la scheda può essere stata eliminata) */
-export function templateChanged(wk: Wk): Tpl | null {
-	const tpl = getModel().tplById.get(wk.template)
-	return tpl && differsFromTemplate(sessionItems(wk.plan, planSets(wk), exists, 'targets'), tpl.items, exists) ? tpl : null
+/** Le serie di lavoro fatte per esercizio. */
+const doneOf = (wk: Wk): Record<string, number> => {
+	const out: Record<string, number> = {}
+	for (const s of wk.sets) if (s.exercise && !s.isWarmup) out[s.exercise] = (out[s.exercise] ?? 0) + 1
+	return out
 }
 
-/** Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti. */
+/** A fine allenamento (6.8): la scheda da cui è partito (se esiste ancora) e cosa è cambiato; null se non è cambiato niente. */
+export function templateChanges(wk: Wk): { tpl: Tpl; changes: PlanChanges } | null {
+	const tpl = getModel().tplById.get(wk.template)
+	if (!tpl) return null
+	const changes = planChanges(sessionItems(wk.plan, planSets(wk), exists, 'targets'), tpl.items, exists, doneOf(wk))
+	return hasPlanChanges(changes) ? { tpl, changes } : null
+}
+
+/** Aggiorna la scheda con la lista di oggi, tenendo gli obiettivi scritti (e le serie fatte in più del previsto). Solo se l'utente lo chiede. */
 export function updateTemplateFromWorkout(tpl: Tpl, wk: Wk) {
-	saveTemplate(tpl.uuid, tpl.name, sessionItems(wk.plan, planSets(wk), exists, 'targets'))
+	saveTemplate(tpl.uuid, tpl.name, updatedTemplateItems(sessionItems(wk.plan, planSets(wk), exists, 'targets'), tpl.items, doneOf(wk)))
 }
 
 export function saveTemplate(id: string | null, name: string, items: TemplateItem[], hidden?: boolean, icon?: TemplateDoc['icon'], where?: { program: string; weekday: number; sortIndex?: number }): string {

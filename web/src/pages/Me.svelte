@@ -152,7 +152,7 @@
 		{:else}
 			<MonthGroups items={finished} dateOf={(w) => w.dateMs} body="stack cells" count={(n) => tn(n, '1 allenamento', '{0} allenamenti')}>
 				{#snippet row(w)}
-					<button class="card hist" onclick={() => go(`allenamento/${w.uuid}`)}>
+					<button class="card hist" onclick={() => go(`allenamento/${w.uuid}/dettaglio`)}>
 						<div class="row between">
 							<b class="ellipsis">{title(w)}</b>
 							<span class="row" style="gap:6px">{#if w.prCount}<span class="badge pos">{w.prCount} PR</span>{/if}<span class="small muted num">{w.endedMs ? duration(wkSeconds(w)) : ''}</span></span>

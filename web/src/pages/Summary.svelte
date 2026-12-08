@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte'
 	import { itemsFromWorkout } from '../lib/actions.ts'
-	import { weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
-	import { V, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
+	import { liftComparison, weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
+	import { dayKey } from '@common/statistics.ts'
+	import { V, dateLong, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -10,7 +11,10 @@
 	import { toast } from '../lib/toast.svelte.ts'
 	import { celebrated, confetti, countUp, firstTime, grow, pop, pulse, rise, sequence, stagger, wiggle } from '../lib/fx.ts'
 	import { play, playDay } from '../lib/sound.ts'
+	import type { ShareCard } from '../lib/share-image.ts'
+	import { bestSetText, exerciseSets, LIFT_NAMES, musclePercent } from '../lib/workout-view.ts'
 	import Icon from '../components/Icon.svelte'
+	import ShareImageSheet from '../components/ShareImageSheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
 	import MuscleFigure from '../components/MuscleFigure.svelte'
 
@@ -23,6 +27,40 @@
 	// i muscoli di tutta la seduta, senza doppioni: una vista per volta, come nelle schede
 	const muscles = $derived([...new Set(wk?.sets.flatMap((s) => (s.exercise ? (m.exById.get(s.exercise)?.figure.muscles ?? []) : [])) ?? [])])
 	let side = $state<'front' | 'back'>('front')
+	let sharing = $state<ShareCard | null>(null)
+
+	// ---- le schede da scorrere (7.2) ----
+	const nth = $derived(m.workouts.filter((w) => !w.isActive && wk && w.dateMs <= wk.dateMs).length)
+	const percent = $derived(wk ? musclePercent(wk, m) : [])
+	const byEx = $derived((wk ? exerciseSets(wk, m) : []).filter((e) => e.ex))
+	const compare = $derived(wk ? liftComparison(wk.volume) : null)
+	// gli ultimi 7 giorni fino a quello dell'allenamento: chi si è allenato e quanto
+	const last7 = $derived.by(() => {
+		if (!wk) return { days: [] as { label: string; on: boolean; names: string[] }[], count: 0, volume: 0, sets: 0 }
+		const end = new Date(wk.dateMs)
+		const days = Array.from({ length: 7 }, (_, i) => new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6 + i))
+		const inDay = (d: Date) => m.workouts.filter((w) => !w.isActive && dayKey(w.dateMs) === dayKey(d.getTime()) && w.dateMs <= wk.dateMs)
+		const list = days.map((d) => ({ d, ws: inDay(d) }))
+		return {
+			days: list.map(({ d, ws }) => ({ label: new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(d), on: ws.length > 0, names: ws.map((w) => w.name.trim() || dateLong(w.dateMs)) })),
+			count: list.reduce((n, x) => n + x.ws.length, 0), volume: list.reduce((n, x) => n + x.ws.reduce((v, w) => v + w.volume, 0), 0), sets: list.reduce((n, x) => n + x.ws.reduce((v, w) => v + w.workingSets, 0), 0),
+		}
+	})
+	const sub = $derived(wk ? (wk.name.trim() || dateLong(wk.dateMs)) : '')
+	const numbers = $derived(wk ? [
+		{ value: wk.endedMs ? duration(wkSeconds(wk)) : '-', label: t('Durata') }, { value: V(wk.volume), label: t('Volume') },
+		{ value: String(wk.workingSets), label: t('Serie') }, { value: String(exCount), label: t('Esercizi') },
+	] : [])
+	const compareText = $derived(compare ? LIFT_NAMES[compare.object](compare.count) : '')
+	function share(kind: 'records' | 'week' | 'muscles' | 'exercises' | 'compare') {
+		if (!wk) return
+		const title = t('Il tuo {0}° allenamento', nth)
+		sharing = kind === 'records' ? { title: t('Record di oggi'), subtitle: sub, stats: [{ value: String(prs.length), label: t('Record') }], list: prs.map((s) => ({ label: m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso'), value: setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? ''))) })) }
+			: kind === 'week' ? { title: t('Ultimi 7 giorni'), subtitle: sub, stats: [{ value: String(last7.count), label: t('Allenamenti') }, { value: V(last7.volume), label: t('Volume') }, { value: String(last7.sets), label: t('Serie') }] }
+			: kind === 'muscles' ? { title, subtitle: sub, stats: numbers, listTitle: t('Muscoli lavorati'), list: percent.slice(0, 6).map((x) => ({ label: x.name, value: `${x.pct}%` })) }
+			: kind === 'exercises' ? { title, subtitle: sub, listTitle: t('Esercizi'), list: byEx.map((e) => ({ label: e.ex!.name, value: bestSetText(e.ex!, e.sets) })) }
+			: { title: t('Hai sollevato {0}', V(wk.volume)), subtitle: sub, stats: [{ value: compareText, label: t('Come questi') }] }
+	}
 
 	// ---- la settimana di questo allenamento: giorni fatti, obiettivo, settimane di fila ----
 	const done = $derived(m.workouts.filter((w) => !w.isActive && wk && w.dateMs <= wk.dateMs))
@@ -81,7 +119,6 @@
 	let medSec = $state<HTMLElement>()
 	let medList = $state<HTMLElement>()
 	let recSec = $state<HTMLElement>()
-	let recList = $state<HTMLElement>()
 
 	onMount(() => {
 		if (!wk) return
@@ -127,7 +164,6 @@
 		// record: le righe entrano a catena
 		if (prs.length) {
 			rise(recSec, P.tRec)
-			;[...(recList?.children ?? [])].forEach((row, i) => rise(row, P.tRec + 120 + i * 70, 8))
 			tl.at(P.tRec, () => play('record'))
 		}
 		return tl.stop // uscendo dalla pagina non resta nessun suono in coda
@@ -142,6 +178,7 @@
 		<div class="hero">
 			<span class="hi" bind:this={heroEl}><Icon name={prs.length ? 'trophy' : 'check'} size={34} /></span>
 			<h1 bind:this={titleEl}>{prs.length ? t('Nuovi massimali!') : t('Allenamento concluso')}</h1>
+			<div class="muted">{t('Il tuo {0}° allenamento', nth)}</div>
 		</div>
 		<div class="tiles" bind:this={tilesEl}>
 			<div class="card tile"><div class="tiny muted">{t('Durata')}</div><div class="big num">{wk.endedMs ? duration(wkSeconds(wk)) : '—'}</div></div>
@@ -149,6 +186,53 @@
 			<div class="card tile"><div class="tiny muted">{t('Serie')}</div><div class="big num" use:countUp={{ value: wk.workingSets, from: 0, delay: P.playing ? 460 : 210, ms: P.playing ? 800 : 600 }}></div></div>
 			<div class="card tile"><div class="tiny muted">{t('Esercizi')}</div><div class="big num" use:countUp={{ value: exCount, from: 0, delay: P.playing ? 520 : 270, ms: P.playing ? 800 : 600 }}></div></div>
 		</div>
+		<div class="cards" role="region" aria-label={t('Schede del riepilogo')} tabindex="-1">
+			{#if prs.length}
+				<section class="card slide" bind:this={recSec}>
+					<header><b>{t('Record di oggi')}</b><button class="icon-btn" onclick={() => share('records')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
+					<div class="list">
+						{#each prs as s (s.uuid)}
+							<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? '')))}</span><span class="badge pos">PR</span></div>
+						{/each}
+					</div>
+				</section>
+			{/if}
+			<section class="card slide">
+				<header><b>{t('Ultimi 7 giorni')}</b><button class="icon-btn" onclick={() => share('week')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
+				<div class="days">
+					{#each last7.days as d}<div class="d" class:on={d.on}><span class="c">{#if d.on}<Icon name="check" size={16} />{/if}</span><span class="tiny muted">{d.label}</span></div>{/each}
+				</div>
+				<div class="small muted" style="margin-top:var(--s-m)">{tn(last7.count, '1 allenamento', '{0} allenamenti')} · {V(last7.volume)} · {tn(last7.sets, '1 serie', '{0} serie')}</div>
+			</section>
+			{#if muscles.length}
+				<section class="card slide">
+					<header><b>{t('Muscoli lavorati')}</b><button class="icon-btn" onclick={() => share('muscles')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
+					<div class="mus">
+						<div class="fig"><MuscleFigure {muscles} view={side} zoom={false} /></div>
+						<div class="grow">
+							{#each percent.slice(0, 5) as x (x.muscle)}<div class="row between small"><span class="ellipsis">{x.name}</span><b class="num">{x.pct}%</b></div>{/each}
+							<button class="chip" style="margin-top:var(--s-s)" onclick={() => (side = side === 'front' ? 'back' : 'front')}>{side === 'front' ? t('Vedi di schiena') : t('Vedi di fronte')}</button>
+						</div>
+					</div>
+				</section>
+			{/if}
+			{#if byEx.length}
+				<section class="card slide">
+					<header><b>{t('Esercizi')}</b><button class="icon-btn" onclick={() => share('exercises')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
+					<div class="list">
+						{#each byEx.slice(0, 6) as e (e.exercise)}<div class="item"><div class="grow ellipsis"><b>{e.ex!.name}</b></div><span class="num small">{bestSetText(e.ex!, e.sets)}</span></div>{/each}
+						{#if byEx.length > 6}<div class="small muted">{t('e altri {0}', byEx.length - 6)}</div>{/if}
+					</div>
+				</section>
+			{/if}
+			{#if compare}
+				<section class="card slide">
+					<header><b>{t('Quanto hai sollevato')}</b><button class="icon-btn" onclick={() => share('compare')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
+					<div class="cmp"><b class="num">{V(wk.volume)}</b><span class="muted">{t('come')}</span><b class="big">{compareText}</b></div>
+				</section>
+			{/if}
+		</div>
+
 		<div class="sec-title">{t('La tua settimana')}</div>
 		<div class="card stack" bind:this={weekEl}>
 			<div class="row between">
@@ -183,25 +267,9 @@
 			</div>
 			</div>
 		{/if}
-		{#if muscles.length}
-			<div class="sec-title">{t('Muscoli lavorati')}</div>
-			<div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px">
-				<div style="width:200px"><MuscleFigure {muscles} view={side} zoom={false} /></div>
-				<button class="chip" onclick={() => (side = side === 'front' ? 'back' : 'front')}>{side === 'front' ? t('Vedi di schiena') : t('Vedi di fronte')}</button>
-			</div>
-		{/if}
-		{#if prs.length}
-			<div bind:this={recSec}>
-			<div class="sec-title">{t('Record di oggi')}</div>
-			<div class="card list" bind:this={recList}>
-				{#each prs as s (s.uuid)}
-					<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? '')))}</span><span class="badge pos">PR</span></div>
-				{/each}
-			</div>
-			</div>
-		{/if}
 		{#if exCount}<button class="btn block" style="margin-top:24px" onclick={() => (saving = true)}><Icon name="list" size={20} />{t('Salva come giorno')}</button>{/if}
 		<button class="btn primary block" style="margin-top:12px" onclick={() => go('allenamenti', true)}>{t('Fine')}</button>
+		{#if sharing}<ShareImageSheet card={sharing} filename="peak-riepilogo" onclose={() => (sharing = null)} />{/if}
 		{#if saving}<TemplateEditor initial={{ name: wk.name, items: itemsFromWorkout(wk) }} onclose={() => (saving = false)} onsaved={() => toast(t('Giorno salvato.'))} />{/if}
 	{/if}
 </main>
@@ -212,6 +280,16 @@
 	.hero h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }
 	.hi { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 0 36px rgba(var(--accent-rgb), .4); }
 	.fl { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: rgba(var(--accent-rgb), .16); color: var(--accent); }
+	.hero .muted { font-weight: 600; }
+	/* le schede da scorrere: una fila che si aggancia, ognuna larga quasi quanto la pagina */
+	.cards { display: flex; gap: var(--s-m); overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); margin: var(--s-m) calc(var(--pad) * -1) 0; padding: 0 var(--pad); scrollbar-width: none; }
+	.cards::-webkit-scrollbar { display: none; }
+	.slide { flex: none; width: min(88%, 420px); scroll-snap-align: start; margin: 0; }
+	.slide header { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-s); }
+	.mus { display: flex; align-items: center; gap: var(--s-l); }
+	.fig { width: 96px; flex: none; }
+	.cmp { display: flex; flex-direction: column; gap: var(--s-xs); padding: var(--s-m) 0; }
+	.cmp b.big { font-size: var(--fs-display); font-weight: 800; letter-spacing: -0.02em; }
 	.days { display: flex; justify-content: space-between; }
 	.d { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 	.d .c { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--card-strong); color: var(--on-accent); }

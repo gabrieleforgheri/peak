@@ -4,16 +4,17 @@
 
 	/**
 	 * Un mese di calendario: i giorni con un allenamento sono cerchi pieni (col numero dei giorni e, in grande, il nome dell'allenamento sotto).
-	 * Solo un giorno con allenamenti si tocca (`onpick`); i giorni vuoti no. Con `compact` è il mese piccolo della vista anno.
+	 * Un giorno con allenamenti si tocca (`onpick`); un giorno vuoto fino a oggi, nel mese grande, apre `onadd` (4.2: allenamento in una data passata). Con `compact` è il mese piccolo della vista anno.
 	 * Nessun accesso allo store: `names` dà i nomi degli allenamenti di ogni giorno ('AAAA-MM-GG' -> elenco, il giorno senza allenamenti manca).
 	 */
-	let { year, month, first = 'mon', names, today, compact = false, onpick, ontitle }: {
+	let { year, month, first = 'mon', names, today, compact = false, onpick, onadd, ontitle }: {
 		year: number; month: number; first?: WeekStart
 		names: Map<string, string[]>
 		/** Oggi, 'AAAA-MM-GG': ha l'anello. */
 		today: string
 		compact?: boolean
 		onpick?: (day: string) => void
+		onadd?: (day: string) => void
 		/** Con compact: il titolo del mese si tocca (apre il mese). */
 		ontitle?: () => void
 	} = $props()
@@ -44,6 +45,8 @@
 						<span class="disc num">{dayNum(c.day)}</span>
 						{#if !compact}<span class="nm tiny ellipsis">{caption(list)}</span>{/if}
 					</button>
+				{:else if onadd && !compact && c.day <= today}
+					<button class="cell add" class:today={c.day === today} onclick={() => onadd(c.day)} aria-label="{when(c.day)}: {t('Aggiungi un allenamento')}"><span class="disc num">{dayNum(c.day)}</span></button>
 				{:else}
 					<span class="cell" class:today={c.day === today} aria-label={when(c.day)}><span class="disc num">{dayNum(c.day)}</span></span>
 				{/if}
@@ -63,6 +66,9 @@
 	.cell.on { color: var(--on-accent); min-height: 44px; touch-action: manipulation; border-radius: var(--r-xs); transition: transform var(--dur-1) var(--ease-out); }
 	.cell.on .disc { background: var(--accent); }
 	.cell.on:active { transform: scale(0.94); }
+	.cell.add { min-height: 44px; touch-action: manipulation; border-radius: var(--r-xs); cursor: pointer; }
+	.cell.add:active { background: var(--card-strong); }
+	.cell.add:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 	.cell.on:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 	.cell.today .disc { box-shadow: 0 0 0 2px var(--text-2); }
 	.cell.on.today .disc { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
