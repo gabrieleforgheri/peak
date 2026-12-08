@@ -11,7 +11,7 @@
 
 	let tab = $state<NoteLevel>('today')
 	let draft = $state<Record<NoteLevel, string>>({ exercise: '', template: '', today: '' })
-	tab = level
+	tab = level === 'template' && !hasTemplate ? 'today' : level
 	draft = { ...texts }
 
 	const TABS: { id: NoteLevel; name: string; hint: string }[] = [

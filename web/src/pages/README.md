@@ -18,7 +18,7 @@ Percorso -> pagina:
 - Il remount avviene a ogni cambio di percorso (`{#key route.parts.join('/')}` in `App.svelte`).
 
 ## Side Effects
-- `Session` mostra sotto l'obiettivo di ogni card il consiglio di carico (`suggestionFor` col range della riga della scheda, solo se ha minimo e massimo); `Session` avvia il timer di recupero, suoni e Web Push; `Summary` e `Me` usano coriandoli e animazioni (`fx.ts`).
+- `Session` (allenamento in corso o concluso, aperto per correggerlo) e' una testata fissa (`SessionHeader`) e una `ExerciseTable` per esercizio: tabella SERIE / PRECEDENTE / KG / RIP / (RPE) / spunta con numeri scritti nella riga, spunta istantanea e locale, recupero in barra fissa (`RestBar`). Decide cosa fare dopo una spunta (suoni, record, recupero se `restStarts`, scorrimento nei superset con `supersetScroll`); le scritture stanno in `lib/live.ts`. Un allenamento concluso mostra solo le serie fatte, senza timer ne' cronometri. Il consiglio di carico (`suggestionFor`, range della riga della *scheda*) e' il grigio delle righe spuntabili; `Session` avvia anche Web Push; `Summary` e `Me` usano coriandoli e animazioni (`fx.ts`).
 - `Friends`, `FriendProfile`, `Invite` chiamano le API sociali del server in `server/`.
 - `Settings` può cambiare lingua (ricarica la pagina), esportare/importare dati e cancellare tutto (`eraseAll`).
 
