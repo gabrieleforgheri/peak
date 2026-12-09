@@ -44,7 +44,7 @@ extension Exercise {
 
 /// I passaggi di «Come si fa» (`common/howto.json`, lo stesso file del web), letti dal pacchetto la prima volta che servono.
 enum HowTo {
-    private struct Entry: Decodable { let it: [String]; let en: [String] }
+    private struct Entry: Decodable { let it: [String]; let en: [String]; let es: [String]? }
 
     private static let all: [String: Entry] = {
         guard let url = Bundle.main.url(forResource: "howto", withExtension: "json"),
@@ -56,7 +56,7 @@ enum HowTo {
     /// I passaggi di una voce del catalogo nella lingua dell'app; vuoto se la voce non ne ha.
     static func steps(for catalogID: String) -> [String] {
         guard let entry = all[catalogID] else { return [] }
-        return Lang.isItalian ? entry.it : entry.en
+        return Lang.isItalian ? entry.it : Lang.isSpanish ? entry.es ?? entry.en : entry.en
     }
 }
 

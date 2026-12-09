@@ -92,18 +92,18 @@ test('searchCatalog: più parole in qualsiasi ordine, prima chi inizia con la ri
   }
 })
 
-// 2.5 «Come si fa»: howto.json ha i passaggi di ogni voce del catalogo, in italiano e in inglese.
+// 2.5 «Come si fa»: howto.json ha i passaggi di ogni voce del catalogo, in italiano, inglese e spagnolo.
 // Ogni voce nuova del catalogo (anche cardio, elastico, corpo libero: 6.6) deve avere i suoi passaggi.
-test('howto: passaggi per voce, 3-5 in italiano e inglese, brevi e mai identici fra voci', () => {
-  const HOWTO = JSON.parse(readFileSync(new URL('./howto.json', import.meta.url), 'utf8')) as Record<string, { it: string[]; en: string[] }>
+test('howto: passaggi per voce, 3-5 in italiano, inglese e spagnolo, brevi e mai identici fra voci', () => {
+  const HOWTO = JSON.parse(readFileSync(new URL('./howto.json', import.meta.url), 'utf8')) as Record<string, { it: string[]; en: string[]; es: string[] }>
   const ids = new Set(CATALOG.map((e) => e.id))
-  const seen = { it: new Map<string, string>(), en: new Map<string, string>() }
+  const seen = { it: new Map<string, string>(), en: new Map<string, string>(), es: new Map<string, string>() }
   for (const [id, h] of Object.entries(HOWTO)) {
     assert.ok(ids.has(id), `howto per un id che non è nel catalogo: ${id}`)
-    assert.deepEqual(Object.keys(h).sort(), ['en', 'it'], id)
-    assert.equal(h.it.length, h.en.length, `${id}: passaggi diversi fra le lingue`)
+    assert.deepEqual(Object.keys(h).sort(), ['en', 'es', 'it'], id)
+    assert.ok(h.it.length === h.en.length && h.it.length === h.es.length, `${id}: passaggi diversi fra le lingue`)
     assert.ok(h.it.length >= 3 && h.it.length <= 5, `${id}: ${h.it.length} passaggi`)
-    for (const lang of ['it', 'en'] as const) {
+    for (const lang of ['it', 'en', 'es'] as const) {
       for (const s of h[lang]) assert.ok(s.trim() === s && s.length > 0 && s.length <= 160, `${id} ${lang}: «${s}»`)
       const key = h[lang].join('\n')
       const other = seen[lang].get(key)
