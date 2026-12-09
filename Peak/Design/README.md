@@ -8,7 +8,7 @@ Sistema visivo condiviso: tema, componenti, pittogrammi dei macchinari, figura a
 - `GlassCard` e modificatori; `Components.swift`: `MuscleGroupChip`, `PRBadge`, `DeltaBadge`, `StatTile`, `WeightStepper`, `RepsStepper`, `PrimaryButtonStyle`, `SecondaryButtonStyle`, `SectionHeader`, `MonthGroup`/`MonthHeader`/`MonthSections`/`MonthStack`.
 - `MachineGlyph` (enum Codable, scelto a mano o dedotto dal nome), `MachineGlyphView`, `MachineGlyphShapes`.
 - `MuscleId`, `AnatomyShapes`, `AnatomyView`, `AnatomyZoom`, `MuscleFigureView`, `ExerciseFigure`, `AnatomyCache`.
-- `ExerciseThumbnail`, `FramedPhoto`, `PhotoFraming`, `ExerciseCardBackground`, `PlateBarView`, `WarningBanner`.
+- `ExerciseThumbnail` (la tua foto, poi la miniatura ferma dell'animazione, poi il pittogramma), `ExerciseAnimationView` (la GIF di Gym visual che si muove, o la miniatura ferma; non mostra nulla finché non c'è), `FramedPhoto`, `PhotoFraming`, `ExerciseCardBackground`, `PlateBarView`, `WarningBanner`.
 - `ShareCard`, `ShareCardView` (1080×1350 con `ImageRenderer`), `ShareImageSheet`: l'immagine da condividere, sfondo chiaro, scuro o trasparente (HEVY 7.3).
 - `Celebration.swift`: `ConfettiBurst`, `CelebrationToast`, `Celebrated`.
 

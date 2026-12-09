@@ -35,6 +35,9 @@ struct ExerciseThumbnail: View {
         ZStack {
             if let image = photo {
                 FramedPhoto(image: image, offset: exercise.photoOffset, side: size)
+            } else if ExerciseAnimations.shared.has(exercise.catalogID) {
+                // la tua foto vince sempre, poi la miniatura ferma dell'animazione (nell'elenco le GIF che si muovono sarebbero troppe), poi il pittogramma
+                ExerciseAnimationView(catalogID: exercise.catalogID, size: size)
             } else {
                 exercise.muscleGroup.tint.opacity(0.14)
                 if let glyph = exercise.glyph {
@@ -44,7 +47,7 @@ struct ExerciseThumbnail: View {
         }
         .frame(width: size, height: size)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(Theme.stroke, lineWidth: photo == nil ? 0 : 1))
+        .overlay(shape.strokeBorder(Theme.stroke, lineWidth: photo == nil && !ExerciseAnimations.shared.has(exercise.catalogID) ? 0 : 1))
     }
 
     private var photo: UIImage? {

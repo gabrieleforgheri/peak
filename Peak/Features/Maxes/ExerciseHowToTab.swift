@@ -14,9 +14,24 @@ struct ExerciseHowToTab: View {
 
     var body: some View {
         VStack(spacing: Theme.Space.m) {
+            if ExerciseAnimations.shared.has(exercise.catalogID) { animationCard }
             if let primary = muscles.first { musclesCard(primary: primary) }
             if !steps.isEmpty { stepsCard }
             notesCard
+        }
+    }
+
+    /// L'animazione dell'esercizio (© Gym visual: l'attribuzione resta sempre sotto).
+    private var animationCard: some View {
+        GlassCard {
+            VStack(spacing: Theme.Space.s) {
+                ExerciseAnimationView(catalogID: exercise.catalogID, animated: true, size: 180)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
+                    .accessibilityLabel(exercise.displayName)
+                    .accessibilityHidden(false)
+                Text(verbatim: "© Gym visual — gymvisual.com").font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 

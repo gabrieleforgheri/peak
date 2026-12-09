@@ -180,6 +180,10 @@ struct ExerciseTableCard: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .accessibilityLabel("Mappa muscolare")
             }
+            if exercise.photo == nil, ExerciseAnimations.shared.has(exercise.catalogID) {
+                ExerciseAnimationView(catalogID: exercise.catalogID, animated: true, size: 44)
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
+            }
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 Text(verbatim: exercise.displayName)
                     .font(Theme.Text.title)

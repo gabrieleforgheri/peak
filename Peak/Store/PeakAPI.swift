@@ -158,6 +158,18 @@ struct PeakAPI {
         try await send("api/photos/\(sha)")
     }
 
+    // MARK: - Animazioni degli esercizi (© Gym visual, solo sul server)
+
+    /// Gli id del catalogo che hanno un'animazione su questo server.
+    func animationIDs() async throws -> [String] {
+        try object(await send("api/animations"))["ids"] as? [String] ?? []
+    }
+
+    /// La GIF animata (`still` = false) o la miniatura ferma (JPEG) di una voce del catalogo.
+    func animation(id: String, still: Bool) async throws -> Data {
+        try await send("api/animations/\(id).\(still ? "jpg" : "gif")")
+    }
+
     // MARK: - Operazioni in blocco
 
     /// Carica un backup (il formato dell'app) sul server: `merge` aggiunge, `replace` riparte
