@@ -2,7 +2,7 @@
 	import { MUSCLE_INFO } from '@common/muscle-info.ts'
 	import { patchExercise } from '../lib/actions.ts'
 	import { stepsFor } from '../lib/howto.ts'
-	import { lang, t } from '../lib/i18n.ts'
+	import { pick, t } from '../lib/i18n.ts'
 	import type { Ex } from '../lib/types.ts'
 	import MuscleFigure from './MuscleFigure.svelte'
 
@@ -20,7 +20,7 @@
 	})
 
 	const muscles = $derived(ex.figure.muscles)
-	const nameOf = (m: (typeof muscles)[number]) => (lang === 'it' ? MUSCLE_INFO[m].it : MUSCLE_INFO[m].en)
+	const nameOf = (m: (typeof muscles)[number]) => pick(MUSCLE_INFO[m])
 	const primary = $derived(muscles[0])
 	const secondary = $derived(muscles.slice(1))
 	const figLabel = $derived(muscles.length ? `${t('Principale')}: ${nameOf(primary)}${secondary.length ? `. ${t('Secondari')}: ${secondary.map(nameOf).join(', ')}` : ''}` : '')

@@ -24,7 +24,8 @@
         "daysPerWeek": 3,
         "name": {
           "it": "Full Body 3 Giorni",
-          "en": "Full Body 3 Days"
+          "en": "Full Body 3 Days",
+          "es": "Full Body 3 Días"
         },
         "minutes": [
           40,
@@ -50,6 +51,7 @@
           {
             "it": "Full Body A",
             "en": "Full Body A",
+            "es": "Full Body A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -144,6 +146,7 @@
           {
             "it": "Full Body B",
             "en": "Full Body B",
+            "es": "Full Body B",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -228,6 +231,7 @@
           {
             "it": "Full Body C",
             "en": "Full Body C",
+            "es": "Full Body C",
             "icon": "muscle:petto",
             "items": [
               {
@@ -358,7 +362,8 @@
         "daysPerWeek": 4,
         "name": {
           "it": "Upper / Lower 4 Giorni",
-          "en": "Upper / Lower 4 Days"
+          "en": "Upper / Lower 4 Days",
+          "es": "Superior / Inferior 4 Días"
         },
         "minutes": [
           60,
@@ -385,6 +390,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -482,6 +488,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -559,6 +566,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -656,6 +664,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -768,7 +777,8 @@
         "daysPerWeek": 3,
         "name": {
           "it": "Push / Pull / Legs 3 Giorni",
-          "en": "Push / Pull / Legs 3 Days"
+          "en": "Push / Pull / Legs 3 Days",
+          "es": "Push / Pull / Piernas 3 Días"
         },
         "minutes": [
           66,
@@ -794,6 +804,7 @@
           {
             "it": "Push",
             "en": "Push",
+            "es": "Push",
             "icon": "muscle:petto",
             "items": [
               {
@@ -871,6 +882,7 @@
           {
             "it": "Pull",
             "en": "Pull",
+            "es": "Pull",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -958,6 +970,7 @@
           {
             "it": "Gambe",
             "en": "Legs",
+            "es": "Piernas",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1077,7 +1090,8 @@
         "daysPerWeek": 2,
         "name": {
           "it": "Full Body 2 Giorni",
-          "en": "Full Body 2 Days"
+          "en": "Full Body 2 Days",
+          "es": "Full Body 2 Días"
         },
         "minutes": [
           38,
@@ -1100,6 +1114,7 @@
           {
             "it": "Full Body A",
             "en": "Full Body A",
+            "es": "Full Body A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1187,6 +1202,7 @@
           {
             "it": "Full Body B",
             "en": "Full Body B",
+            "es": "Full Body B",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -1293,7 +1309,8 @@
         "daysPerWeek": 6,
         "name": {
           "it": "Push / Pull / Legs 6 Giorni",
-          "en": "Push / Pull / Legs 6 Days"
+          "en": "Push / Pull / Legs 6 Days",
+          "es": "Push / Pull / Piernas 6 Días"
         },
         "minutes": [
           35,
@@ -1322,6 +1339,7 @@
           {
             "it": "Push A",
             "en": "Push A",
+            "es": "Push A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -1379,6 +1397,7 @@
           {
             "it": "Pull A",
             "en": "Pull A",
+            "es": "Pull A",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -1456,6 +1475,7 @@
           {
             "it": "Gambe A",
             "en": "Legs A",
+            "es": "Piernas A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1533,6 +1553,7 @@
           {
             "it": "Push B",
             "en": "Push B",
+            "es": "Push B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -1590,6 +1611,7 @@
           {
             "it": "Pull B",
             "en": "Pull B",
+            "es": "Pull B",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -1667,6 +1689,7 @@
           {
             "it": "Gambe B",
             "en": "Legs B",
+            "es": "Piernas B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1767,7 +1790,8 @@
         "daysPerWeek": 5,
         "name": {
           "it": "Misto 5 Giorni",
-          "en": "Mixed 5 Days"
+          "en": "Mixed 5 Days",
+          "es": "Mixto 5 Días"
         },
         "minutes": [
           17,
@@ -1792,6 +1816,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -1829,6 +1854,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1886,6 +1912,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -1923,6 +1950,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -1980,6 +2008,7 @@
           {
             "it": "Full Body C",
             "en": "Full Body C",
+            "es": "Full Body C",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2078,7 +2107,8 @@
         "daysPerWeek": 7,
         "name": {
           "it": "Misto 7 Giorni",
-          "en": "Mixed 7 Days"
+          "en": "Mixed 7 Days",
+          "es": "Mixto 7 Días"
         },
         "minutes": [
           30,
@@ -2108,6 +2138,7 @@
           {
             "it": "Push A",
             "en": "Push A",
+            "es": "Push A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2155,6 +2186,7 @@
           {
             "it": "Pull A",
             "en": "Pull A",
+            "es": "Pull A",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -2222,6 +2254,7 @@
           {
             "it": "Gambe A",
             "en": "Legs A",
+            "es": "Piernas A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -2289,6 +2322,7 @@
           {
             "it": "Push B",
             "en": "Push B",
+            "es": "Push B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2336,6 +2370,7 @@
           {
             "it": "Pull B",
             "en": "Pull B",
+            "es": "Pull B",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -2403,6 +2438,7 @@
           {
             "it": "Gambe B",
             "en": "Legs B",
+            "es": "Piernas B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -2470,6 +2506,7 @@
           {
             "it": "Full Body C",
             "en": "Full Body C",
+            "es": "Full Body C",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2578,7 +2615,8 @@
         "daysPerWeek": 1,
         "name": {
           "it": "Full Body 1 Giorno",
-          "en": "Full Body 1 Day"
+          "en": "Full Body 1 Day",
+          "es": "Full Body 1 Día"
         },
         "minutes": [
           17
@@ -2596,6 +2634,7 @@
           {
             "it": "Full Body A",
             "en": "Full Body A",
+            "es": "Full Body A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -2659,7 +2698,8 @@
         "daysPerWeek": 3,
         "name": {
           "it": "Push / Pull / Legs 3 Giorni",
-          "en": "Push / Pull / Legs 3 Days"
+          "en": "Push / Pull / Legs 3 Days",
+          "es": "Push / Pull / Piernas 3 Días"
         },
         "minutes": [
           44,
@@ -2684,6 +2724,7 @@
           {
             "it": "Push",
             "en": "Push",
+            "es": "Push",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2761,6 +2802,7 @@
           {
             "it": "Pull",
             "en": "Pull",
+            "es": "Pull",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -2818,6 +2860,7 @@
           {
             "it": "Gambe",
             "en": "Legs",
+            "es": "Piernas",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -2903,7 +2946,8 @@
         "daysPerWeek": 5,
         "name": {
           "it": "Misto 5 Giorni",
-          "en": "Mixed 5 Days"
+          "en": "Mixed 5 Days",
+          "es": "Mixto 5 Días"
         },
         "minutes": [
           35,
@@ -2930,6 +2974,7 @@
           {
             "it": "Push",
             "en": "Push",
+            "es": "Push",
             "icon": "muscle:petto",
             "items": [
               {
@@ -2987,6 +3032,7 @@
           {
             "it": "Pull",
             "en": "Pull",
+            "es": "Pull",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -3074,6 +3120,7 @@
           {
             "it": "Gambe",
             "en": "Legs",
+            "es": "Piernas",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -3151,6 +3198,7 @@
           {
             "it": "Parte alta",
             "en": "Upper",
+            "es": "Tren superior",
             "icon": "muscle:petto",
             "items": [
               {
@@ -3248,6 +3296,7 @@
           {
             "it": "Parte bassa",
             "en": "Lower",
+            "es": "Tren inferior",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -3360,7 +3409,8 @@
         "daysPerWeek": 4,
         "name": {
           "it": "Upper / Lower 4 Giorni",
-          "en": "Upper / Lower 4 Days"
+          "en": "Upper / Lower 4 Days",
+          "es": "Superior / Inferior 4 Días"
         },
         "minutes": [
           58,
@@ -3386,6 +3436,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -3470,6 +3521,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -3554,6 +3606,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -3638,6 +3691,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -3756,7 +3810,8 @@
         "daysPerWeek": 3,
         "name": {
           "it": "Push / Pull / Legs 3 Giorni",
-          "en": "Push / Pull / Legs 3 Days"
+          "en": "Push / Pull / Legs 3 Days",
+          "es": "Push / Pull / Piernas 3 Días"
         },
         "minutes": [
           45,
@@ -3778,6 +3833,7 @@
           {
             "it": "Push",
             "en": "Push",
+            "es": "Push",
             "icon": "muscle:petto",
             "items": [
               {
@@ -3822,6 +3878,7 @@
           {
             "it": "Pull",
             "en": "Pull",
+            "es": "Pull",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -3866,6 +3923,7 @@
           {
             "it": "Gambe",
             "en": "Legs",
+            "es": "Piernas",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -3934,7 +3992,8 @@
         "daysPerWeek": 3,
         "name": {
           "it": "Full Body 3 Giorni",
-          "en": "Full Body 3 Days"
+          "en": "Full Body 3 Days",
+          "es": "Full Body 3 Días"
         },
         "minutes": [
           40,
@@ -3958,6 +4017,7 @@
           {
             "it": "Full Body A",
             "en": "Full Body A",
+            "es": "Full Body A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -4042,6 +4102,7 @@
           {
             "it": "Full Body B",
             "en": "Full Body B",
+            "es": "Full Body B",
             "icon": "muscle:schiena",
             "items": [
               {
@@ -4106,6 +4167,7 @@
           {
             "it": "Full Body C",
             "en": "Full Body C",
+            "es": "Full Body C",
             "icon": "muscle:petto",
             "items": [
               {
@@ -4215,7 +4277,8 @@
         "daysPerWeek": 4,
         "name": {
           "it": "Upper / Lower 4 Giorni",
-          "en": "Upper / Lower 4 Days"
+          "en": "Upper / Lower 4 Days",
+          "es": "Superior / Inferior 4 Días"
         },
         "minutes": [
           47,
@@ -4242,6 +4305,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -4339,6 +4403,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -4416,6 +4481,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -4513,6 +4579,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -4627,7 +4694,8 @@
         "daysPerWeek": 4,
         "name": {
           "it": "Upper / Lower 4 Giorni",
-          "en": "Upper / Lower 4 Days"
+          "en": "Upper / Lower 4 Days",
+          "es": "Superior / Inferior 4 Días"
         },
         "minutes": [
           60,
@@ -4654,6 +4722,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -4751,6 +4820,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -4828,6 +4898,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -4925,6 +4996,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -5039,7 +5111,8 @@
         "daysPerWeek": 4,
         "name": {
           "it": "Upper / Lower 4 Giorni",
-          "en": "Upper / Lower 4 Days"
+          "en": "Upper / Lower 4 Days",
+          "es": "Superior / Inferior 4 Días"
         },
         "minutes": [
           60,
@@ -5066,6 +5139,7 @@
           {
             "it": "Parte alta A",
             "en": "Upper A",
+            "es": "Tren superior A",
             "icon": "muscle:petto",
             "items": [
               {
@@ -5163,6 +5237,7 @@
           {
             "it": "Parte bassa A",
             "en": "Lower A",
+            "es": "Tren inferior A",
             "icon": "muscle:gambe",
             "items": [
               {
@@ -5240,6 +5315,7 @@
           {
             "it": "Parte alta B",
             "en": "Upper B",
+            "es": "Tren superior B",
             "icon": "muscle:petto",
             "items": [
               {
@@ -5337,6 +5413,7 @@
           {
             "it": "Parte bassa B",
             "en": "Lower B",
+            "es": "Tren inferior B",
             "icon": "muscle:gambe",
             "items": [
               {

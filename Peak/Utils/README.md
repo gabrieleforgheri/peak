@@ -13,8 +13,8 @@ Utilità trasversali: preferenze, navigazione, formati, lingua, statistiche, suo
 
 ## Invariants
 - I pesi a disco sono kg; la conversione avviene solo in `WeightUnit`.
-- La lingua è fissata all'avvio (`Lang.launched`); un cambio vale alla riapertura. Si può cambiare anche da Impostazioni di iOS › Peak (`CFBundleLocalizations` it/en in Info.plist): se `AppleLanguages` nel dominio dell'app è presente e diversa da `settings.language`, vince lei e `settings.language` si allinea all'avvio (prima che `AppSettings` la legga).
-- La chiave di traduzione è il testo italiano; i testi inglesi comuni col web vengono da `web/src/lib/en.json` (risorsa dell'app, `{0}` → `%@`, voci con «|» escluse); `en.lproj/Localizable.strings` ha solo i testi dell'iPhone e le correzioni, e vince su en.json. `scripts/check-i18n-ios.mjs` elenca i testi senza traduzione.
+- Le lingue sono `Lang.supported` (it, en, es; un telefono con un'altra lingua riceve l'inglese). La lingua è fissata all'avvio (`Lang.launched`); un cambio vale alla riapertura. Si può cambiare anche da Impostazioni di iOS › Peak (`CFBundleLocalizations` it/en/es in Info.plist): se `AppleLanguages` nel dominio dell'app è presente e diversa da `settings.language`, vince lei e `settings.language` si allinea all'avvio (prima che `AppSettings` la legga).
+- La chiave di traduzione è il testo italiano; i testi inglesi e spagnoli comuni col web vengono da `web/src/lib/en.json` / `es.json` (risorsa dell'app, `{0}` → `%@`, voci con «|» escluse); `en.lproj` e `es.lproj/Localizable.strings` hanno solo i testi dell'iPhone e le correzioni, e vincono su en.json / es.json. `scripts/check-i18n-ios.mjs [--es]` elenca i testi senza traduzione. I dati con `it`/`en` (programmi, allenatore) hanno anche `es`; `Lang.pick` senza spagnolo dà l'inglese.
 
 ## Side Effects
 - `AppSettings` e `Lang.apply` scrivono UserDefaults (`AppleLanguages`); `Haptics` e `SoundFX` producono vibrazione e audio.

@@ -55,6 +55,16 @@ const T = {
     expired: 'The link expired: try again from the app.',
     out: 'You left Peak', outText: 'Your yrb4g.com account stays signed in.', again: 'Sign in again',
   },
+  es: {
+    notConfigured: ['El inicio de sesión no está configurado', 'Faltan las credenciales de inicio de sesión de yrb4g.com.'],
+    down: ['El inicio de sesión no responde', 'El servicio de acceso de yrb4g.com no responde. Inténtalo de nuevo en unos minutos.'],
+    failed: 'No se ha podido iniciar sesión', retry: 'Reintentar', back: 'Volver a yrb4g.com', cancel: 'Cancelar',
+    noGroup: ['Peak no está activo para ti', 'Tu cuenta de yrb4g.com todavía no tiene Peak. Pide al administrador que lo active.'],
+    confirm: '¿Conectar este iPhone?', connect: 'Conectar',
+    confirmText: (n: string) => `«${n}» podrá leer y escribir tus entrenamientos. Puedes desconectarlo cuando quieras desde yrb4g.com/account/peak.`,
+    expired: 'El enlace ha caducado: vuelve a intentarlo desde la app.',
+    out: 'Has salido de Peak', outText: 'Tu cuenta de yrb4g.com sigue abierta.', again: 'Volver a entrar',
+  },
 }
 
 interface Discovery { authorization_endpoint: string; token_endpoint: string; issuer: string }

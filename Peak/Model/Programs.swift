@@ -226,7 +226,7 @@ enum Programs {
     static func saveCoach(_ g: Coach.Generated, answers: Coach.Answers, deload: Bool, startedAt: Date?, suffix: String = "",
                           context: ModelContext, settings: AppSettings) {
         let named = { (t: ReadyProgram.Text) in ReadyProgram.Text(name: t.name + suffix, description: t.description) }
-        let p = ReadyProgram(id: "coach", it: named(g.it), en: named(g.en), level: g.level.rawValue, goal: g.goal.rawValue, equipment: "gym",
+        let p = ReadyProgram(id: "coach", it: named(g.it), en: named(g.en), es: named(g.es), level: g.level.rawValue, goal: g.goal.rawValue, equipment: "gym",
                              category: [], daysPerWeek: g.days.count, days: g.days)
         save(p, context: context, settings: settings)
         let pickable = Equipment.all.filter { $0 != "bodyweight" }
@@ -257,11 +257,11 @@ enum Programs {
                 byCatalog[entry.id] = Exercise.fromCatalog(entry, sortIndex: top, unit: settings.unit, in: context).uuid
             }
         }
-        let italian = Lang.isItalian
+        let lang = Lang.launched
         let target: WorkoutProgram
         if only == nil {
             let progTop = ((try? context.fetch(FetchDescriptor<WorkoutProgram>())) ?? []).map(\.sortIndex).max() ?? -1
-            target = WorkoutProgram(name: italian ? p.it.name : p.en.name, sortIndex: progTop + 1)
+            target = WorkoutProgram(name: Lang.pick(it: p.it, en: p.en, es: p.es).name, sortIndex: progTop + 1)
             context.insert(target)
             settings.activeProgram = target.uuid.uuidString
         } else {
@@ -269,7 +269,7 @@ enum Programs {
         }
         let dayTop = ((try? context.fetch(FetchDescriptor<WorkoutTemplate>())) ?? []).map(\.sortIndex).max() ?? -1
         for (i, d) in chosen.enumerated() {
-            let t = WorkoutTemplate(name: italian ? d.it : d.en, items: ReadyPrograms.items(d, exerciseOf: { byCatalog[$0] }, italian: italian), sortIndex: dayTop + 1 + i)
+            let t = WorkoutTemplate(name: Lang.pick(it: d.it, en: d.en, es: d.es), items: ReadyPrograms.items(d, exerciseOf: { byCatalog[$0] }, lang: lang), sortIndex: dayTop + 1 + i)
             t.iconRaw = d.icon ?? ""
             t.programRaw = target.uuid.uuidString
             context.insert(t)

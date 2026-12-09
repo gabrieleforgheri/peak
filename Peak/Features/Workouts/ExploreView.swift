@@ -54,7 +54,7 @@ struct ExploreView: View {
     }
 
     private func card(_ p: ReadyProgram) -> some View {
-        let text = Lang.isItalian ? p.it : p.en
+        let text = Lang.pick(it: p.it, en: p.en, es: p.es)
         return GlassCard(padding: Theme.Space.m) {
             VStack(alignment: .leading, spacing: Theme.Space.s) {
                 HStack {
@@ -81,7 +81,7 @@ struct ExploreProgramView: View {
     @State private var toastTick = 0
 
     var body: some View {
-        let text = Lang.isItalian ? program.it : program.en
+        let text = Lang.pick(it: program.it, en: program.en, es: program.es)
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Space.m) {
                 Text(verbatim: text.description).font(Theme.Text.body).foregroundStyle(Theme.textSecondary)
@@ -106,7 +106,7 @@ struct ExploreProgramView: View {
     }
 
     private func day(_ i: Int, _ d: ProgramDay) -> some View {
-        let name = Lang.isItalian ? d.it : d.en
+        let name = Lang.pick(it: d.it, en: d.en, es: d.es)
         let minutes = ReadyPrograms.estimateMinutes(d.items)
         return VStack(alignment: .leading, spacing: Theme.Space.s) {
             HStack(spacing: Theme.Space.s) {

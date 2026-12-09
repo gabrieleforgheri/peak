@@ -568,14 +568,14 @@ struct CoachPreview: View {
     let g: Coach.Generated
 
     var body: some View {
-        let text = Lang.isItalian ? g.it : g.en
+        let text = Lang.pick(it: g.it, en: g.en, es: g.es)
         let band = Statistics.recommendedWeeklySets
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             Text(verbatim: text.name).font(Theme.Text.headline)
             Text(verbatim: text.description).mutedCaption(Theme.Text.footnote)
             ForEach(Array(g.days.enumerated()), id: \.offset) { i, d in
                 HStack {
-                    SectionHeader(title: Lang.isItalian ? d.it : d.en)
+                    SectionHeader(title: Lang.pick(it: d.it, en: d.en, es: d.es))
                     Spacer()
                     Text(verbatim: "\(i < g.minutes.count ? g.minutes[i] : 0) min").mutedCaption()
                 }

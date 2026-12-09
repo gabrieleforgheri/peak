@@ -11,7 +11,7 @@ import { batch, getModel, put, remove, rows } from './store.svelte.ts'
 import { norm, type CatalogEntry } from '@common/catalog.ts'
 import { catalogDefaults, loadCatalog } from './catalog.ts'
 import { programDayItems, type Program, type ProgramDay } from '@common/programs.ts'
-import { lang } from './i18n.ts'
+import { lang, pick } from './i18n.ts'
 import type { GeneratedProgram } from '@common/coach.ts'
 import type { Ex, Tpl, Wk } from './types.ts'
 
@@ -390,19 +390,18 @@ export async function savePreset(p: Program, only?: number): Promise<{ program: 
 	let top = m.exercises.reduce((n, e) => Math.max(n, e.sortIndex), -1)
 	const dayTop = m.templates.reduce((n, x) => Math.max(n, x.sortIndex), -1)
 	const chosen = only === undefined ? p.days : [p.days[only]].filter((d): d is ProgramDay => !!d)
-	const loc = lang === 'en' ? 'en' : 'it'
 	const out: { program: string | null; days: string[] } = { program: null, days: [] }
 	batch(() => {
 		for (const d of chosen) for (const it of d.items) {
 			const entry = byCatalog.has(it.catalog) ? undefined : catalog.find((c) => c.id === it.catalog)
 			if (entry) byCatalog.set(entry.id, addCatalogExercise(entry, ++top))
 		}
-		const where = only === undefined ? (out.program = saveProgram(null, p[loc].name, false)) : (activeProgram(m)?.uuid ?? '')
+		const where = only === undefined ? (out.program = saveProgram(null, pick(p).name, false)) : (activeProgram(m)?.uuid ?? '')
 		if (only === undefined) setActiveProgram(where)
 		chosen.forEach((d, i) => {
 			// una voce che non è nel catalogo (non succede: lo controlla programs.test.ts) si salta
-			const items = programDayItems({ ...d, items: d.items.filter((it) => byCatalog.has(it.catalog)) }, (c) => byCatalog.get(c)!, loc, newUuid)
-			out.days.push(saveTemplate(null, d[loc], items, false, d.icon, { program: where, weekday: -1, sortIndex: dayTop + 1 + i }))
+			const items = programDayItems({ ...d, items: d.items.filter((it) => byCatalog.has(it.catalog)) }, (c) => byCatalog.get(c)!, lang, newUuid)
+			out.days.push(saveTemplate(null, pick(d), items, false, d.icon, { program: where, weekday: -1, sortIndex: dayTop + 1 + i }))
 		})
 	})
 	return out
@@ -477,7 +476,7 @@ export function eraseAll() {
  */
 export async function saveCoachProgram(g: GeneratedProgram, setting: Omit<CoachSetting, 'program' | 'startedAt'> & { startedAt?: string }, nameSuffix = ''): Promise<string> {
 	const named = (x: { name: string; description: string }) => ({ ...x, name: `${x.name}${nameSuffix}` })
-	const program = (await savePreset({ id: 'coach', it: named(g.it), en: named(g.en), level: g.level, goal: g.goal, equipment: 'gym', category: [], daysPerWeek: g.daysPerWeek, days: g.days })).program
+	const program = (await savePreset({ id: 'coach', it: named(g.it), en: named(g.en), es: named(g.es), level: g.level, goal: g.goal, equipment: 'gym', category: [], daysPerWeek: g.daysPerWeek, days: g.days })).program
 	if (!program) throw new Error('coach: scheda non creata')
 	setSetting('coach', { ...setting, program, startedAt: setting.startedAt ?? now() } satisfies CoachSetting)
 	return program

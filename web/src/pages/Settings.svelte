@@ -161,7 +161,7 @@
 		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Unità delle lunghezze')}</span>
 			<div class="seg" role="group" aria-label={t('Unità delle lunghezze')}><button class:on={s.lengthUnit === 'cm'} onclick={() => setSetting('lengthUnit', 'cm')}>cm</button><button class:on={s.lengthUnit === 'in'} onclick={() => setSetting('lengthUnit', 'in')}>in</button></div></div>
 		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Lingua')}</span>
-			<div class="seg"><button class:on={lang === 'it'} onclick={() => { setSetting('language', 'it'); if (lang !== 'it') setTimeout(() => applyLang('it'), 250) }}>Italiano</button><button class:on={lang === 'en'} onclick={() => { setSetting('language', 'en'); if (lang !== 'en') setTimeout(() => applyLang('en'), 250) }}>English</button></div></div>
+			<div class="seg">{#each [['it', 'Italiano'], ['en', 'English'], ['es', 'Español']] as const as [l, name]}<button class:on={lang === l} onclick={() => { setSetting('language', l); if (lang !== l) setTimeout(() => applyLang(l), 250) }}>{name}</button>{/each}</div></div>
 		<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Colore')}</span>
 			<div class="row" style="gap:14px">
 				{#each ACCENTS as a}

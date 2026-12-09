@@ -34,6 +34,7 @@ struct GeneralSettingsView: View {
                     Text("Telefono").tag("")
                     Text("Italiano").tag("it")
                     Text("English").tag("en")
+                    Text("Español").tag("es")
                 }
                 .pickerStyle(.segmented)
                 Text(Lang.needsRestart(settings.language)

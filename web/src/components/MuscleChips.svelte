@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { MUSCLE_INFO, type Muscle } from '@common/muscle-info.ts'
-	import { lang } from '../lib/i18n.ts'
+	import { pick } from '../lib/i18n.ts'
 
 	/** I muscoli come targhette col colore del loro gruppo. */
 	let { muscles }: { muscles: readonly Muscle[] } = $props()
@@ -10,7 +10,7 @@
 	{#each muscles as m}
 		<div class="muscle-chip" style="border-color:color-mix(in srgb, var(--{MUSCLE_INFO[m].group}) 45%, transparent);background:color-mix(in srgb, var(--{MUSCLE_INFO[m].group}) 20%, transparent)">
 			<span class="dot" style="background:var(--{MUSCLE_INFO[m].group})"></span>
-			<span style="font-weight:700;font-size:13px;color:var(--text)">{lang === 'it' ? MUSCLE_INFO[m].it : MUSCLE_INFO[m].en}</span>
+			<span style="font-weight:700;font-size:13px;color:var(--text)">{pick(MUSCLE_INFO[m])}</span>
 		</div>
 	{/each}
 </div>

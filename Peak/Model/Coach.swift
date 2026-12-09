@@ -198,27 +198,27 @@ enum Coach {
     enum DayKind: String, Codable {
         case fullA = "full-a", fullB = "full-b", fullC = "full-c", push, pull, legs, upper, lower
         var isFull: Bool { self == .fullA || self == .fullB || self == .fullC }
-        var name: (it: String, en: String, icon: String) {
+        var name: (it: String, en: String, es: String, icon: String) {
             switch self {
-            case .push: return ("Push", "Push", "muscle:petto")
-            case .pull: return ("Pull", "Pull", "muscle:schiena")
-            case .legs: return ("Gambe", "Legs", "muscle:gambe")
-            case .upper: return ("Parte alta", "Upper", "muscle:petto")
-            case .lower: return ("Parte bassa", "Lower", "muscle:gambe")
-            case .fullA: return ("Full Body A", "Full Body A", "muscle:gambe")
-            case .fullB: return ("Full Body B", "Full Body B", "muscle:schiena")
-            case .fullC: return ("Full Body C", "Full Body C", "muscle:petto")
+            case .push: return ("Push", "Push", "Push", "muscle:petto")
+            case .pull: return ("Pull", "Pull", "Pull", "muscle:schiena")
+            case .legs: return ("Gambe", "Legs", "Piernas", "muscle:gambe")
+            case .upper: return ("Parte alta", "Upper", "Tren superior", "muscle:petto")
+            case .lower: return ("Parte bassa", "Lower", "Tren inferior", "muscle:gambe")
+            case .fullA: return ("Full Body A", "Full Body A", "Full Body A", "muscle:gambe")
+            case .fullB: return ("Full Body B", "Full Body B", "Full Body B", "muscle:schiena")
+            case .fullC: return ("Full Body C", "Full Body C", "Full Body C", "muscle:petto")
             }
         }
     }
     enum Split: String, Codable {
         case fullBody = "full-body", upperLower = "upper-lower", pushPullLegs = "push-pull-legs", mixed
-        var name: (it: String, en: String) {
+        var name: (it: String, en: String, es: String) {
             switch self {
-            case .fullBody: return ("Full Body", "Full Body")
-            case .upperLower: return ("Upper / Lower", "Upper / Lower")
-            case .pushPullLegs: return ("Push / Pull / Legs", "Push / Pull / Legs")
-            case .mixed: return ("Misto", "Mixed")
+            case .fullBody: return ("Full Body", "Full Body", "Full Body")
+            case .upperLower: return ("Upper / Lower", "Upper / Lower", "Superior / Inferior")
+            case .pushPullLegs: return ("Push / Pull / Legs", "Push / Pull / Legs", "Push / Pull / Piernas")
+            case .mixed: return ("Misto", "Mixed", "Mixto")
             }
         }
     }
@@ -421,6 +421,7 @@ enum Coach {
         var kinds: [DayKind]
         var it: ReadyProgram.Text
         var en: ReadyProgram.Text
+        var es: ReadyProgram.Text
         var level: Level
         var goal: Goal
         var days: [ProgramDay]
@@ -532,7 +533,7 @@ enum Coach {
             if let lead = items.firstIndex(where: { byId[$0.catalog]?.isCompound == true }), lead > 0 { items.insert(items.remove(at: lead), at: 0) }
             if wantCardio == .start, let fin, items.count > 1, items.last == fin { items.insert(items.removeLast(), at: 0) }
             if items.isEmpty { continue }
-            out.append(ProgramDay(it: kind.name.it, en: kind.name.en, icon: kind.name.icon, items: items))
+            out.append(ProgramDay(it: kind.name.it, en: kind.name.en, es: kind.name.es, icon: kind.name.icon, items: items))
             outKinds.append(kind)
         }
 
@@ -544,18 +545,21 @@ enum Coach {
                 let letter = String(UnicodeScalar(UInt8(65 + n)))
                 out[i].it += " " + letter
                 out[i].en += " " + letter
+                out[i].es = (out[i].es ?? "") + " " + letter
             }
         }
 
         let split = split(outKinds), n = out.count
         let weekly = MuscleSets.count(out.flatMap { $0.items.flatMap { item in item.rows.map { (byId[item.catalog]?.muscles ?? [], $0.type == .warmup) } } })
-        let aim: (it: String, en: String) = goal == .strength ? ("la forza", "strength") : goal == .muscle ? ("la massa muscolare", "muscle") : ("la forma fisica", "general fitness")
+        let aim: (it: String, en: String, es: String) = goal == .strength ? ("la forza", "strength", "la fuerza") : goal == .muscle ? ("la massa muscolare", "muscle", "la masa muscular") : ("la forma fisica", "general fitness", "la forma física")
         return Generated(
             split: split, kinds: outKinds,
             it: .init(name: "\(split.name.it) \(n) \(n == 1 ? "Giorno" : "Giorni")",
                       description: "Scheda su misura: \(n) allenamenti a settimana da circa \(minutes) minuti, per \(aim.it). Si parte dai movimenti composti; i pesi li scegli tu."),
             en: .init(name: "\(split.name.en) \(n) \(n == 1 ? "Day" : "Days")",
                       description: "Custom program: \(n) workouts a week of about \(minutes) minutes, for \(aim.en). It starts from compound lifts; you pick the weights."),
+            es: .init(name: "\(split.name.es) \(n) \(n == 1 ? "Día" : "Días")",
+                      description: "Rutina a medida: \(n) entrenamientos por semana de unos \(minutes) minutos, para \(aim.es). Se parte de los movimientos compuestos; los pesos los eliges tú."),
             level: level, goal: goal, days: out, minutes: out.map { ReadyPrograms.estimateMinutes($0.items) }, weeklySets: weekly
         )
     }

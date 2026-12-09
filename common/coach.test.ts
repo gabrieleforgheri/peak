@@ -49,8 +49,8 @@ const expand = (c: CompactItem): ProgramItem => ({
   ],
 })
 const compactProgram = (p: GeneratedProgram) => ({
-  split: p.split, kinds: p.kinds, daysPerWeek: p.daysPerWeek, name: { it: p.it.name, en: p.en.name }, minutes: p.minutes, weeklySets: p.weeklySets,
-  days: p.days.map((d) => ({ it: d.it, en: d.en, icon: d.icon, items: d.items.map(compact) })),
+  split: p.split, kinds: p.kinds, daysPerWeek: p.daysPerWeek, name: { it: p.it.name, en: p.en.name, es: p.es.name }, minutes: p.minutes, weeklySets: p.weeklySets,
+  days: p.days.map((d) => ({ it: d.it, en: d.en, es: d.es, icon: d.icon, items: d.items.map(compact) })),
 })
 
 // ---- fixture ----------------------------------------------------------------------------------------------------------------

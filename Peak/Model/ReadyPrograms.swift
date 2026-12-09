@@ -17,7 +17,7 @@ struct ProgramRow: Codable, Hashable {
 }
 
 struct ProgramItem: Codable, Hashable {
-    struct Note: Codable, Hashable { var it: String; var en: String }
+    struct Note: Codable, Hashable { var it: String; var en: String; var es: String? }
     /// Id del catalogo.
     var catalog: String
     var rows: [ProgramRow]
@@ -31,6 +31,7 @@ struct ProgramItem: Codable, Hashable {
 struct ProgramDay: Codable, Hashable {
     var it: String
     var en: String
+    var es: String?
     var icon: String?
     var items: [ProgramItem]
 }
@@ -41,6 +42,8 @@ struct ReadyProgram: Codable, Hashable, Identifiable {
     var id: String
     var it: Text
     var en: Text
+    /// Senza spagnolo vale l'inglese.
+    var es: Text?
     var level: String
     var goal: String
     var equipment: String
@@ -88,7 +91,7 @@ enum ReadyPrograms {
     }
 
     /// Un giorno del programma come righe di scheda: serie previste con id nuovi e senza peso; `sets`, `repsMin`, `repsMax` come per ogni scheda.
-    static func items(_ day: ProgramDay, exerciseOf: (String) -> UUID?, italian: Bool, newId: () -> UUID = { UUID() }) -> [TemplateItem] {
+    static func items(_ day: ProgramDay, exerciseOf: (String) -> UUID?, lang: String, newId: () -> UUID = { UUID() }) -> [TemplateItem] {
         day.items.compactMap { item in
             guard let exercise = exerciseOf(item.catalog) else { return nil }
             let rows = item.rows.map {
@@ -96,7 +99,7 @@ enum ReadyPrograms {
             }
             var out = Plan.withRows(Plan.blank(exercise), rows)
             out.rest = item.rest
-            out.note = item.note.map { italian ? $0.it : $0.en }
+            out.note = item.note.map { lang == "it" ? $0.it : lang == "es" ? $0.es ?? $0.en : $0.en }
             out.superset = item.superset
             return out
         }

@@ -54,9 +54,9 @@ func runCoachChecks(days: String, programs: String, reports: String, coach: Stri
     let ps = load(programs)
     let programDay = try! JSONDecoder().decode(ProgramDay.self, from: JSONSerialization.data(withJSONObject: ps["giorno"]!))
     let ids = ps["esercizi"] as! [String: String]
-    for lang in ["it", "en"] {
+    for lang in ["it", "en", "es"] {
         var n = 0
-        let got = ReadyPrograms.items(programDay, exerciseOf: { ids[$0].flatMap(UUID.init(uuidString:)) }, italian: lang == "it") { n += 1; return UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
+        let got = ReadyPrograms.items(programDay, exerciseOf: { ids[$0].flatMap(UUID.init(uuidString:)) }, lang: lang) { n += 1; return UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", n))! }
         check("programma salvato (\(lang))", TemplateItems.json(got), (ps["atteso"] as! [String: Any])[lang])
     }
 
@@ -91,9 +91,9 @@ func runCoachChecks(days: String, programs: String, reports: String, coach: Stri
                                     cardio: (a["cardio"] as? String).flatMap(Coach.Cardio.init(rawValue:)))
         let p = Coach.generate(answers, catalog: entries, suggested: suggested, owned: Set(c["owned"] as! [String]))
         let compact: [String: Any] = [
-            "split": p.split.rawValue, "kinds": p.kinds.map(\.rawValue), "daysPerWeek": p.days.count, "name": ["it": p.it.name, "en": p.en.name], "minutes": p.minutes, "weeklySets": p.weeklySets,
+            "split": p.split.rawValue, "kinds": p.kinds.map(\.rawValue), "daysPerWeek": p.days.count, "name": ["it": p.it.name, "en": p.en.name, "es": p.es.name], "minutes": p.minutes, "weeklySets": p.weeklySets,
             "days": p.days.map { d in
-                ["it": d.it, "en": d.en, "icon": d.icon ?? "", "items": d.items.map { it -> [String: Any] in
+                ["it": d.it, "en": d.en, "es": d.es ?? "", "icon": d.icon ?? "", "items": d.items.map { it -> [String: Any] in
                     let work = it.rows.filter { $0.type != .warmup }
                     var o: [String: Any] = ["catalog": it.catalog, "warmup": it.rows.count - work.count, "sets": work.count, "rest": it.rest ?? -1]
                     if let s = work[0].seconds { o["seconds"] = s } else { o["reps"] = [work[0].repsMin, work[0].repsMax] }

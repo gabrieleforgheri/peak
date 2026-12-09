@@ -21,7 +21,7 @@ Il codice condiviso con l'app iPhone sta in `common/` ([contratto](../common/REA
 - Il formato dei documenti sincronizzati è definito in `common/docs.ts`; il client non lo ridefinisce.
 - `/api` e `/auth` in sviluppo vanno al server locale (`PEAK`, default `http://127.0.0.1:3016`), così il cookie vale come in produzione.
 - `sw.js` esiste solo come modello: la versione in `dist/` ha cache `peak-guscio-<hash>` che cambia a ogni build.
-- Testi italiani come chiavi, traduzioni in `src/lib/en.json`; niente emoji nella UI.
+- Testi italiani come chiavi, traduzioni in `src/lib/en.json` e `es.json` (italiano, inglese, spagnolo); niente emoji nella UI.
 
 ## Side Effects
 - `npm run build` scrive `dist/` (svuotato a ogni build) incluso `sw.js` generato.

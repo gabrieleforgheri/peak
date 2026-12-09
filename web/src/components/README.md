@@ -21,7 +21,7 @@ Componenti Svelte 5 riusabili dell'app Peak: fogli modali, selettori, grafici e 
 - Le pagine che li montano sono in [../pages](../pages/README.md); logica e stato in [../lib](../lib/README.md).
 
 ## Invariants
-- Ogni testo visibile passa da `t()`/`tn()` (`../lib/i18n.ts`) con chiave italiana e voce in `en.json`; `scripts/check-i18n.mjs` lo verifica.
+- Ogni testo visibile passa da `t()`/`tn()` (`../lib/i18n.ts`) con chiave italiana e voce in `en.json` e `es.json`; `scripts/check-i18n.mjs` lo verifica.
 - La logica di dominio (record, medaglie, anatomia, formati) viene da `@common/*`, non è riscritta qui.
 - Le proprietà dei fogli sono lette una volta all'apertura (il warning `state_referenced_locally` è disattivato in `svelte.config.js`).
 - Niente emoji nell'interfaccia: solo SVG (`Icon`, `Glyph`).

@@ -39,10 +39,11 @@ export type SideKind = 'long' | 'one' | 'two'
 const SIDE_WORDS = {
   it: { arm: ['Un braccio', '1 br', '2 br'], leg: ['Una gamba', '1 gb', '2 gb'] },
   en: { arm: ['One arm', '1 arm', '2 arms'], leg: ['One leg', '1 leg', '2 legs'] },
+  es: { arm: ['Un brazo', '1 br', '2 br'], leg: ['Una pierna', '1 pi', '2 pi'] },
 }
-/** "Un braccio" / "1 br" / "2 br" per petto, schiena, spalle, braccia, core (e senza gruppo); "Una gamba" / "1 gb" / "2 gb" per le gambe; in inglese "One arm" / "1 arm" / "2 arms", "One leg" / "1 leg" / "2 legs". */
+/** "Un braccio" / "1 br" / "2 br" per petto, schiena, spalle, braccia, core (e senza gruppo); "Una gamba" / "1 gb" / "2 gb" per le gambe; in inglese "One arm" / "1 arm" / "2 arms", "One leg" / "1 leg" / "2 legs"; in spagnolo "Un brazo" / "1 br" / "2 br", "Una pierna" / "1 pi" / "2 pi". */
 export function sideText(group: string | null | undefined, kind: SideKind, locale = 'it'): string {
-  const w = SIDE_WORDS[locale.startsWith('en') ? 'en' : 'it'][group === 'gambe' ? 'leg' : 'arm']
+  const w = SIDE_WORDS[locale.startsWith('en') ? 'en' : locale.startsWith('es') ? 'es' : 'it'][group === 'gambe' ? 'leg' : 'arm']
   return w[kind === 'long' ? 0 : kind === 'one' ? 1 : 2]
 }
 /** Al core non si offre la scelta di lato; una serie già segnata mostra comunque il segno braccio. */

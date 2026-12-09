@@ -1,6 +1,6 @@
 // I programmi pronti (common/programs.json): caricamento a parte, solo quando serve, come il catalogo; e i nomi per i filtri.
 import type { Program, ProgramCategory, ProgramEquipment, ProgramGoal, ProgramItem, ProgramLevel } from '@common/programs.ts'
-import { lang, t, tn } from './i18n.ts'
+import { pick, t, tn } from './i18n.ts'
 
 let loaded: Promise<Program[]> | null = null
 
@@ -8,9 +8,9 @@ let loaded: Promise<Program[]> | null = null
 export const loadPrograms = (): Promise<Program[]> => (loaded ??= import('@common/programs.json').then((m) => m.default as Program[]))
 
 /** Nome e descrizione nella lingua dell'app. */
-export const programText = (p: Program) => (lang === 'en' ? p.en : p.it)
+export const programText = (p: Program) => pick(p)
 /** Il nome di un giorno del programma nella lingua dell'app. */
-export const dayName = (d: { it: string; en: string }): string => (lang === 'en' ? d.en : d.it)
+export const dayName = (d: { it: string; en: string; es?: string }): string => pick(d)
 
 export const LEVEL_NAMES: Record<ProgramLevel, string> = {
 	get beginner() { return t('Principiante') }, get intermediate() { return t('Intermedio') }, get advanced() { return t('Avanzato') },

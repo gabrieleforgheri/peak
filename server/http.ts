@@ -56,10 +56,10 @@ export function cookies(req: IncomingMessage): Record<string, string> {
 export const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!)
 
-/** Italian unless the browser's first language is another one. */
-export function langOf(req: IncomingMessage): 'it' | 'en' {
+/** Italian unless the browser's first language is another one; Spanish if it is Spanish, English for the rest. */
+export function langOf(req: IncomingMessage): 'it' | 'en' | 'es' {
   const first = String(req.headers['accept-language'] ?? '').split(',')[0]?.trim().toLowerCase() ?? ''
-  return first === '' || first.startsWith('it') ? 'it' : 'en'
+  return first === '' || first.startsWith('it') ? 'it' : first.startsWith('es') ? 'es' : 'en'
 }
 
 export const SECURITY_HEADERS: Record<string, string> = {

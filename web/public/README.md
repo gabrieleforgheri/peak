@@ -9,7 +9,7 @@ File statici copiati così come sono nella build. Contiene le icone e il manifes
 - Asset: `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
 
 ## Invariants
-- Solo italiano e inglese, come l'app; non usa `t()`/`en.json` (la pagina è separata dal bundle Svelte).
+- Italiano, inglese e spagnolo, come l'app (sceglie con `peak-lang` o la lingua del browser); non usa `t()`/`en.json` (la pagina è separata dal bundle Svelte).
 - Ogni chiave `data-t` nell'HTML deve esistere in `en`.
 - `icon-192.png` e `manifest.webmanifest` sono nella lista del guscio del service worker (`web/vite.config.ts`).
 

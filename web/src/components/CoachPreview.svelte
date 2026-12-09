@@ -4,7 +4,7 @@
 	import { MUSCLE_INFO, type Muscle } from '@common/muscle-info.ts'
 	import { RECOMMENDED_WEEKLY_SETS } from '@common/statistics.ts'
 	import { entryName } from '../lib/catalog.ts'
-	import { lang, locale, t, tn } from '../lib/i18n.ts'
+	import { lang, locale, pick, t, tn } from '../lib/i18n.ts'
 	import { dayName, setsText } from '../lib/programs.ts'
 	import FigThumb from './FigThumb.svelte'
 	import SetsBar from './SetsBar.svelte'
@@ -17,8 +17,8 @@
 	const muscleName = (m: string) => MUSCLE_INFO[m as Muscle]?.[lang] ?? m
 	const weekly = $derived(Object.entries(g.weeklySets).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]))
 	const band = RECOMMENDED_WEEKLY_SETS
-	const name = $derived(lang === 'en' ? g.en.name : g.it.name)
-	const description = $derived(lang === 'en' ? g.en.description : g.it.description)
+	const name = $derived(pick(g).name)
+	const description = $derived(pick(g).description)
 </script>
 
 <div class="head">

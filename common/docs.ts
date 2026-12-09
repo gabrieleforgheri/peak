@@ -316,7 +316,7 @@ function cleanSetting(key: string, v: unknown): unknown {
     case 'warmupRestPercent': return int(v, 0, 100) ?? undefined
     case 'timerVolume': case 'checkVolume': case 'recordVolume': return int(v, 0, 100) ?? undefined
     case 'activeProgram': return v === '' || (typeof v === 'string' && normUuid(v) !== null) ? v : undefined
-    case 'language': return v === '' || v === 'it' || v === 'en' ? v : undefined
+    case 'language': return v === '' || v === 'it' || v === 'en' || v === 'es' ? v : undefined
     case 'weekStart': return v === 'mon' || v === 'sun' || v === 'sat' ? v : undefined
     case 'weeklyGoal': return int(v, 0, 7) ?? undefined
     case 'sex': return v === '' || v === 'm' || v === 'f' ? v : undefined

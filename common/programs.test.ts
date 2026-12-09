@@ -124,7 +124,7 @@ test('estimateMinutes: serie, recuperi, superset (un recupero per giro)', () => 
 
 test('programDayItems: un giorno diventa righe di scheda con serie previste, dalla fixture; cleanItems le accetta', () => {
   const fx = JSON.parse(readFileSync(new URL('./fixtures/programs-save.json', import.meta.url), 'utf8'))
-  for (const lang of ['it', 'en'] as const) {
+  for (const lang of ['it', 'en', 'es'] as const) {
     let n = 0
     const items = programDayItems(fx.giorno, (c) => fx.esercizi[c], lang, () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`)
     assert.deepEqual(items, fx.atteso[lang], lang)
@@ -141,5 +141,15 @@ test('programDayItems: ogni giorno di ogni programma ha serie previste con id tu
     assert.ok(items.every((i) => i.weight === null && i.rows!.every((r) => r.weight === null)), `${p.id} / ${d.it}`)
     // la nota nella lingua giusta, e solo dove c'è
     assert.deepEqual(items.map((i) => i.note), d.items.map((i) => i.note?.it))
+  }
+})
+
+test('programmi pronti: ogni testo ha anche lo spagnolo (nome, descrizione, giorni, note)', () => {
+  for (const p of PROGRAMS) {
+    assert.ok(p.es?.name && p.es.description, `${p.id}: nome e descrizione in spagnolo`)
+    for (const d of p.days) {
+      assert.ok(d.es, `${p.id} / ${d.it}: nome del giorno in spagnolo`)
+      for (const i of d.items) if (i.note) assert.ok(i.note.es, `${p.id} / ${d.it} / ${i.catalog}: nota in spagnolo`)
+    }
   }
 })

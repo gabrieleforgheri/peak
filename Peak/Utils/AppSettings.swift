@@ -306,7 +306,7 @@ final class AppSettings {
         didSet { defaults.set(soundsEnabled, forKey: Key.soundsEnabled) }
     }
 
-    /// Lingua dell'interfaccia: "" = quella del dispositivo, "it" o "en". Segue l'account.
+    /// Lingua dell'interfaccia: "" = quella del dispositivo, "it", "en" o "es". Segue l'account.
     var language: String {
         didSet { defaults.set(language, forKey: Key.language); Lang.apply(language) }
     }

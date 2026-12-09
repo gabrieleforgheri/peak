@@ -268,21 +268,21 @@ const FOCUS_FAMILIES: Record<Muscle, readonly string[]> = {
   hamstring: ['leg-curl', 'hinge'], calves: ['calf'],
 }
 
-const DAY_NAME: Record<DayKind, { it: string; en: string; icon: NonNullable<ProgramDay['icon']> }> = {
-  push: { it: 'Push', en: 'Push', icon: 'muscle:petto' },
-  pull: { it: 'Pull', en: 'Pull', icon: 'muscle:schiena' },
-  legs: { it: 'Gambe', en: 'Legs', icon: 'muscle:gambe' },
-  upper: { it: 'Parte alta', en: 'Upper', icon: 'muscle:petto' },
-  lower: { it: 'Parte bassa', en: 'Lower', icon: 'muscle:gambe' },
-  'full-a': { it: 'Full Body A', en: 'Full Body A', icon: 'muscle:gambe' },
-  'full-b': { it: 'Full Body B', en: 'Full Body B', icon: 'muscle:schiena' },
-  'full-c': { it: 'Full Body C', en: 'Full Body C', icon: 'muscle:petto' },
+const DAY_NAME: Record<DayKind, { it: string; en: string; es: string; icon: NonNullable<ProgramDay['icon']> }> = {
+  push: { it: 'Push', en: 'Push', es: 'Push', icon: 'muscle:petto' },
+  pull: { it: 'Pull', en: 'Pull', es: 'Pull', icon: 'muscle:schiena' },
+  legs: { it: 'Gambe', en: 'Legs', es: 'Piernas', icon: 'muscle:gambe' },
+  upper: { it: 'Parte alta', en: 'Upper', es: 'Tren superior', icon: 'muscle:petto' },
+  lower: { it: 'Parte bassa', en: 'Lower', es: 'Tren inferior', icon: 'muscle:gambe' },
+  'full-a': { it: 'Full Body A', en: 'Full Body A', es: 'Full Body A', icon: 'muscle:gambe' },
+  'full-b': { it: 'Full Body B', en: 'Full Body B', es: 'Full Body B', icon: 'muscle:schiena' },
+  'full-c': { it: 'Full Body C', en: 'Full Body C', es: 'Full Body C', icon: 'muscle:petto' },
 }
-const SPLIT_NAME: Record<SplitId, { it: string; en: string }> = {
-  'full-body': { it: 'Full Body', en: 'Full Body' },
-  'upper-lower': { it: 'Upper / Lower', en: 'Upper / Lower' },
-  'push-pull-legs': { it: 'Push / Pull / Legs', en: 'Push / Pull / Legs' },
-  mixed: { it: 'Misto', en: 'Mixed' },
+const SPLIT_NAME: Record<SplitId, { it: string; en: string; es: string }> = {
+  'full-body': { it: 'Full Body', en: 'Full Body', es: 'Full Body' },
+  'upper-lower': { it: 'Upper / Lower', en: 'Upper / Lower', es: 'Superior / Inferior' },
+  'push-pull-legs': { it: 'Push / Pull / Legs', en: 'Push / Pull / Legs', es: 'Push / Pull / Piernas' },
+  mixed: { it: 'Misto', en: 'Mixed', es: 'Mixto' },
 }
 
 // ---- cosa si prescrive --------------------------------------------------------------------------------------------------
@@ -350,6 +350,7 @@ export interface GeneratedProgram {
   kinds: DayKind[]
   it: { name: string; description: string }
   en: { name: string; description: string }
+  es: { name: string; description: string }
   level: ProgramLevel
   goal: ProgramGoal
   daysPerWeek: number
@@ -468,7 +469,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
     const at = fin ? items.indexOf(fin) : -1
     if (wantCardio === 'start' && at > 0) items.unshift(items.splice(at, 1)[0]!)
     if (!items.length) return
-    out.push({ it: DAY_NAME[kind].it, en: DAY_NAME[kind].en, icon: DAY_NAME[kind].icon, items })
+    out.push({ it: DAY_NAME[kind].it, en: DAY_NAME[kind].en, es: DAY_NAME[kind].es, icon: DAY_NAME[kind].icon, items })
     outKinds.push(kind)
   })
 
@@ -476,7 +477,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
   for (const kind of new Set(outKinds)) {
     if (kind.startsWith('full')) continue
     const at = outKinds.flatMap((k, i) => (k === kind ? [i] : []))
-    if (at.length > 1) at.forEach((i, n) => { const letter = String.fromCharCode(65 + n); out[i]!.it += ` ${letter}`; out[i]!.en += ` ${letter}` })
+    if (at.length > 1) at.forEach((i, n) => { const letter = String.fromCharCode(65 + n); out[i]!.it += ` ${letter}`; out[i]!.en += ` ${letter}`; out[i]!.es = `${out[i]!.es} ${letter}` })
   }
 
   const split = splitId(outKinds)
@@ -489,6 +490,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
     split, kinds: outKinds,
     it: { name: `${name.it} ${out.length} ${out.length === 1 ? 'Giorno' : 'Giorni'}`, description: `Scheda su misura: ${out.length} allenamenti a settimana da circa ${minutes} minuti, per ${answers.goal === 'strength' ? 'la forza' : answers.goal === 'muscle' ? 'la massa muscolare' : 'la forma fisica'}. Si parte dai movimenti composti; i pesi li scegli tu.` },
     en: { name: `${name.en} ${out.length} ${out.length === 1 ? 'Day' : 'Days'}`, description: `Custom program: ${out.length} workouts a week of about ${minutes} minutes, for ${answers.goal === 'strength' ? 'strength' : answers.goal === 'muscle' ? 'muscle' : 'general fitness'}. It starts from compound lifts; you pick the weights.` },
+    es: { name: `${name.es} ${out.length} ${out.length === 1 ? 'Día' : 'Días'}`, description: `Rutina a medida: ${out.length} entrenamientos por semana de unos ${minutes} minutos, para ${answers.goal === 'strength' ? 'la fuerza' : answers.goal === 'muscle' ? 'la masa muscular' : 'la forma física'}. Se parte de los movimientos compuestos; los pesos los eliges tú.` },
     level, goal, daysPerWeek: out.length, days: out, minutes: out.map((dd) => estimateMinutes(dd)), weeklySets,
   }
 }

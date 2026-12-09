@@ -16,7 +16,7 @@ Logica non visuale di Peak: stato locale offline-first, sincronizzazione col ser
 - `fmt.ts`, `wkSeconds(w, now)`: la durata di un allenamento (pause comprese) passa sempre da qui, cioe' da `workoutSeconds` di common; `actions.ts`: `setPaused`, `editWorkoutTimes`, `endWorkout` (chiude la pausa aperta).
 - `fmt.ts`, `unitOf(ex)`/`fmtFor(() => ex)` (1.17): `W`, `toUnit`, `fromUnit` e `setLine` con l'unita' del macchinario (`ex.unit`, altrimenti la generale); chi mostra il peso di un macchinario le prende da qui. `wakelock.ts`: `keepAwake(on)`, schermo acceso con la Screen Wake Lock API (ripresa alla visibilita'; l'impostazione si nasconde dove manca). `sound.ts`/`timer.svelte.ts` seguono `checkVolume`, `recordVolume`, `timerVolume`.
 - `statistics.svelte.ts`: `getDigests()`, i riassunti degli allenamenti conclusi (`@common/statistics.ts`) ricalcolati una volta per modifica del modello; le pagine Me, Statistiche e Calendario li aggregano.
-- `i18n.ts`: `t`, `tn`, `lang`, `locale`, `applyLang`; traduzioni in `en.json`.
+- `i18n.ts`: `t`, `tn`, `pick` (dati con `it`/`en`/`es`, senza spagnolo vale l'inglese), `lang` (`it`/`en`/`es`), `locale`, `applyLang`; traduzioni in `en.json` e `es.json`.
 - `router.svelte.ts`: `route`, `go`, `back` (percorsi a hash `#/...`).
 - `social.svelte.ts` (amici, lega, classifiche, feed con mi piace e commenti, notifiche, link di condivisione via `/api/friends`, `/api/league`, `/api/feed`, `/api/notifications`, `/api/shares`, `/api/c/<token>`; il feed resta in `F` per ritrovarlo tornando indietro), `push.ts` (Web Push: fine del recupero e, se accesi, gli avvisi degli amici; una sola iscrizione, e il service worker distingue i due avvisi con «/recupero» e «/social» nella cache `peak-pref`), `timer.svelte.ts` (recupero), `install.svelte.ts` (installazione PWA), `toast.svelte.ts`, `fx.ts` (animazioni, coriandoli, `celebrated` con i report gia' visti), `share-image.ts` (una scheda con titolo, numeri grandi, elenco e un disegno facoltativo diventa un PNG con canvas 2D, sfondo chiaro, scuro o trasparente; `shareCard` usa `navigator.share` con un file o, dove non c'e', scarica; niente viene caricato; lo usano report del mese, riepilogo dell'anno, riepilogo e dettaglio dell'allenamento; le schede dell'allenamento le prepara `workout-view.ts`), `sound.ts`.
 
@@ -28,7 +28,7 @@ Logica non visuale di Peak: stato locale offline-first, sincronizzazione col ser
 - Foto dei progressi: il documento locale tiene sempre `photo`; `forWire` lo toglie al push se la foto non e' sull'account e `keepLocalPhoto` lo rimette quando la stessa voce torna da una pull (`common/measurements.ts`, fixture `measurements.json`). Con `photosOnAccount` acceso le foto locali salgono al giro dopo e le voci vengono rimandate con `photo`; spento, `removePhotosFromAccount` (dopo conferma) toglie `photo` dai documenti e tiene le copie locali. Il server rifiuta con 409 oltre 500 foto: `S.photosFull` lo mostra e il caricamento si riprova.
 - Nessuna scrittura rimanda i documenti da sola: l'aggiornamento non cambia nessuna riga locale ne' `dirty`.
 - Ogni documento rispetta lo schema di `@common/docs.ts` (`upgradeDoc`, `split`).
-- Ogni chiave passata a `t()` esiste in `en.json` (`scripts/check-i18n.mjs` segnala anche le voci inutilizzate).
+- Ogni chiave passata a `t()` esiste in `en.json` e `es.json` (`scripts/check-i18n.mjs` segnala anche le voci inutilizzate).
 - In `DEV` con utente `dev` la sincronizzazione è simulata e si carica un seme di dati.
 
 ## Side Effects

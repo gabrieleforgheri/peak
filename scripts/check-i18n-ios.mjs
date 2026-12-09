@@ -1,5 +1,5 @@
-// Elenca i testi italiani nel Swift dell'iPhone/Watch/widget senza traduzione (Localizable.strings + web/src/lib/en.json).
-// Uso, dalla radice del repo: node scripts/check-i18n-ios.mjs [cartella…]   (exit 1 se ne manca qualcuno)
+// Elenca i testi italiani nel Swift dell'iPhone/Watch/widget senza traduzione in inglese o spagnolo (Localizable.strings + web/src/lib/en.json / es.json).
+// Uso, dalla radice del repo: node scripts/check-i18n-ios.mjs [--es] [cartella…]   (exit 1 se ne manca qualcuno; --es controlla lo spagnolo)
 // Regole di Lang.tr: chiave esatta, oppure modello con %@/%lld. Le parole italiane sono quelle di en.json/Localizable senza controparte inglese.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,13 +11,16 @@ const SKIP = ['Peak/Design/DesignGalleryView.swift', 'Peak/Design/MachineGlyph.s
 
 const walk = (d) => readdirSync(d).flatMap((n) => { const f = join(d, n); return statSync(f).isDirectory() ? walk(f) : [f] })
 const unq = (s) => s.replace(/\\"/g, '"').replace(/\\n/g, '\n')
+// il controllo sotto vale per ogni lingua con tabella: quella con più voci mancanti decide l'esito
+const LANGS = process.argv.includes('--es') ? 'es' : 'en'
 const dict = new Map()
-for (const m of readFileSync('Peak/en.lproj/Localizable.strings', 'utf8').matchAll(/^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";/gm)) dict.set(unq(m[1]), m[2])
-const en = JSON.parse(readFileSync('web/src/lib/en.json', 'utf8'))
+for (const m of readFileSync(`Peak/${LANGS}.lproj/Localizable.strings`, 'utf8').matchAll(/^"((?:[^"\\]|\\.)*)"\s*=\s*"((?:[^"\\]|\\.)*)";/gm)) dict.set(unq(m[1]), m[2])
+const en = JSON.parse(readFileSync(`web/src/lib/${LANGS}.json`, 'utf8'))
 for (const [k, v] of Object.entries(en)) { const key = k.replace(/\{\d\}/g, '%@'); if (!k.includes('|') && !dict.has(key)) dict.set(key, v) }
 
 const words = (s) => s.toLowerCase().split(/[^a-zà-ÿ']+/).filter((w) => w.length >= 3)
-const enW = new Set([...Object.values(en), ...dict.values()].flatMap(words))
+// le parole inglesi del codice («set», «note») non sono italiano nemmeno quando la lingua controllata è lo spagnolo
+const enW = new Set([...Object.values(en), ...Object.values(JSON.parse(readFileSync('web/src/lib/en.json', 'utf8'))), ...dict.values()].flatMap(words))
 const itOnly = new Set([...Object.keys(en), ...dict.keys()].flatMap((k) => words(k.split('|')[0])).filter((w) => !enW.has(w)))
 for (const w of ['serie', 'poi', 'recupero', 'allenamento', 'corso', 'apri', 'salva', 'nessun', 'nessuna', 'già', 'più']) itOnly.add(w)
 const pats = [...dict.keys()].filter((k) => /%@|%lld|%lf/.test(k)).map((k) => new RegExp('^' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%@|%lld|%lf/g, '(.+?)').replace(/%%/g, '%') + '$', 's'))
@@ -29,7 +32,7 @@ const STR = '"(?:[^"\\\\]|\\\\.)*"'
 let paren = `\\((?:[^()"]|${STR})*\\)` // parentesi annidate fino a 3 livelli
 for (let i = 0; i < 2; i++) paren = `\\((?:[^()"]|${STR}|${paren})*\\)`
 const INTERP = new RegExp('\\\\' + paren, 'g')
-const dirs = process.argv.slice(2).length ? process.argv.slice(2) : ['Peak', 'Shared'] // widget e Watch non usano Lang: hanno l'inglese nel codice
+const dirs = process.argv.slice(2).some((a) => !a.startsWith('--')) ? process.argv.slice(2).filter((a) => !a.startsWith('--')) : ['Peak', 'Shared'] // widget e Watch non usano Lang: hanno l'inglese nel codice
 let n = 0
 for (const f of dirs.flatMap(walk).filter((f) => f.endsWith('.swift') && !SKIP.includes(f))) {
 	readFileSync(f, 'utf8').split('\n').forEach((l, i) => {
@@ -37,6 +40,7 @@ for (const f of dirs.flatMap(walk).filter((f) => f.endsWith('.swift') && !SKIP.i
 		if (/^\s*(\/\/|\/\*|\*)/.test(l) || /print\(|Logger|\bLog\.|Text\(verbatim: "|forKey:|systemName:|named:|forResource|UserDefaults|\.font\(/.test(code)) return
 		for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"/g)) {
 			const raw = m[1]
+			if (/^[a-z]+(\.[a-z0-9]+)+$/.test(raw)) continue // nomi di SF Symbols
 			if (!words(raw.replace(/\x01/g, ' ')).some((w) => itOnly.has(w))) continue
 			const key = raw.replace(/\x01/g, '%@').replace(/\\"/g, '"')
 			// frammenti di sola interpolazione e punteggiatura («)», « per lato») non sono frasi

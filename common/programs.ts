@@ -37,11 +37,12 @@ export interface ProgramItem {
   rest?: number
   /** Le voci con lo stesso numero, nello stesso giorno, sono un superset. */
   superset?: number
-  note?: { it: string; en: string }
+  note?: { it: string; en: string; es?: string }
 }
 export interface ProgramDay {
   it: string
   en: string
+  es?: string
   icon?: TemplateIcon
   items: ProgramItem[]
 }
@@ -50,6 +51,8 @@ export interface Program {
   id: string
   it: { name: string; description: string }
   en: { name: string; description: string }
+  /** Senza spagnolo vale l'inglese. */
+  es?: { name: string; description: string }
   level: ProgramLevel
   goal: ProgramGoal
   equipment: ProgramEquipment
@@ -111,7 +114,7 @@ export function estimateMinutes(day: ProgramDay, defaultRest = 90): number {
  * `exerciseOf` dà l'uuid dell'esercizio che chi salva ha già, o ha appena creato, per quell'id del catalogo; `lang` sceglie la
  * lingua della nota. Fixture condivisa con Swift: `fixtures/programs-save.json`.
  */
-export function programDayItems(day: ProgramDay, exerciseOf: (catalog: string) => string, lang: 'it' | 'en', newId: () => string): TemplateItem[] {
+export function programDayItems(day: ProgramDay, exerciseOf: (catalog: string) => string, lang: 'it' | 'en' | 'es', newId: () => string): TemplateItem[] {
   return day.items.map((it) => {
     const rows = it.rows.map((r) => ({
       id: newId(), type: r.type, weight: null, repsMin: r.repsMin, repsMax: r.repsMax,
@@ -119,7 +122,7 @@ export function programDayItems(day: ProgramDay, exerciseOf: (catalog: string) =
     }))
     return {
       exercise: exerciseOf(it.catalog), ...summarizeRows(rows), rows,
-      ...(it.rest !== undefined ? { rest: it.rest } : {}), ...(it.note ? { note: it.note[lang] } : {}), ...(it.superset !== undefined ? { superset: it.superset } : {}),
+      ...(it.rest !== undefined ? { rest: it.rest } : {}), ...(it.note ? { note: it.note[lang] ?? it.note.en } : {}), ...(it.superset !== undefined ? { superset: it.superset } : {}),
     }
   })
 }

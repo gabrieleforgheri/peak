@@ -1,6 +1,6 @@
-import { locale } from './i18n.ts'
+import { pick } from './i18n.ts'
 
-type Howto = Record<string, { it: string[]; en: string[] }>
+type Howto = Record<string, { it: string[]; en: string[]; es?: string[] }>
 let loaded: Promise<Howto> | null = null
 
 /** I passaggi di ogni voce del catalogo, caricati solo la prima volta che serve (come il catalogo: un blocco a parte, in cache dal service worker). */
@@ -9,5 +9,5 @@ export const loadHowto = (): Promise<Howto> => (loaded ??= import('@common/howto
 /** I passaggi di una voce nella lingua dell'app; vuoto se la voce non ne ha. */
 export async function stepsFor(catalogId: string): Promise<string[]> {
 	const h = (await loadHowto())[catalogId]
-	return (locale.startsWith('it') ? h?.it : h?.en) ?? []
+	return (h ? pick(h) : null) ?? []
 }

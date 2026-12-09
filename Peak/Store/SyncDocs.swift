@@ -167,7 +167,7 @@ enum SyncDocs {
         case "tourSeen": guard let v = number(1, 10) else { return false }; settings.tourSeen = Int(v)
         case "machineTipsSeen": guard let v = value as? Bool else { return false }; settings.machineTipsSeen = v
         case "weeklyGoal": guard let v = number(0, 7) else { return false }; settings.weeklyGoal = Int(v)
-        case "language": guard let v = value as? String, ["", "it", "en"].contains(v) else { return false }; settings.language = v
+        case "language": guard let v = value as? String, ["", "it", "en", "es"].contains(v) else { return false }; settings.language = v
         case "activeProgram": guard let v = value as? String, v.isEmpty || UUID(uuidString: v) != nil else { return false }; settings.activeProgram = v.uppercased()
         case "rpeEnabled": guard let v = value as? Bool else { return false }; settings.rpeEnabled = v
         case "previousFrom": guard let v = value as? String, ["any", "template"].contains(v) else { return false }; settings.previousFrom = v

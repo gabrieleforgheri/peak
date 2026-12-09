@@ -8,6 +8,7 @@
 	<array>
 		<string>it</string>
 		<string>en</string>
+		<string>es</string>
 	</array>
 	<key>CFBundleDisplayName</key>
 	<string>Peak</string>
