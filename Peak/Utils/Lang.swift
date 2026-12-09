@@ -95,8 +95,13 @@ enum Lang {
         return value
     }
 
+    /// I testi già tradotti: `Text(stringa)` passa da `.tr` anche quando la stringa viene da `.tr`, e in spagnolo «Mejor serie» combacerebbe
+    /// col modello «%lld serie» e diventerebbe «Mejor series».
+    private static let translated: Set<String> = Set(table.exact.values)
+
     private static func translate(_ key: String) -> String {
         if let hit = table.exact[key] { return singular(hit) }
+        if translated.contains(key) { return key }
         let range = NSRange(key.startIndex..., in: key)
         for (regex, value) in table.patterns {
             guard let m = regex.firstMatch(in: key, range: range) else { continue }

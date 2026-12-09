@@ -14,6 +14,8 @@ struct MuscleGroupChip: View {
                 Text(group.title.tr.uppercased())
                     .font(Theme.rounded(11, .bold))
                     .tracking(0.6)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .foregroundStyle(group.tint)
