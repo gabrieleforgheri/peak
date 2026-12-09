@@ -4,11 +4,11 @@
  *   La lista dei file la scrive Vite alla build (vite.config.ts, serviceWorker()).
  * - La pagina "/" prima va in rete (il server controlla la sessione); senza rete si apre il guscio. Una risposta
  *   che è un reindirizzamento (sessione scaduta → login) non si mette mai in cache.
- * - Le foto dei macchinari (/api/foto/<sha256>) non cambiano mai: prima la cache.
+ * - Le foto dei macchinari (/api/photos/<sha256>) non cambiano mai: prima la cache.
  * - L'API non si tocca: i dati stanno in IndexedDB e li sincronizza l'app. */
 
-const SHELL = ["/","/assets/index-u8nm6Q9e.js","/assets/catalog-BrDLmFC5.js","/assets/day1-CmerdDsK.m4a","/assets/day2-ClDcIYqc.m4a","/assets/day3-ClyWpz9_.m4a","/assets/day4-D2SDwU0m.m4a","/assets/day5-BJx2N6jx.m4a","/assets/day6-DfznrENH.m4a","/assets/day7-D7IMfGAa.m4a","/assets/finish-Cbs1SR7_.m4a","/assets/goal-Dh2wX4ZL.m4a","/assets/index-DfxzdgUe.css","/assets/medal-DLhEwGvt.m4a","/assets/record-ripQ09NX.m4a","/assets/remove-1isPNzvf.m4a","/assets/set-DQIF1Gp8.m4a","/assets/streak-BsVjrHqX.m4a","/manifest.webmanifest","/icon-192.png"]
-const VERSION = "1fe5f4af1f"
+const SHELL = ["/","/assets/index-BDxXr3x9.js","/assets/catalog-CSVFCUkr.js","/assets/howto-4SqQfnOZ.js","/assets/programs-1l_EBaWg.js","/assets/day1-CmerdDsK.m4a","/assets/day2-ClDcIYqc.m4a","/assets/day3-ClyWpz9_.m4a","/assets/day4-D2SDwU0m.m4a","/assets/day5-BJx2N6jx.m4a","/assets/day6-DfznrENH.m4a","/assets/day7-D7IMfGAa.m4a","/assets/finish-Cbs1SR7_.m4a","/assets/goal-Dh2wX4ZL.m4a","/assets/index-5HbGaGO2.css","/assets/medal-DLhEwGvt.m4a","/assets/record-ripQ09NX.m4a","/assets/remove-1isPNzvf.m4a","/assets/set-DQIF1Gp8.m4a","/assets/streak-BsVjrHqX.m4a","/manifest.webmanifest","/icon-192.png"]
+const VERSION = "6744ae3469"
 const SHELL_CACHE = `peak-guscio-${VERSION}`
 const PHOTOS = 'peak-foto'
 
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (e) => {
 		return
 	}
 
-	if (url.pathname.startsWith('/api/foto/')) {
+	if (url.pathname.startsWith('/api/photos/')) {
 		e.respondWith(caches.open(PHOTOS).then(async (c) => {
 			const hit = await c.match(req)
 			if (hit) return hit
@@ -69,17 +69,46 @@ self.addEventListener('fetch', (e) => {
 	}
 })
 
-/* Web Push: il server manda un avviso senza testo quando finisce il recupero; il testo è qui, tradotto. */
+/* Web Push: il server manda un avviso senza testo; il testo è qui, tradotto. Gli avvisi sono due: la fine del recupero e (solo per chi li ha
+ * accesi, «/social» in «peak-pref») i mi piace e i commenti degli amici. Sono uguali sul filo: è recupero se la pagina ha detto che finiva
+ * adesso («/recupero» = ora di fine, scritta da src/lib/push.ts), altrimenti sono novità e il testo viene da /api/notifications. */
+const pref = (name) => caches.open('peak-pref').then((c) => c.match(name)).then((r) => (r ? r.text() : null)).catch(() => null)
+
+async function socialText(it) {
+	try {
+		const res = await fetch('/api/notifications', { credentials: 'same-origin' })
+		const { unread } = await res.json()
+		const likes = unread.reduce((n, g) => n + g.likes, 0), comments = unread.reduce((n, g) => n + g.comments, 0)
+		if (!likes && !comments) throw new Error('niente')
+		const who = [...new Set(unread.flatMap((g) => g.people.map((p) => p.name || '@' + p.username)))].slice(0, 2).join(', ')
+		const parts = []
+		if (likes) parts.push(it ? (likes === 1 ? '1 mi piace' : likes + ' mi piace') : (likes === 1 ? '1 like' : likes + ' likes'))
+		if (comments) parts.push(it ? (comments === 1 ? '1 commento' : comments + ' commenti') : (comments === 1 ? '1 comment' : comments + ' comments'))
+		return (who ? who + ': ' : '') + parts.join(', ')
+	} catch { return it ? 'Novità sui tuoi allenamenti.' : 'News on your workouts.' }
+}
+
 self.addEventListener('push', (e) => {
 	const it = (self.navigator.language || 'it').toLowerCase().startsWith('it')
 	// suoni spenti nell'app (la pagina lo scrive in «peak-pref», vedi src/lib/sound.ts): avviso muto
-	e.waitUntil(caches.open('peak-pref').then((c) => c.match('/suoni')).then((r) => (r ? r.text() : '1')).catch(() => '1').then((on) =>
-		self.registration.showNotification(it ? 'Recupero finito' : 'Rest over', {
-			body: it ? 'Tocca alla prossima serie.' : 'Time for your next set.', tag: 'recupero', icon: '/icon-192.png', silent: on === '0',
-		})))
+	e.waitUntil(Promise.all([pref('/suoni'), pref('/social'), pref('/recupero')]).then(async ([sound, social, rest]) => {
+		const silent = sound === '0'
+		const ends = Number(rest)
+		if (social === '1' && !(ends && Math.abs(Date.now() - ends) < 90_000)) {
+			return self.registration.showNotification('Peak', { body: await socialText(it), tag: 'social', icon: '/icon-192.png', silent, data: { url: '/#/amici/notifiche' } })
+		}
+		return self.registration.showNotification(it ? 'Recupero finito' : 'Rest over', {
+			body: it ? 'Tocca alla prossima serie.' : 'Time for your next set.', tag: 'recupero', icon: '/icon-192.png', silent,
+		})
+	}))
 })
 
 self.addEventListener('notificationclick', (e) => {
 	e.notification.close()
-	e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs.length ? cs[0].focus() : self.clients.openWindow('/'))))
+	const url = e.notification.data && e.notification.data.url
+	e.waitUntil(self.clients.matchAll({ type: 'window' }).then(async (cs) => {
+		if (!cs.length) return self.clients.openWindow(url || '/')
+		const c = await cs[0].focus()
+		if (url && c && c.navigate) await c.navigate(url).catch(() => {})
+	}))
 })
