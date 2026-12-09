@@ -5,11 +5,10 @@
 	import { t } from '../lib/i18n.ts'
 	import { go, route } from '../lib/router.svelte.ts'
 	import { batch, getModel } from '../lib/store.svelte.ts'
-	import Ideas from './Ideas.svelte'
 	import Icon from './Icon.svelte'
 
 	/**
-	 * Il tutorial: prima quattro schermi con le idee di Peak (Ideas), poi un giro sulle schermate vere con un riquadro luminoso che
+	 * Il tutorial: un giro sulle schermate vere (le idee di Peak, `Ideas`, stanno all'inizio del primo avvio) con un riquadro luminoso che
 	 * vola da un controllo all'altro: le quattro schede, «Avvia allenamento», il giorno da scegliere, «Aggiungi serie», la riga da spuntare.
 	 * Si fanno davvero: parte un allenamento vero e la prima serie spuntata chiude il giro. La scelta
 	 * del giorno ha il suo passo, sopra il foglio: l'utente non resta mai solo. Si salta da ogni schermo e da ogni passo.
@@ -18,7 +17,6 @@
 	const m = $derived(getModel())
 
 	type StepId = 'tabs' | 'start' | 'pick' | 'set' | 'tick'
-	let phase = $state<'ideas' | 'marks'>('ideas')
 	let stepId = $state<StepId>('tabs')
 	let cheer = $state(false)
 	let cheerTimer: ReturnType<typeof setTimeout> | undefined
@@ -48,7 +46,7 @@
 		set: { target: '[data-tour="add-set"]', title: t('Aggiungi una serie'), text: t('Tocca «Aggiungi serie».') },
 		tick: { target: '[data-tour="row"]', title: t('Segna la serie'), text: t('Scrivi peso e ripetizioni, poi tocca la spunta.'), up: true },
 	})
-	const step = $derived(phase === 'marks' ? STEPS[stepId] : null)
+	const step = $derived(STEPS[stepId])
 
 	function finish() { batch(() => { setSetting('tutorialDone', true); setSetting('tourSeen', 3) }) }
 	function skip() { finish(); onend() }
@@ -62,7 +60,7 @@
 	// porta alla schermata del passo (dopo «Rivedi il tutorial» si parte da Impostazioni); chi ha già un allenamento aperto riprende da lì;
 	// i passi dei fogli seguono il foglio: si apre e si passa a quello, si chiude senza finire e si torna al passo di prima
 	$effect(() => {
-		if (phase !== 'marks' || cheer) return
+		if (cheer) return
 		if (stepId === 'tabs') { if (!onMain) go('allenamento', true) }
 		else if (stepId === 'start' || stepId === 'pick') {
 			if (inSession) stepId = 'set'
@@ -78,7 +76,7 @@
 	// l'ultimo passo si chiude da solo quando nell'allenamento compare una serie in più
 	let base = -1
 	$effect(() => {
-		if (phase !== 'marks' || (stepId !== 'set' && stepId !== 'tick') || !active || cheer) { base = -1; return }
+		if ((stepId !== 'set' && stepId !== 'tick') || !active || cheer) { base = -1; return }
 		const n = active.sets.length
 		if (base < 0 || n < base) base = n
 		else if (n > base) {
@@ -152,9 +150,7 @@
 	const clip = $derived(hole ? `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${hole.x}px ${hole.y}px, ${hole.x}px ${hole.y + hole.h}px, ${hole.x + hole.w}px ${hole.y + hole.h}px, ${hole.x + hole.w}px ${hole.y}px, ${hole.x}px ${hole.y}px)` : 'none')
 </script>
 
-{#if phase === 'ideas'}
-	<Ideas onnext={() => (phase = 'marks')} onskip={skip} />
-{:else if cheer}
+{#if cheer}
 	<div class="card coach cheer" role="status">
 		<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><circle cx="24" cy="24" r="21" /><path d="M14 25l7 7 13-15" /></svg>
 		<div class="mid">{t('Prima serie fatta')}</div>

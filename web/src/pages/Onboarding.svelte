@@ -14,6 +14,7 @@
 	import { createInvite, inviteLink } from '../lib/social.svelte.ts'
 	import { toast } from '../lib/toast.svelte.ts'
 	import CoachQuestions from './CoachQuestions.svelte'
+	import Ideas from '../components/Ideas.svelte'
 	import ExerciseEditor from '../components/ExerciseEditor.svelte'
 	import ProfilePage from '../components/ProfilePage.svelte'
 	import Icon from '../components/Icon.svelte'
@@ -70,17 +71,6 @@
 		if (step === 'plan' && plan) { undoStarterPlan(plan); plan = null }
 		go(flow[idx - 1]!)
 	}
-
-	// 11.1 la presentazione: tre pagine che scorrono, con i puntini; «Salta» porta alle unità
-	const SLIDES = [
-		{ title: () => t('Registra ogni serie'), sub: () => t('Peso, ripetizioni e recupero, con i numeri della volta scorsa accanto.') },
-		{ title: () => t('Guarda i tuoi progressi'), sub: () => t('Record, grafici e il calendario di ogni allenamento.') },
-		{ title: () => t('Allenati con gli amici'), sub: () => t('Vedete gli allenamenti l\'uno dell\'altro e fate la classifica.') },
-	]
-	let slide = $state(0)
-	let slides: HTMLDivElement | undefined = $state()
-	const toSlide = (i: number) => slides?.scrollTo({ left: i * slides.clientWidth, behavior: reduced() ? 'instant' : 'smooth' })
-	const onSlides = () => { if (slides) slide = Math.round(slides.scrollLeft / Math.max(1, slides.clientWidth)) }
 
 	// 11.6 come ci hai conosciuto
 	const HEARD_NAMES: Record<HeardFrom, () => string> = {
@@ -173,12 +163,14 @@
 
 {#if coaching}
 	<CoachQuestions onback={() => (coaching = false)} ondone={() => { coaching = false; guided = true; if (!getModel().settings.weeklyGoal) setSetting('weeklyGoal', getModel().settings.coach?.days ?? 3); dir = 1; step = 'friends'; movedAt = Date.now() }} />
+{:else if step === 'intro'}
+	<Ideas onnext={next} onskip={next} cta={t('Continua')} />
 {:else}
 <main class="ob" aria-label="Peak">
 	<header class="ob-head ob-col" class:hide={step === 'welcome'}>
 		<button class="ob-back" onclick={back} aria-label={t('Indietro')}><Icon name="left" size={26} /></button>
 		<div class="ob-prog" role="progressbar" aria-label={t('Passo {0} di {1}', idx, flow.length - 1)} aria-valuemin="0" aria-valuemax={flow.length - 1} aria-valuenow={idx} style="--p:{idx / (flow.length - 1)}"><i></i></div>
-		{#if step === 'intro'}<button class="ob-skip" onclick={next}>{t('Salta')}</button>{:else}<span class="end"></span>{/if}
+		<span class="end"></span>
 	</header>
 
 	<div class="ob-stage">
@@ -195,39 +187,6 @@
 						</div>
 					</div>
 					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta cta" class:late={!heroSeen} onclick={() => { heroSeen = true; go('intro') }}>{t('Iniziamo')}</button></div></div>
-
-				{:else if step === 'intro'}
-					<div class="ob-body">
-						<div class="slides" bind:this={slides} onscroll={onSlides}>
-							{#each SLIDES as sl, i}
-								<section class="slide" aria-label={t('Pagina {0} di {1}', i + 1, SLIDES.length)}>
-									<div class="ob-col ob-mid">
-										<svg class="draw" viewBox="0 0 200 140" aria-hidden="true">
-											{#if i === 0}
-												{#each [0, 1, 2] as r}
-													<rect x="24" y={18 + r * 38} width="152" height="28" rx="8" class="soft" />
-													<path d={`M 40 ${32 + r * 38} h 60`} class="line" />
-													<circle cx="156" cy={32 + r * 38} r="9" class={r < 2 ? 'fill' : 'line'} />
-													{#if r < 2}<path d={`M 151 ${32 + r * 38} l 4 4 l 7 -8`} class="tick" />{/if}
-												{/each}
-											{:else if i === 1}
-												{#each [34, 52, 46, 74, 92] as h, k}<rect x={30 + k * 30} y={124 - h} width="18" height={h} rx="5" class={k === 4 ? 'fill' : 'soft'} />{/each}
-												<path d="M 39 84 L 69 66 L 99 74 L 129 44 L 159 22" class="line" />
-											{:else}
-												<circle cx="80" cy="56" r="22" class="soft" /><circle cx="122" cy="56" r="22" class="soft" />
-												<path d="M 48 120 a 32 26 0 0 1 64 0 M 90 120 a 32 26 0 0 1 64 0" class="line" />
-												<path d="M 101 30 c -6 -8 -18 -2 -12 8 l 12 10 l 12 -10 c 6 -10 -6 -16 -12 -8 z" class="fill" />
-											{/if}
-										</svg>
-										<h1 class="ob-title" tabindex="-1">{sl.title()}</h1>
-										<p class="ob-sub">{sl.sub()}</p>
-									</div>
-								</section>
-							{/each}
-						</div>
-						<div class="dots" aria-hidden="true">{#each SLIDES as _, i}<i class:on={slide === i}></i>{/each}</div>
-					</div>
-					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => (slide < SLIDES.length - 1 ? toSlide(slide + 1) : settled() && next())}>{t('Continua')}</button></div></div>
 
 				{:else if step === 'units' || step === 'sex' || step === 'birth' || step === 'height' || step === 'weight'}
 					<ProfilePage page={step} onnext={next} />
@@ -429,19 +388,6 @@
 	.skel { background: linear-gradient(100deg, var(--card) 30%, var(--card-strong) 50%, var(--card) 70%) 0 0 / 200% 100%; border-color: transparent; animation: shimmer 1.2s linear infinite; }
 	@keyframes shimmer { to { background-position: -200% 0; } }
 	.find { margin-top: 22px; }
-
-	/* presentazione: tre pagine che scorrono */
-	.slides { flex: 1; display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
-	.slides::-webkit-scrollbar { display: none; }
-	.slide { flex: 0 0 100%; scroll-snap-align: center; display: flex; flex-direction: column; padding-inline: var(--s-s); text-align: center; }
-	.draw { width: 100%; max-width: 280px; margin: 0 auto var(--s-xl); display: block; }
-	.draw .soft { fill: rgba(var(--accent-rgb), 0.14); }
-	.draw .fill { fill: var(--accent); }
-	.draw .line { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-	.draw .tick { fill: none; stroke: var(--on-accent); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-	.dots { display: flex; justify-content: center; gap: var(--s-s); padding-top: var(--s-m); }
-	.dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--stroke-strong); transition: background var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out); }
-	.dots i.on { background: var(--accent); transform: scale(1.25); }
 
 	/* come ci hai conosciuto, da solo o guidato */
 	.list { display: flex; flex-direction: column; gap: var(--s-s); margin-top: var(--s-xl); }

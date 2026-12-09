@@ -9,7 +9,8 @@
 	 * un titolo e una riga. Si scorre con «Avanti» o col dito (scroll-snap, come un carosello nativo). Il CSS di base di ogni
 	 * disegno è il fotogramma finale: con «riduci movimento» (che spegne le animazioni) resta quello.
 	 */
-	let { onnext, onskip }: { onnext: () => void; onskip: () => void } = $props()
+	/** `cta`: il testo dell'ultimo pulsante (nel primo avvio «Continua»). */
+	let { onnext, onskip, cta }: { onnext: () => void; onskip: () => void; cta?: string } = $props()
 
 	const PAGES = 4
 	let at = $state(0)
@@ -161,7 +162,7 @@
 		</div>
 	</div>
 
-	<div class="ob-foot"><div class="ob-col gut"><button class="btn primary block ob-cta" onclick={next}>{at === PAGES - 1 ? t('Proviamo') : t('Avanti')}</button></div></div>
+	<div class="ob-foot"><div class="ob-col gut"><button class="btn primary block ob-cta" onclick={next}>{at === PAGES - 1 ? (cta ?? t('Proviamo')) : t('Avanti')}</button></div></div>
 </div>
 
 <style>

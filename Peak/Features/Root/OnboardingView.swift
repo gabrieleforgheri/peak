@@ -1,11 +1,11 @@
 import SwiftUI
 import SwiftData
 
-/// Il primo avvio di un'app vuota, a tutto schermo e senza scorciatoie, come `Onboarding.svelte` (HEVY fase 11): benvenuto, tre pagine
-/// di presentazione, unità, Salute (11.4, solo se c'è), sesso, anno, altezza, peso (`ProfilePages.swift`, ognuna si salta), «Come ci
+/// Il primo avvio di un'app vuota, a tutto schermo e senza scorciatoie, come `Onboarding.svelte` (HEVY fase 11): benvenuto, le quattro idee
+/// animate (`IdeasView`), unità, Salute (11.4, solo se c'è), sesso, anno, altezza, peso (`ProfilePages.swift`, ognuna si salta), «Come ci
 /// hai conosciuto?», poi quanti giorni, quali gruppi, quali macchinari, la scheda pronta, «Trova amici» (solo collegati a yG) e «Sei
-/// pronto». Il ramo «guidato» del web qui non c'è ancora: l'allenatore (fase 10) sull'iPhone è da fare. La scheda si crea entrando nella
-/// sua schermata (e si toglie se torni indietro); finisce con `onFinish`, che fa partire il tutorial.
+/// pronto». La scheda si crea entrando nella
+/// sua schermata (e si toglie se torni indietro); finisce con `onFinish`, che fa partire il giro sulle schermate vere (`TourOverlay`).
 struct OnboardingView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppSettings.self) private var settings
@@ -54,7 +54,6 @@ struct OnboardingView: View {
     @State private var pending: Task<Void, Never>?
     @State private var connecting = false
 
-    @State private var page = 0
     @State private var draft = ProfileDraft()
     @State private var readingHealth = false
     @State private var inviting = false
@@ -535,37 +534,10 @@ struct OnboardingView: View {
             .padding(.bottom, Theme.Space.s)
     }
 
-    private static let slides: [(icon: String, title: String, sub: String)] = [
-        ("checklist.checked", "Registra ogni serie", "Peso, ripetizioni e recupero, con i numeri della volta scorsa accanto."),
-        ("chart.line.uptrend.xyaxis", "Guarda i tuoi progressi", "Record, grafici e il calendario di ogni allenamento."),
-        ("person.2.fill", "Allenati con gli amici", "Vedete gli allenamenti l'uno dell'altro e fate la classifica.")
-    ]
-
-    // 11.1 tre pagine che scorrono, con i puntini; «Salta» va dritto alle unità
+    // 11.1 le quattro idee di Peak, animate (`IdeasView`); «Salta» va dritto alle unità
     private func intro(geo: GeometryProxy, colW: CGFloat) -> some View {
         VStack(spacing: 0) {
-            TabView(selection: $page) {
-                ForEach(Self.slides.indices, id: \.self) { i in
-                    let s = Self.slides[i]
-                    VStack(spacing: Theme.Space.l) {
-                        Image(systemName: s.icon)
-                            .font(Theme.display(72))
-                            .foregroundStyle(settings.accentColor)
-                            .frame(width: 160, height: 160)
-                            .background(settings.accentColor.opacity(0.14), in: Circle())
-                        Text(s.title).font(Theme.Text.display).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
-                        Text(s.sub).font(Theme.Text.body).foregroundStyle(Theme.textSecondary).multilineTextAlignment(.center)
-                    }
-                    .frame(maxWidth: colW)
-                    .padding(.horizontal, Theme.Space.xl)
-                    .tag(i)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
-            foot("Continua", colW: colW) {
-                Haptics.tap()
-                if page < Self.slides.count - 1 { withAnimation { page += 1 } } else { next() }
-            }
+            IdeasView(onNext: next, onSkip: next, embedded: true)
             skip { next() }
         }
     }

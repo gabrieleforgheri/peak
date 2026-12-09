@@ -23,7 +23,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            tabs.accessibilityHidden(onboarding || tour.phase == .ideas)
+            tabs.accessibilityHidden(onboarding)
             // il primo avvio, a tutto schermo; chi ha già dei dati (un aggiornamento, un account ritrovato) non lo vede
             if onboarding {
                 OnboardingView { settings.didSeeWelcome = true; onboarding = false }
@@ -32,15 +32,9 @@ struct RootView: View {
             } else if !decided && !settings.didSeeWelcome {
                 Theme.background(accent: settings.accentColor).zIndex(1)
             }
-            if tour.phase == .ideas {
-                IdeasView(onNext: { tour.phase = .marks }, onSkip: { tour.skip(settings) })
-                    .transition(.opacity)
-                    .zIndex(1)
-            }
             if tour.running { TourDriver() }
         }
         .animation(.easeInOut(duration: 0.25), value: onboarding)
-        .animation(.easeInOut(duration: 0.25), value: tour.phase == .ideas)
         .onAppear {
             // qui e non in `PeakApp`: `decide` deve già sapere se l'iPhone è collegato
             SyncService.shared.configure(container: context.container, settings: settings)

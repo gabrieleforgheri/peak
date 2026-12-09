@@ -9,6 +9,8 @@ struct IdeasView: View {
 
     var onNext: () -> Void
     var onSkip: () -> Void
+    /// Dentro il primo avvio: senza la sua barra in alto (c'è quella del primo avvio), senza sfondo, e l'ultimo pulsante dice «Continua».
+    var embedded = false
 
     private let pages = 4
     @State private var page: Int? = 0
@@ -26,7 +28,7 @@ struct IdeasView: View {
     var body: some View {
         GeometryReader { geo in
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
+                if !embedded { HStack(spacing: 12) {
                     Capsule().fill(Color.white.opacity(0.12)).frame(height: 4)
                         .overlay(alignment: .leading) {
                             GeometryReader { g in
@@ -45,7 +47,7 @@ struct IdeasView: View {
                         .padding(.trailing, -10)
                 }
                 .padding(.horizontal, 24)
-                .frame(height: 56)
+                .frame(height: 56) }
 
                 ScrollView(.horizontal) {
                     HStack(spacing: 0) {
@@ -67,7 +69,7 @@ struct IdeasView: View {
                     if at == pages - 1 { onNext() }
                     else { withAnimation(reduceMotion ? nil : .smooth(duration: 0.35)) { page = at + 1 } }
                 } label: {
-                    Text(at == pages - 1 ? "Proviamo" : "Avanti").frame(minHeight: 24)
+                    Text(at == pages - 1 ? (embedded ? "Continua" : "Proviamo") : "Avanti").frame(minHeight: 24)
                 }
                 .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
                 .frame(maxWidth: 460)
@@ -76,8 +78,8 @@ struct IdeasView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .background(Theme.background(accent: settings.accentColor))
-        .accessibilityAddTraits(.isModal)
+        .background { if !embedded { Theme.background(accent: settings.accentColor) } }
+        .accessibilityAddTraits(embedded ? [] : .isModal)
     }
 
     private func slide(_ i: Int, geo: GeometryProxy) -> some View {

@@ -34,7 +34,7 @@ extension View {
 
 // MARK: - Lo stato
 
-/// Il tutorial: prima le idee di Peak a tutto schermo, poi un giro sulle schermate vere (le quattro schede, «Avvia allenamento»,
+/// Il tutorial: un giro sulle schermate vere (le idee di Peak stanno all'inizio del primo avvio) (le quattro schede, «Avvia allenamento»,
 /// il giorno da scegliere, «Aggiungi serie», la riga da spuntare). Si fanno davvero: parte un allenamento vero e la
 /// prima serie spuntata chiude il giro. Come `Tour.svelte`.
 @MainActor
@@ -42,7 +42,7 @@ extension View {
 final class TourState {
     static let shared = TourState()
 
-    enum Phase { case off, ideas, marks, cheer }
+    enum Phase { case off, marks, cheer }
     enum Step {
         case tabs, start, pick, set, tick
         /// Il riquadro non blocca i tocchi: sta sopra un foglio che si può chiudere, o su una riga che apre la tastiera.
@@ -76,7 +76,7 @@ final class TourState {
 
     func start() {
         step = .tabs
-        phase = .ideas
+        phase = .marks
         AppNav.shared.tab = .workouts
     }
 

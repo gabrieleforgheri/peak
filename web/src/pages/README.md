@@ -16,7 +16,7 @@ Percorso -> pagina:
 ## Invariants
 - Le pagine non toccano IndexedDB né `fetch('/api/sync')`: scrivono solo con `../lib/actions.ts`.
 - Testi sempre con `t()`/`tn()`; nessuna emoji.
-- Primo avvio (`Onboarding`, fuori dai percorsi: lo monta `App.svelte` per un account vuoto): benvenuto, tre pagine di presentazione, unita', sesso, anno, altezza, peso (`ProfilePage`, ognuna si salta), «Come ci hai conosciuto?», poi «Costruisco da solo» (giorni, gruppi, macchinari, scheda) o «Voglio essere guidato» (`CoachQuestions` con `onback`/`ondone`), «Trova amici» (link d'invito), «Sei pronto». `#/me/profile` -> `ProfileSetup` (11.8: le stesse pagine per i dati che mancano; ci porta il riquadro «Profilo completo al N %» in `Me`). `Versions` mostra anche i conteggi di «Come ci hai conosciuto?».
+- Primo avvio (`Onboarding`, fuori dai percorsi: lo monta `App.svelte` per un account vuoto): benvenuto, le quattro idee animate (`Ideas`, a tutto schermo), unita', sesso, anno, altezza, peso (`ProfilePage`, ognuna si salta), «Come ci hai conosciuto?», poi «Costruisco da solo» (giorni, gruppi, macchinari, scheda) o «Voglio essere guidato» (`CoachQuestions` con `onback`/`ondone`), «Trova amici» (link d'invito), «Sei pronto». `#/me/profile` -> `ProfileSetup` (11.8: le stesse pagine per i dati che mancano; ci porta il riquadro «Profilo completo al N %» in `Me`). `Versions` mostra anche i conteggi di «Come ci hai conosciuto?».
 - Il remount avviene a ogni cambio di percorso (`{#key route.parts.join('/')}` in `App.svelte`).
 
 ## Side Effects
