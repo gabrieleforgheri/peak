@@ -71,7 +71,12 @@ struct RootView: View {
             WorkoutSummaryView(workout: workout) { summaryWorkout = nil }
         }
         .onChange(of: nav.pendingSummary, initial: true) { presentPendingSummary() }
-        .task { WorkoutActivity.reconcile(context: context) }
+        .task {
+            WorkoutActivity.reconcile(context: context)
+            // all'avvio a freddo ActivityKit può non aver ancora elencato le attività: un secondo controllo
+            try? await Task.sleep(for: .seconds(2))
+            WorkoutActivity.reconcile(context: context)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { presentPendingSummary(); WorkoutActivity.reconcile(context: context) }
             // Alla chiusura dell'app il backup automatico resta allineato (se non si è collegati a yG,

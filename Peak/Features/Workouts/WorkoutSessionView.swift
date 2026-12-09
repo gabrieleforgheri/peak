@@ -778,6 +778,8 @@ struct WorkoutSessionView: View {
         let workout = self.workout
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
             RecordService.delete(workout, context: context)
+            // in questo mezzo secondo la sessione era ancora «in corso»: se qualcosa (Watch, intento) ha riacceso la Live Activity, si spegne ora
+            WorkoutActivity.end()
         }
     }
 
