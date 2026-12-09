@@ -1,3 +1,11 @@
+# Spagnolo, in tre passaggi (9 dicembre 2026)
+
+Stima e simulazione: un telefono spagnolo oggi riceve l'interfaccia in inglese (`Lang.code(for:)` ricade sull'inglese) e la ricerca non trova i termini spagnoli. Si procede in quest'ordine, uno finito e controllato prima del successivo; revisione di un madrelingua prima del rilascio.
+
+1. **Solo ricerca spagnola** (FATTO nel catalogo, `npm test` 461 passati; manca la prova di ricerca sul telefono): sinonimi spagnoli nel campo `alias` dei 490 esercizi di `common/catalog.json` («sentadilla», «press de banca», «mancuernas»). Nessun formato nuovo; l'interfaccia resta in inglese. Controllo: `npm test` (nomi unici dopo `norm`), prova di ricerca spagnola sul telefono.
+2. **Interfaccia in spagnolo**: terza lingua `es` in `Peak/Utils/Lang.swift` (`CFBundleLocalizations`, selettore Impostazioni, fallback), `web/src/lib/i18n.ts` + `es.json` (~1450 voci), `Peak/es.lproj/Localizable.strings` (~1220), `check-i18n` esteso, testi di `common/programs.json`, `common/coach.ts`, pagina di benvenuto, messaggi. La lingua e' nel formato di sync: toccare `docs/` / `common/docs.ts` e rilasciare prima il server. I nomi del catalogo restano it/en (+ alias es).
+3. **Tutto in spagnolo**: campo `es` nei nomi/note del catalogo (`CatalogEntry` TS e Swift, server, test) e nei passaggi di `common/howto.json` (1960 passaggi, ~22.000 parole).
+
 # Hevy su `feature/hevy` (8 dicembre 2026)
 
 ## Stato del 9 dicembre (notte)
