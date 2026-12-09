@@ -71,8 +71,9 @@ struct RootView: View {
             WorkoutSummaryView(workout: workout) { summaryWorkout = nil }
         }
         .onChange(of: nav.pendingSummary, initial: true) { presentPendingSummary() }
+        .task { WorkoutActivity.reconcile(context: context) }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { presentPendingSummary() }
+            if phase == .active { presentPendingSummary(); WorkoutActivity.reconcile(context: context) }
             // Alla chiusura dell'app il backup automatico resta allineato (se non si è collegati a yG,
             // che ha già i dati): è la rete di sicurezza contro la disinstallazione.
             if phase == .background { runAutoBackup() }

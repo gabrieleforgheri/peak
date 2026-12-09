@@ -50,6 +50,8 @@ struct WorkoutLiveActivity: Widget {
                         }
                         Actions(context: context)
                     }
+                    // gli angoli in basso dell'isola aperta sono molto tondi: senza margine tagliano la prima e l'ultima lettera
+                    .padding([.horizontal, .bottom])
                 }
             } compactLeading: {
                 Image(systemName: "figure.strengthtraining.traditional")

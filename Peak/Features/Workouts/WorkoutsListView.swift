@@ -385,6 +385,11 @@ struct WorkoutsListView: View {
     }
 
     private func delete(_ workout: Workout) {
+        if workout.isActive { // una sessione in corso buttata da qui: via anche recupero, Live Activity e Watch
+            RestTimer.shared.stop()
+            WorkoutActivity.end()
+            WatchBridge.shared.clear()
+        }
         withAnimation {
             RecordService.delete(workout, context: context)
         }

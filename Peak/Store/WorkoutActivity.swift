@@ -94,6 +94,17 @@ enum WorkoutActivity {
         Task { await activity.update(content) }
     }
 
+    /// Rete di sicurezza: se nessun allenamento è in corso, la Live Activity non ha motivo di restare (un allenamento
+    /// eliminato da un altro percorso, un ripristino, una sessione chiusa mentre l'app non girava). Dopo un riavvio
+    /// forzato iOS la lascia dov'è: appena l'app si riapre la si allinea ai dati.
+    @MainActor
+    static func reconcile(context: ModelContext) {
+        guard current != nil else { return }
+        var descriptor = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil })
+        descriptor.fetchLimit = 1
+        if (try? context.fetch(descriptor))?.isEmpty ?? false { end() }
+    }
+
     static func end() {
         for activity in Activity<WorkoutActivityAttributes>.activities {
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
