@@ -1,6 +1,6 @@
 import { norm, type CatalogEntry } from '@common/catalog.ts'
 import { barForUnit, defaultBarWeightFor, defaultLimbs, guessPlateLoaded, type Unit } from '@common/domain.ts'
-import { locale, t } from './i18n.ts'
+import { lang, t } from './i18n.ts'
 
 let loaded: Promise<CatalogEntry[]> | null = null
 
@@ -8,9 +8,9 @@ let loaded: Promise<CatalogEntry[]> | null = null
 export const loadCatalog = (): Promise<CatalogEntry[]> => (loaded ??= import('@common/catalog.json').then((m) => m.default as CatalogEntry[]))
 
 /** Il nome nella lingua dell'app. */
-export const entryName = (e: CatalogEntry): string => (locale.startsWith('it') ? e.it : e.en)
+export const entryName = (e: CatalogEntry): string => (lang === 'it' ? e.it : lang === 'es' ? e.es ?? e.en : e.en)
 /** L'altro nome, se serve a riconoscere la voce. */
-export const entryOther = (e: CatalogEntry): string => (locale.startsWith('it') ? e.en : e.it)
+export const entryOther = (e: CatalogEntry): string => (lang === 'it' || lang === 'es' ? e.en : e.it)
 
 /** I valori di un macchinario appena preso dal catalogo (kg): li usano l'aggiunta guidata, la copia di una scheda e il primo avvio. */
 export function catalogDefaults(e: CatalogEntry, unit: Unit = 'kg') {

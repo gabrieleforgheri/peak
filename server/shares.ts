@@ -63,7 +63,7 @@ export function importPlan(store: Store, user: number, plan: SharedPlan, now = D
     const entry = row.catalog ? CATALOG_BY_ID.get(row.catalog) : undefined
     // a catalog entry this server does not know becomes a custom exercise with that name
     const data: ExerciseDoc = {
-      name: (entry ? (language === 'en' || language === 'es' ? entry.en : entry.it) : row.name).slice(0, 80) || 'Senza nome', muscleGroup: (entry?.group ?? row.group) as ExerciseDoc['muscleGroup'],
+      name: (entry ? (language === 'en' ? entry.en : language === 'es' ? entry.es ?? entry.en : entry.it) : row.name).slice(0, 80) || 'Senza nome', muscleGroup: (entry?.group ?? row.group) as ExerciseDoc['muscleGroup'],
       notes: '', incrementStep: entry?.step ?? 2.5, sortIndex: mine.length + created.length, isArchived: false, createdAt: isoSec(now),
       glyph: entry?.glyph ?? '', photo: '', photoOffset: 0, isUnilateral: false, restSeconds: 0, catalog: entry ? entry.id : '',
       muscles: entry ? [] : [...(row.muscles ?? [])], view: '', hidden: false, custom: !entry, barWeight: 0, weightDisplay: 'absolute', plateLoaded: false, perSide: false,

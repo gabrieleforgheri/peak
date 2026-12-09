@@ -11,6 +11,8 @@ export interface CatalogEntry {
   id: string
   it: string
   en: string
+  /** Il nome in spagnolo; assente nelle copie vecchie del catalogo (vale l'inglese). */
+  es?: string
   alias: string[]
   group: MuscleGroup
   /** Incremento tipico del carico, in kg. */
@@ -37,7 +39,7 @@ export interface CatalogEntry {
 export const norm = (s: string): string =>
   s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
-const names = (e: CatalogEntry): string[] => [e.it, e.en, ...e.alias].map(norm)
+const names = (e: CatalogEntry): string[] => [e.it, e.en, ...(e.es ? [e.es] : []), ...e.alias].map(norm)
 
 /** La voce che ha esattamente questo nome (italiano, inglese o sinonimo), se c'è. Serve a collegare gli esercizi che esistono già. */
 export function matchByName(list: readonly CatalogEntry[], name: string): CatalogEntry | null {

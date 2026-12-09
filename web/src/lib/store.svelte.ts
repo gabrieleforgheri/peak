@@ -185,9 +185,9 @@ function compute(): Model {
 		const armRecords = (byExArm.get(e.uuid) ?? []).sort((a, b) => b.date - a.date)
 		// collegato e col nome originale (it o en): lo mostro nella lingua dell'app; se l'hai rinominato resta il tuo
 		const entry = x.catalog ? catalog.entries.get(x.catalog) : undefined
-		const stock = entry && [norm(entry.it), norm(entry.en)].includes(norm(x.name))
+		const stock = entry && [norm(entry.it), norm(entry.en), ...(entry.es ? [norm(entry.es)] : [])].includes(norm(x.name))
 		return {
-			...x, limbs: limbsById.get(e.uuid)!, name: entry && stock ? entryName(entry) : x.name, aka: entry ? [entry.it, entry.en, ...entry.alias] : [],
+			...x, limbs: limbsById.get(e.uuid)!, name: entry && stock ? entryName(entry) : x.name, aka: entry ? [entry.it, entry.en, ...(entry.es ? [entry.es] : []), ...entry.alias] : [],
 			uuid: e.uuid, glyphName: glyphOf(x, catalog.glyphs.get(x.catalog)), records, best: bestOf(records, x.measure), armRecords, armBest: bestOf(armRecords, x.measure),
 			// la figura: quella della voce del catalogo se è collegato, altrimenti quella che hai toccato tu
 			figure: x.catalog ? (catalog.figures.get(x.catalog) ?? { muscles: [], view: '' as const }) : { muscles: x.muscles, view: x.view },

@@ -97,7 +97,7 @@ final class Exercise {
     var displayName: String {
         guard !catalogID.isEmpty, let entry = Catalog.entry(id: catalogID) else { return name }
         let n = Catalog.norm(name)
-        return n == Catalog.norm(entry.it) || n == Catalog.norm(entry.en) ? entry.name : name
+        return n == Catalog.norm(entry.it) || n == Catalog.norm(entry.en) || n == entry.es.map(Catalog.norm) ? entry.name : name
     }
 
     /// Ricerca per più parole in qualsiasi ordine, senza accenti: nome salvato, nome mostrato e, se collegato,

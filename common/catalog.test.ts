@@ -13,7 +13,7 @@ test('catalogo: id unici e ben formati, campi validi', () => {
   for (const e of CATALOG) {
     assert.match(e.id, CATALOG_ID_RE, e.id)
     assert.ok(!ids.has(e.id), `id doppio ${e.id}`); ids.add(e.id)
-    assert.ok(e.it && e.en, e.id)
+    assert.ok(e.it && e.en && e.es, e.id)
     assert.ok((MUSCLE_GROUPS as readonly string[]).includes(e.group), e.id)
     assert.ok((GLYPHS as readonly string[]).includes(e.glyph), e.id)
     assert.ok(e.step > 0 && e.step <= 100, e.id)
@@ -46,7 +46,7 @@ test('catalogo: attrezzo e misura coerenti con il pittogramma e i nomi', () => {
 
 test('catalogo: nessun nome (it, en, sinonimo) appartiene a due voci', () => {
   const owner = new Map<string, string>()
-  for (const e of CATALOG) for (const n of new Set([e.it, e.en, ...e.alias].map(norm))) {
+  for (const e of CATALOG) for (const n of new Set([e.it, e.en, e.es ?? '', ...e.alias].filter(Boolean).map(norm))) {
     const other = owner.get(n)
     assert.ok(!other || other === e.id, `«${n}» è di ${other} e di ${e.id}`)
     owner.set(n, e.id)
@@ -113,4 +113,10 @@ test('howto: passaggi per voce, 3-5 in italiano e inglese, brevi e mai identici 
   }
   const senza = CATALOG.filter((e) => !HOWTO[e.id]).map((e) => e.id)
   assert.deepEqual(senza, [], `voci del catalogo senza passaggi in common/howto.json: ${senza.join(', ')}`)
+})
+
+test('catalogo: ogni nota ha la traduzione in inglese e in spagnolo (web/src/lib)', () => {
+  const read = (f: string): Record<string, string> => JSON.parse(readFileSync(new URL(`../web/src/lib/${f}`, import.meta.url), 'utf8'))
+  const en = read('en.json'), es = read('es.json')
+  for (const n of new Set(CATALOG.map((e) => e.notes).filter(Boolean))) assert.ok(en[n] && es[n], n)
 })

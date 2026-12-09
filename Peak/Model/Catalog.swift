@@ -20,6 +20,8 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
     /// I muscoli principali (id di `MuscleId`) e la vista forzata, "" = automatica. Assenti nelle copie vecchie del catalogo.
     let muscles: [String]
     let view: String
+    /// Il nome in spagnolo; assente nelle copie vecchie del catalogo (vale l'inglese).
+    let es: String?
     /// Voce meno comune: mai scelta dall'allenatore per le schede; come alternativa solo se non c'è di meglio (come `niche` in common/catalog.ts).
     let niche: Bool?
 
@@ -30,6 +32,7 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
         id = try c.decode(String.self, forKey: .id)
         it = try c.decode(String.self, forKey: .it)
         en = try c.decode(String.self, forKey: .en)
+        es = try c.decodeIfPresent(String.self, forKey: .es)
         alias = try c.decode([String].self, forKey: .alias)
         group = try c.decode(String.self, forKey: .group)
         step = try c.decode(Double.self, forKey: .step)
@@ -43,8 +46,8 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
     }
 
     /// Il nome nella lingua dell'app, e l'altro (serve a riconoscere la voce).
-    var name: String { Lang.isItalian ? it : en }
-    var otherName: String { Lang.isItalian ? en : it }
+    var name: String { Lang.pick(it: it, en: en, es: es) }
+    var otherName: String { Lang.isItalian || Lang.isSpanish ? en : it }
 
     var muscleGroup: MuscleGroup { MuscleGroup(rawValue: group) ?? .petto }
     var machineGlyph: MachineGlyph { MachineGlyph(rawValue: glyph) ?? MachineGlyph.suggested(for: it, group: muscleGroup) }
@@ -106,7 +109,7 @@ enum Catalog {
 
     static func names(of entry: CatalogEntry) -> [String] {
         if let known = names[entry.id] { return known }
-        let all = ([entry.it, entry.en] + entry.alias).map(norm)
+        let all = ([entry.it, entry.en] + (entry.es.map { [$0] } ?? []) + entry.alias).map(norm)
         names[entry.id] = all
         return all
     }
