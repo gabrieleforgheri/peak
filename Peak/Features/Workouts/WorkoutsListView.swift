@@ -277,6 +277,8 @@ struct WorkoutsListView: View {
                     .buttonStyle(.plain)
                     .disabled(activeWorkout != nil)
                     .accessibilityLabel(Text(verbatim: "Avvia \(d.name)".tr))
+                    // il giro guidato parte da qui: una sessione con gli esercizi del giorno ha la serie da aggiungere e da spuntare, una vuota no
+                    .background { if todayTemplate == nil, d.uuid == templates.first?.uuid { Color.clear.tourTarget("start") } }
                 Menu {
                     Button { editingTemplate = d } label: { Label("Modifica", systemImage: "pencil") }
                     Button { Programs.duplicate(d, context: context) } label: { Label("Duplica giorno", systemImage: "plus.square.on.square") }
@@ -357,7 +359,7 @@ struct WorkoutsListView: View {
                 } else {
                     Button { startWorkout(name: "", focus: []) } label: { Label("Avvia allenamento vuoto", systemImage: "plus") }
                         .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
-                        .tourTarget("start")
+                        .background { if templates.isEmpty { Color.clear.tourTarget("start") } }
                 }
             }
         }
