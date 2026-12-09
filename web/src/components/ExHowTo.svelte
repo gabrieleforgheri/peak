@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { MUSCLE_INFO } from '@common/muscle-info.ts'
 	import { patchExercise } from '../lib/actions.ts'
+	import { animationUrl, hasAnimation, loadAnimations } from '../lib/animations.svelte.ts'
 	import { stepsFor } from '../lib/howto.ts'
 	import { pick, t } from '../lib/i18n.ts'
 	import type { Ex } from '../lib/types.ts'
@@ -9,6 +10,9 @@
 	/** Come si fa (2.5): i passaggi numerati del catalogo, la figura con il muscolo principale e i secondari, le note fissate (modificabili). */
 	let { ex }: { ex: Ex } = $props()
 
+	loadAnimations()
+	let broken = $state(false)
+	const animated = $derived(!!ex.catalog && !broken && hasAnimation(ex.catalog))
 	let steps = $state<string[]>([])
 	$effect(() => {
 		const id = ex.catalog
@@ -34,6 +38,15 @@
 		editing = false
 	}
 </script>
+
+{#if animated && ex.catalog}
+	<div class="blk">
+		<div class="card anim">
+			<img src={animationUrl(ex.catalog)} alt={ex.name} onerror={() => (broken = true)} />
+			<span class="tiny faint">© Gym visual — gymvisual.com</span>
+		</div>
+	</div>
+{/if}
 
 {#if muscles.length}
 	<div class="blk">
@@ -90,6 +103,8 @@
 </div>
 
 <style>
+	.anim { display: flex; flex-direction: column; align-items: center; gap: var(--s-s); margin-bottom: var(--s-m); }
+	.anim img { width: 11.25rem; height: 11.25rem; border-radius: var(--r); }
 	.fig { width: 9rem; }
 	.legend { gap: var(--s-s); }
 	.dot { width: var(--s-m); height: var(--s-m); border-radius: 50%; flex: none; }

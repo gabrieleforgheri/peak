@@ -14,6 +14,8 @@
 	import AddSetSheet from './AddSetSheet.svelte'
 	import CardBackground from './CardBackground.svelte'
 	import FigThumb from './FigThumb.svelte'
+	import Thumb from './Thumb.svelte'
+	import { hasAnimation } from '../lib/animations.svelte.ts'
 	import Icon from './Icon.svelte'
 	import NoteSheet from './NoteSheet.svelte'
 	import NumField from './NumField.svelte'
@@ -206,6 +208,7 @@
 			{#if ex.figure.muscles.length}
 				<button class="fig" onclick={onmuscles} aria-label={t('Mappa muscolare')}><FigThumb muscles={ex.figure.muscles} view={ex.figure.view} group={ex.muscleGroup} size={44} /></button>
 			{/if}
+			{#if hasAnimation(ex.catalog) && !ex.photo}<Thumb {ex} animated />{/if}
 			<div class="grow">
 				<b class="name ellipsis" style:color="var(--{ex.muscleGroup})">{ex.name}</b>
 				{#if ss}<span class="tiny" style:color={ss.color} style="font-weight:800;letter-spacing:.06em">{t('SUPERSET')} {ss.n}</span>{/if}

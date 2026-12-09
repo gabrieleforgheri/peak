@@ -62,11 +62,11 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
       sendJson(res, 200, { ids: animations.available() })
       return true
     }
-    const animation = /^\/api\/animations\/([a-z0-9-]{1,80})\.gif$/.exec(path)
+    const animation = /^\/api\/animations\/([a-z0-9-]{1,80})\.(gif|jpg)$/.exec(path)
     if (animations && animation && (method === 'GET' || method === 'HEAD')) {
-      const file = animations.read(animation[1])
+      const file = animations.read(animation[1], animation[2] as 'gif' | 'jpg')
       if (!file) throw new HttpError(404, 'animation')
-      const headers = { 'content-type': 'image/gif', 'cache-control': 'private, max-age=604800', etag: file.etag, ...SECURITY_HEADERS }
+      const headers = { 'content-type': animation[2] === 'gif' ? 'image/gif' : 'image/jpeg', 'cache-control': 'private, max-age=604800', etag: file.etag, ...SECURITY_HEADERS }
       if (req.headers['if-none-match'] === file.etag) { res.writeHead(304, headers); res.end(); return true }
       res.writeHead(200, { ...headers, 'content-length': file.body.length })
       res.end(method === 'HEAD' ? undefined : file.body)
