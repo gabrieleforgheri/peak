@@ -14,6 +14,7 @@ import { APP_CSP, cookies, HttpError, SECURITY_HEADERS, sendJson } from './http.
 import { modernize } from './legacy.ts'
 import { openStore } from './store.ts'
 import { CATALOG_BODY, CATALOG_ETAG } from './catalog.ts'
+import { createAnimations } from './animations.ts'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const TYPES: Record<string, string> = {
@@ -90,7 +91,7 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
   const auth = createAuth(store, loadAuthConfig(env), dataDir)
   const baseUrl = (env.BASE_URL ?? 'https://peak.yrb4g.com').replace(/\/+$/, '')
   const push = createPush(store, dataDir, baseUrl, send, socialTiming)
-  const api = createApi(store, auth, push, commitOf, baseUrl, (env.PEAK_ADMIN ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+  const api = createApi(store, auth, push, commitOf, baseUrl, (env.PEAK_ADMIN ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean), createAnimations(dataDir))
   const files = loadStatic(staticDir)
   const portal = createPortal(store, env.YG_PORTAL_TOKEN)
 

@@ -449,3 +449,24 @@ test('senza OIDC /auth/dev vale solo dal loopback e senza proxy; /auth/login alt
   // con OIDC configurato /auth/dev non esiste
   assert.notEqual((await call('/auth/dev')).status, 302)
 })
+
+test('animazioni: solo con sessione, solo i file che ci sono sul server, mai fuori dalla mappa', async () => {
+  const { h } = login('anim')
+  assert.equal((await call('/api/animations')).status, 401)
+  assert.equal((await call('/api/animations/ab-wheel.gif')).status, 401)
+  // senza file sul server nessuna voce ha un'animazione
+  assert.deepEqual(await (await call('/api/animations', { h })).json(), { ids: [] })
+  assert.equal((await call('/api/animations/ab-wheel.gif', { h })).status, 404)
+  mkdirSync(join(dir, 'data/animations'), { recursive: true })
+  writeFileSync(join(dir, 'data/animations/0857-NAgVB3t.gif'), 'GIF89a')
+  assert.deepEqual(await (await call('/api/animations', { h })).json(), { ids: ['ab-wheel'] })
+  const r = await call('/api/animations/ab-wheel.gif', { h })
+  assert.equal(r.status, 200)
+  assert.equal(r.headers.get('content-type'), 'image/gif')
+  assert.equal(r.headers.get('cache-control'), 'private, max-age=604800')
+  assert.equal(await r.text(), 'GIF89a')
+  assert.equal((await call('/api/animations/ab-wheel.gif', { h: { ...h, 'if-none-match': r.headers.get('etag')! } })).status, 304)
+  // una voce non in mappa, o con un nome che prova a uscire dalla cartella, non trova niente
+  assert.equal((await call('/api/animations/squat-bodyweight.gif', { h })).status, 404)
+  assert.equal((await call('/api/animations/..%2Fpeak.db.gif', { h })).status, 404)
+})

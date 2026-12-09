@@ -13,6 +13,7 @@ import type { Person, Store, WireDoc } from './store.ts'
 import { activityOf, bestByCatalog, bestByCatalogAt, sharedView, sinceOf } from './social.ts'
 import { createSocialApi } from './api-social.ts'
 import { syncFormat } from './legacy.ts'
+import type { Animations } from './animations.ts'
 
 const MAX_SYNC_BODY = 4_000_000
 const MAX_SYNC_DOCS = 1000
@@ -20,7 +21,7 @@ const MAX_IMPORT_BODY = 32_000_000
 const MAX_PHOTO = 1_000_000
 const MAX_PHOTOS_PER_USER = 500
 
-export function createApi(store: Store, auth: Auth, push: Push, commit: () => string, baseUrl = '', authors: readonly string[] = []) {
+export function createApi(store: Store, auth: Auth, push: Push, commit: () => string, baseUrl = '', authors: readonly string[] = [], animations?: Animations) {
   const social = createSocialApi(store, push, baseUrl)
   /** Handles /api/*. Returns false if the path is not its own. */
   return async function handle(req: IncomingMessage, res: ServerResponse, path: string, query: URLSearchParams): Promise<boolean> {
@@ -53,6 +54,22 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
       const body = (await readJson(req, 8192)) as { msg?: unknown; stack?: unknown; url?: unknown; ua?: unknown }
       console.log(`[client error] user ${user.id} ${String(body?.url ?? '').slice(0, 200)} | ${String(body?.msg ?? '').slice(0, 500)} | ${String(body?.ua ?? '').slice(0, 200)}\n${String(body?.stack ?? '').slice(0, 3000)}`)
       res.writeHead(204).end()
+      return true
+    }
+
+    // the exercise animations: only for a signed-in person (the permission to show them is for this server, not for the world)
+    if (animations && path === '/api/animations' && method === 'GET') {
+      sendJson(res, 200, { ids: animations.available() })
+      return true
+    }
+    const animation = /^\/api\/animations\/([a-z0-9-]{1,80})\.gif$/.exec(path)
+    if (animations && animation && (method === 'GET' || method === 'HEAD')) {
+      const file = animations.read(animation[1])
+      if (!file) throw new HttpError(404, 'animation')
+      const headers = { 'content-type': 'image/gif', 'cache-control': 'private, max-age=604800', etag: file.etag, ...SECURITY_HEADERS }
+      if (req.headers['if-none-match'] === file.etag) { res.writeHead(304, headers); res.end(); return true }
+      res.writeHead(200, { ...headers, 'content-length': file.body.length })
+      res.end(method === 'HEAD' ? undefined : file.body)
       return true
     }
 
