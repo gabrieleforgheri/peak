@@ -370,7 +370,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
   const focus = [...new Set(answers.focus)].slice(0, MAX_FOCUS)
   const excluded = new Set(answers.excluded ?? []), have = new Set(owned)
   const order = new Map(catalog.map((e, i) => [e.id, i]))
-  const pool = catalog.filter((e) => repBased(e) && equipmentAllows(answers.equipment, e) && !excluded.has(e.id))
+  const pool = catalog.filter((e) => !e.niche && repBased(e) && equipmentAllows(answers.equipment, e) && !excluded.has(e.id))
   const kinds = splitFor(days, level)
 
   // i posti di ogni giorno, con i muscoli da curare in alto e un esercizio in più per loro
@@ -424,7 +424,7 @@ export function generateProgram(answers: CoachAnswers, catalog: readonly Catalog
       if (!cands.length) return
       const tiers = tierOrder(goal, level, s.role !== 'iso', LOWER_BODY.has(s.muscle))
       const key = (e: CatalogEntry): number[] => [
-        si > 0 && usedWeek.has(e.id) ? 1 : 0, Math.max(0, s.families.indexOf(movementOf(e.id))), NICHE.test(e.id) && !(level === 'beginner' && e.measure === 'assisted') ? 1 : 0,
+        si > 0 && usedWeek.has(e.id) ? 1 : 0, Math.max(0, s.families.indexOf(movementOf(e.id))), (e.niche === true || NICHE.test(e.id)) && !(level === 'beginner' && e.measure === 'assisted') ? 1 : 0,
         tiers.indexOf(e.equipment ?? 'other'), level === 'beginner' && SUGGESTED.has(e.id) ? 0 : 1, have.has(e.id) ? 0 : 1, order.get(e.id) ?? 0,
       ]
       const cmp = (a: CatalogEntry, b: CatalogEntry) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i]! - y[i]!; return 0 }
@@ -544,7 +544,7 @@ export function alternatives(
     if (isTimed(e.measure) !== timed || (e.measure === 'weightDistance') !== distance) return []
     const same = family !== '' && movementOf(e.id) === family
     if (!same && isCompoundMovement(e.id) !== compound) return []
-    return [{ e, key: [same ? 0 : 1, have.has(e.id) ? 0 : 1, NICHE.test(e.id) ? 1 : 0, eq !== undefined && e.equipment === eq ? 0 : 1, i] }]
+    return [{ e, key: [same ? 0 : 1, have.has(e.id) ? 0 : 1, (e.niche === true || NICHE.test(e.id)) ? 1 : 0, eq !== undefined && e.equipment === eq ? 0 : 1, i] }]
   })
   scored.sort((a, b) => { for (let i = 0; i < 5; i++) if (a.key[i] !== b.key[i]) return a.key[i]! - b.key[i]!; return 0 })
   return scored.slice(0, 4).map((x) => x.e)

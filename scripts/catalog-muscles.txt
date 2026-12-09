@@ -332,3 +332,167 @@ squat-bodyweight: quadriceps gluteal
 lunge-bodyweight: quadriceps gluteal
 calf-raise-bodyweight: calves
 pike-push-up: deltoids triceps
+wide-grip-barbell-bench-press: chest deltoids
+feet-up-barbell-bench-press: chest triceps
+suspension-chest-fly: chest
+clap-push-up: chest triceps
+kneeling-push-up: chest triceps
+one-arm-push-up: chest triceps
+plank-push-up: triceps chest abs
+close-grip-push-up: triceps chest
+ring-push-up: chest triceps
+ring-dip: chest triceps
+floor-triceps-dip: triceps
+single-arm-cable-crossover: chest
+press-under: deltoids triceps
+plate-press: chest triceps
+dumbbell-around-the-world: chest deltoids
+dragonfly: abs
+front-lever-hold: upperBack abs
+front-lever-raise: upperBack abs
+handstand-hold: deltoids triceps
+band-front-raise: deltoids
+suspension-front-raise: deltoids
+overhead-plate-raise: deltoids
+cable-standing-y-raise: deltoids trapezius
+shoulder-taps: abs deltoids
+barbell-behind-the-back-wrist-curl: forearm
+barbell-spider-curl: biceps
+cable-overhead-curl: biceps
+cable-reverse-curl: forearm biceps
+dumbbell-reverse-curl: forearm biceps
+cable-single-arm-reverse-fly: deltoids
+dumbbell-pinwheel-curl: biceps forearm
+dumbbell-waiter-curl: biceps
+incline-dumbbell-hammer-curl: biceps forearm
+dumbbell-reverse-grip-concentration-curl: forearm biceps
+plate-curl: biceps
+single-arm-dumbbell-triceps-extension: triceps
+wide-elbow-dumbbell-triceps-press: triceps chest
+suspension-biceps-curl: biceps
+suspension-triceps-extension: triceps
+band-hammer-curl: biceps forearm
+kettlebell-curl: biceps
+scissor-kicks: abs
+raised-leg-bicycle-crunch: abs obliques
+elbow-to-knee-crunch: abs obliques
+flutter-kicks: abs
+heel-taps: obliques abs
+hollow-rock: abs
+suspension-jackknife: abs
+lying-knee-raise: abs
+oblique-crunch: obliques
+reverse-plank: gluteal lowerBack abs
+weighted-crunch: abs
+toe-touch-crunch: abs
+side-bend: obliques
+superman: lowerBack gluteal
+spiderman-climb: abs obliques
+ball-slam: abs deltoids upperBack
+bear-crawl: abs deltoids quadriceps
+downward-dog: deltoids hamstring calves
+clamshell: gluteal
+fire-hydrant: gluteal
+floor-glute-kickback: gluteal
+dumbbell-frog-pump: gluteal
+lateral-leg-raise: gluteal
+pistol-squat: quadriceps gluteal
+assisted-pistol-squat: quadriceps gluteal
+barbell-bulgarian-split-squat: quadriceps gluteal
+dumbbell-curtsy-lunge: gluteal quadriceps
+dumbbell-deadlift: hamstring gluteal lowerBack
+smith-machine-deadlift: hamstring gluteal lowerBack
+smith-machine-romanian-deadlift: hamstring gluteal
+barbell-glute-bridge: gluteal hamstring
+barbell-partial-glute-bridge: gluteal
+single-leg-glute-bridge: gluteal hamstring
+dumbbell-hip-thrust: gluteal hamstring
+jump-squat: quadriceps gluteal calves
+jumping-lunge: quadriceps gluteal
+lateral-squat: quadriceps adductors gluteal
+dumbbell-overhead-lunge: quadriceps gluteal deltoids
+barbell-reverse-lunge: quadriceps gluteal
+barbell-single-leg-romanian-deadlift: hamstring gluteal
+single-leg-calf-raise: calves
+barbell-single-leg-calf-raise: calves
+dumbbell-single-leg-calf-raise: calves
+single-leg-calf-raise-machine: calves
+barbell-standing-calf-raise: calves
+weighted-sissy-squat: quadriceps
+sumo-squat: quadriceps adductors gluteal
+barbell-sumo-squat: quadriceps adductors gluteal
+dumbbell-sumo-squat: quadriceps adductors gluteal
+kettlebell-sumo-squat: quadriceps adductors gluteal
+suspension-squat: quadriceps gluteal
+sandbag-walking-lunge: quadriceps gluteal
+wall-sit: quadriceps
+frog-jump: quadriceps gluteal
+box-jump: quadriceps gluteal calves
+lateral-box-jump: quadriceps gluteal calves
+barbell-jump-shrug: trapezius calves gluteal
+band-squat-row: quadriceps upperBack gluteal
+barbell-thruster: quadriceps gluteal deltoids
+kettlebell-thruster: quadriceps gluteal deltoids
+wall-ball: quadriceps gluteal deltoids
+cable-pull-through: gluteal hamstring
+dumbbell-bent-over-row: upperBack lowerBack
+chest-supported-dumbbell-reverse-fly: deltoids upperBack
+chest-supported-dumbbell-y-raise: deltoids trapezius
+kipping-pull-up: upperBack biceps
+muscle-up: upperBack triceps chest
+negative-pull-up: upperBack biceps
+band-pull-up: upperBack biceps
+ring-pull-up: upperBack biceps
+scapular-pull-up: upperBack trapezius
+sternum-pull-up: upperBack
+band-kneeling-pulldown: upperBack
+suspension-low-row: upperBack biceps
+barbell-seal-row: upperBack
+dumbbell-seal-row: upperBack
+dumbbell-renegade-row: upperBack abs
+kettlebell-gorilla-row: upperBack lowerBack
+clean: gluteal quadriceps trapezius
+power-clean: gluteal hamstring trapezius
+hang-clean: gluteal hamstring trapezius
+clean-pull: trapezius gluteal hamstring
+clean-and-jerk: gluteal quadriceps deltoids
+clean-and-press: deltoids gluteal trapezius
+snatch: gluteal quadriceps deltoids
+power-snatch: gluteal hamstring deltoids
+hang-snatch: gluteal hamstring deltoids
+split-jerk: deltoids triceps quadriceps
+barbell-deadlift-high-pull: trapezius gluteal deltoids
+dumbbell-snatch: gluteal hamstring deltoids
+kettlebell-clean: gluteal hamstring trapezius
+kettlebell-snatch: gluteal hamstring deltoids
+kettlebell-high-pull: trapezius deltoids gluteal
+kettlebell-halo: deltoids triceps upperBack
+kettlebell-around-the-world: abs obliques deltoids
+kettlebell-turkish-get-up: abs deltoids gluteal
+landmine-squat-and-press: quadriceps deltoids gluteal
+burpee: quadriceps chest abs
+burpee-broad-jump: quadriceps chest abs
+burpee-over-the-bar: quadriceps chest abs
+high-knees: quadriceps abs calves
+high-knee-skips: quadriceps calves
+jumping-jack: calves deltoids quadriceps
+battle-ropes: deltoids abs upperBack
+sprints: quadriceps hamstring calves
+hiking: quadriceps gluteal calves
+climbing: upperBack forearm biceps
+boxing: deltoids abs calves
+swimming: upperBack deltoids quadriceps
+skating: quadriceps gluteal adductors
+skiing: quadriceps gluteal abs
+snowboarding: quadriceps gluteal abs
+aerobics: quadriceps calves abs
+hiit: quadriceps gluteal abs
+pilates: abs obliques lowerBack
+yoga: abs lowerBack hamstring
+stretching: hamstring quadriceps lowerBack
+warm-up: quadriceps deltoids abs
+dumbbell-seated-palms-up-wrist-curl: forearm
+lying-neck-curl: trapezius
+weighted-lying-neck-curl: trapezius
+lying-neck-extension: trapezius
+weighted-lying-neck-extension: trapezius

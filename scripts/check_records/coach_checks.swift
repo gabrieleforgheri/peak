@@ -79,7 +79,7 @@ func runCoachChecks(days: String, programs: String, reports: String, coach: Stri
     // ---- coach.json
     let co = load(coach)
     let raw = try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: catalog))) as! [[String: Any]]
-    let entries = raw.map { Coach.Entry(id: $0["id"] as! String, equipment: $0["equipment"] as? String, measure: $0["measure"] as? String, muscles: $0["muscles"] as? [String] ?? []) }
+    let entries = raw.map { Coach.Entry(id: $0["id"] as! String, equipment: $0["equipment"] as? String, measure: $0["measure"] as? String, muscles: $0["muscles"] as? [String] ?? [], niche: $0["niche"] as? Bool) }
     // `Onboarding.suggested`, che ha bisogno di SwiftData: la lista è la stessa, letta da common/onboarding.ts
     let source = try! String(contentsOfFile: "common/onboarding.ts", encoding: .utf8)
     let block = source[source.range(of: "SUGGESTED_MACHINES")!.upperBound..<source.range(of: "SUGGESTED_PRESELECTED")!.lowerBound]

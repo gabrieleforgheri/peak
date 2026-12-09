@@ -122,7 +122,7 @@ dominio esiste due volte: in Swift (`Peak/Model`) e in TypeScript (`common/`, us
 
 ## Catalogo, riscaldamento e immagini
 
-Il **catalogo** (`common/catalog.json`, 291 voci) è la fonte unica per web, server e iPhone: ogni voce è un
+Il **catalogo** (`common/catalog.json`, 490 voci) è la fonte unica per web, server e iPhone: ogni voce è un
 *esercizio* (attrezzo + movimento: «Panca piana bilanciere», «Leg press 45°») con un **id** slug inglese che non
 cambia mai, nome italiano e inglese, sinonimi per la ricerca, gruppo, passo del carico, pittogramma e note. Un
 macchinario nuovo si crea **cercando nel catalogo** (o come «personalizzato», senza id), poi gli si dà un nome

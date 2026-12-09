@@ -211,7 +211,7 @@ enum Programs {
 
     /// Il catalogo come lo vuole `Coach`.
     static var coachCatalog: [Coach.Entry] {
-        Catalog.entries.map { Coach.Entry(id: $0.id, equipment: $0.equipment, measure: $0.measure, muscles: $0.muscles) }
+        Catalog.entries.map { Coach.Entry(id: $0.id, equipment: $0.equipment, measure: $0.measure, muscles: $0.muscles, niche: $0.niche) }
     }
 
     /// Gli id del catalogo degli esercizi che hai (non archiviati): a parità, la scheda li preferisce.

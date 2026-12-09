@@ -18,15 +18,18 @@ enum Coach {
         let family: String
         let isCompound: Bool
         let isNiche: Bool
+        /// Voce con `niche: true` nel catalogo: mai nelle schede generate.
+        let isExtra: Bool
 
-        init(id: String, equipment: String?, measure: String?, muscles: [String]) {
+        init(id: String, equipment: String?, measure: String?, muscles: [String], niche: Bool? = nil) {
             self.id = id
             self.equipment = equipment ?? "other"
             self.measure = Measure(raw: measure)
             self.muscles = muscles
             family = Coach.movement(of: id)
             isCompound = Coach.compoundFamilies.contains(family)
-            isNiche = Coach.matches(Coach.niche, id)
+            isExtra = niche == true
+            isNiche = isExtra || Coach.matches(Coach.niche, id)
         }
 
         /// Voci che stanno in una scheda di forza: a ripetizioni (con o senza peso), non cardio.
@@ -437,7 +440,7 @@ enum Coach {
         let excluded = Set(answers.excluded)
         let order = Dictionary(catalog.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { $1 })
         let byId = Dictionary(catalog.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let pool = catalog.filter { $0.isRepBased && allows(answers.equipment, $0) && !excluded.contains($0.id) }
+        let pool = catalog.filter { !$0.isExtra && $0.isRepBased && allows(answers.equipment, $0) && !excluded.contains($0.id) }
         let kinds = kinds(days: answers.days, level: level)
 
         // i posti di ogni giorno, con i muscoli da curare in alto e un esercizio in più per loro

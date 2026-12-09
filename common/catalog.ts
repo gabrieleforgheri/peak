@@ -27,6 +27,8 @@ export interface CatalogEntry {
   measure?: Measure
   /** I muscoli principali che lavorano (vedi muscle-info.ts). */
   muscles: Muscle[]
+  /** Voce meno comune: mai scelta dall'allenatore per le schede; come alternativa solo se non c'è di meglio. */
+  niche?: boolean
   /** Vista forzata della figura, '' = automatica. */
   view: '' | View
 }

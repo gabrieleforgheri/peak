@@ -448,3 +448,9 @@ test('domande: posti, gruppi da curare, giorni e durate come nella fixture (la l
   for (const g of COACH_FOCUS_GROUPS) assert.ok(g.muscles.length <= 4, g.id)
   for (const p of COACH_PLACES) assert.ok(!p.equipment.includes('bodyweight'), p.id)
 })
+
+test('coach: le voci «niche» del catalogo non entrano mai nelle schede generate (la fixture le copre: legge il catalogo vero)', () => {
+  const niche = new Set(CATALOG.filter((e) => e.niche).map((e) => e.id))
+  assert.ok(niche.size > 0)
+  for (const c of GENERATE) for (const d of build(c).days) for (const it of d.items) assert.ok(!niche.has(it.catalog), `${it.catalog} in «${c.name}»`)
+})

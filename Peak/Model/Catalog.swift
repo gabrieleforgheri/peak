@@ -20,6 +20,8 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
     /// I muscoli principali (id di `MuscleId`) e la vista forzata, "" = automatica. Assenti nelle copie vecchie del catalogo.
     let muscles: [String]
     let view: String
+    /// Voce meno comune: mai scelta dall'allenatore per le schede; come alternativa solo se non c'è di meglio (come `niche` in common/catalog.ts).
+    let niche: Bool?
 
     var muscleIDs: [MuscleId] { muscles.compactMap { MuscleId(rawValue: $0) } }
 
@@ -37,6 +39,7 @@ struct CatalogEntry: Codable, Identifiable, Hashable {
         measure = try c.decodeIfPresent(String.self, forKey: .measure)
         muscles = try c.decodeIfPresent([String].self, forKey: .muscles) ?? []
         view = try c.decodeIfPresent(String.self, forKey: .view) ?? ""
+        niche = try c.decodeIfPresent(Bool.self, forKey: .niche)
     }
 
     /// Il nome nella lingua dell'app, e l'altro (serve a riconoscere la voce).
