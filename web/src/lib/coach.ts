@@ -54,7 +54,7 @@ export const GOAL_QUESTION_NAMES: Record<ProgramGoal, string> = {
 }
 export const GOAL_QUESTION_HINTS: Record<ProgramGoal, string> = {
 	get muscle() { return t('Più massa muscolare, ripetizioni medie e tante serie.') }, get strength() { return t('Pesi più alti, poche ripetizioni sui movimenti principali.') },
-	get fitness() { return t('Ripetizioni alte, recuperi brevi e cardio alla fine.') },
+	get fitness() { return t('Ripetizioni alte e recuperi brevi.') },
 }
 export const CARDIO_NAMES: Record<CoachCardio, string> = {
 	get none() { return t('No') }, get start() { return t('Sì, all\'inizio') }, get end() { return t('Sì, alla fine') },
@@ -70,4 +70,4 @@ export const FOCUS_GROUP_NAMES: Record<CoachFocusGroup, string> = {
 	get legs() { return t('Gambe') }, get shoulders() { return t('Spalle') }, get back() { return t('Schiena') },
 }
 /** 40 minuti, 1 h, 1 h 20 min. */
-export const minutesText = (m: number): string => (m < 60 ? `${m} ${t('minuti')}` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`)
+export const minutesText = (m: number): string => (m < 60 ? `${m} min` : m % 60 === 0 ? `${m / 60} h` : `${Math.floor(m / 60)} h ${m % 60} min`)

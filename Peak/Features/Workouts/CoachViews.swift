@@ -285,7 +285,7 @@ struct CoachQuestionsView: View {
     private static let pickable = Equipment.all.filter { $0 != "bodyweight" }
     private static let goalNames = ["muscle": "Aumentare la massa muscolare", "strength": "Diventare più forte", "fitness": "Perdere grasso"]
     private static let goalHints = ["muscle": "Più massa muscolare, ripetizioni medie e tante serie.", "strength": "Pesi più alti, poche ripetizioni sui movimenti principali.",
-                                    "fitness": "Ripetizioni alte, recuperi brevi e cardio alla fine."]
+                                    "fitness": "Ripetizioni alte e recuperi brevi."]
     private static let levelHints = ["beginner": "Meno di un anno di allenamento, o riparti da zero.", "intermediate": "Da uno a tre anni di allenamento regolare.",
                                      "advanced": "Più di tre anni: servono più serie e giorni più specifici."]
     private static let cardioNames: [Coach.Cardio: String] = [.none: "No", .start: "Sì, all'inizio", .end: "Sì, alla fine"]
@@ -372,7 +372,7 @@ struct CoachQuestionsView: View {
     private var focusGroup: Coach.FocusGroup? { Coach.focusGroup(of: a.focus) }
     private var place: Coach.Place? { Coach.place(of: a.equipment) }
     private func minutesText(_ m: Int) -> String {
-        m < 60 ? "\(m) " + "minuti".tr : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
+        m < 60 ? "\(m) min" : m % 60 == 0 ? "\(m / 60) h" : "\(m / 60) h \(m % 60) min"
     }
 
     @ViewBuilder
@@ -405,7 +405,7 @@ struct CoachQuestionsView: View {
                             Text(verbatim: "\(n)").font(Theme.Text.display)
                             Text(n == Coach.recommendedDays ? "Consigliato" : " ").font(Theme.Text.micro)
                         }
-                        .frame(maxWidth: .infinity).aspectRatio(1, contentMode: .fit)
+                        .frame(maxWidth: .infinity, minHeight: 96)
                         .background(a.days == n ? settings.accentColor : Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
                         .foregroundStyle(a.days == n ? Color.black : Theme.textPrimary)
                     }
@@ -528,11 +528,37 @@ struct CoachQuestionsView: View {
     }
 
     private func chips(_ items: [(String, Bool, () -> Void)]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: Theme.Space.s)], alignment: .leading, spacing: Theme.Space.s) {
+        ChipFlow(spacing: Theme.Space.s) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, x in
                 SelectablePill(isOn: x.1, tint: settings.accentColor, action: x.2) { Text(verbatim: x.0) }
             }
         }
+    }
+}
+
+/// Le pillole una dopo l'altra, a capo quando la riga è piena.
+private struct ChipFlow: Layout {
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(in: proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (view, point) in zip(subviews, place(in: bounds.width, subviews).points) {
+            view.place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+
+    private func place(in width: CGFloat, _ subviews: Subviews) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += row + spacing; row = 0 }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing; row = max(row, size.height); widest = max(widest, x - spacing)
+        }
+        return (points, CGSize(width: widest, height: y + row))
     }
 }
 
