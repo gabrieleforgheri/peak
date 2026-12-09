@@ -11,6 +11,7 @@ App watchOS (target `PeakWatch` in `project.yml`, sorgenti `PeakWatch/` + `Watch
 - Dipende da [WatchShared](../WatchShared/README.md) (`WatchContext`, `WatchExercise`, `WatchSet`).
 
 ## Invariants
+- La lingua segue il sistema: `w(it, en, es)` in `WatchUI.swift` (italiano, spagnolo, altrimenti inglese); i testi dei permessi stanno in `PeakWatch/{it,en,es}.lproj/InfoPlist.strings`, con `CFBundleLocalizations` in `project.yml`.
 - Il Watch si accoppia solo se l'app iPhone installata lo incorpora in `Watch/`. `PeakWatch` non è dipendenza del target `Peak` in `project.yml` (altrimenti finirebbe nell'ipa di AltStore, che non sa firmarlo): l'incorporamento lo aggiunge `scripts/install_device.sh` in una copia temporanea. Vedi [scripts](../scripts/README.md).
 - Il peso è sempre `anchorWeight + weightSteps * step`, con `step >= 0.25` e peso non negativo: la ghiera muove i passi, non i kg, così il carico resta sulla griglia del macchinario.
 - `send()` non invia con 0 ripetizioni; usa `sendMessage` se l'iPhone è raggiungibile, altrimenti (o in caso di errore) `transferUserInfo`, che è in coda garantita.

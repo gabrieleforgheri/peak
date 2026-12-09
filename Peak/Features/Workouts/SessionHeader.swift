@@ -100,6 +100,8 @@ struct SessionRestBar: View {
                 .accessibilityLabel("Più quindici secondi")
             Button("Salta", action: onSkip)
                 .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor, fullWidth: false))
+                .lineLimit(1)
+                .fixedSize()   // «Omitir» in spagnolo è più lungo di «Salta»: non va a capo
                 .frame(minHeight: 44)
         }
         .padding(.horizontal, Theme.Space.l)

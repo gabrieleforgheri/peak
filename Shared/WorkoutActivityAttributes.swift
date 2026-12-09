@@ -22,4 +22,6 @@ struct WorkoutActivityAttributes: ActivityAttributes {
     var startDate: Date
     /// Lingua dell'app all'avvio dell'attività: l'estensione non ha le traduzioni.
     var english: Bool = false
+    /// Spagnolo (con `english` vero, così una copia vecchia dell'estensione mostra l'inglese). Opzionale: un'attività avviata da una versione vecchia si legge lo stesso.
+    var spanish: Bool? = nil
 }

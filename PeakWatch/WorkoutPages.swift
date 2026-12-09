@@ -11,23 +11,23 @@ struct ControlsPage: View {
         let paused = model.workout.isPaused
         VStack(spacing: 8) {
             HStack(spacing: 14) {
-                RoundButton(title: w("Termina", "End"), symbol: "xmark", color: .red) {
+                RoundButton(title: w("Termina", "End", "Terminar"), symbol: "xmark", color: .red) {
                     confirmingEnd = true
                 }
-                RoundButton(title: paused ? w("Riprendi", "Resume") : w("Pausa", "Pause"),
+                RoundButton(title: paused ? w("Riprendi", "Resume", "Reanudar") : w("Pausa", "Pause", "Pausa"),
                             symbol: paused ? "play.fill" : "pause.fill", color: .yellow) {
                     model.workout.togglePause()
                 }
             }
-            RoundButton(title: w("Nuova serie", "New set"), symbol: "plus", color: .green) {
+            RoundButton(title: w("Nuova serie", "New set", "Nueva serie"), symbol: "plus", color: .green) {
                 model.page = .log
             }
         }
         .padding(.bottom, 10)
         // come Apple: Termina chiede conferma, per non chiudere con un tocco sbagliato
-        .confirmationDialog(w("Terminare l'allenamento?", "End workout?"), isPresented: $confirmingEnd) {
-            Button(w("Termina", "End"), role: .destructive) { model.endWorkout() }
-            Button(w("Annulla", "Cancel"), role: .cancel) {}
+        .confirmationDialog(w("Terminare l'allenamento?", "End workout?", "¿Terminar el entrenamiento?"), isPresented: $confirmingEnd) {
+            Button(w("Termina", "End", "Terminar"), role: .destructive) { model.endWorkout() }
+            Button(w("Annulla", "Cancel", "Cancelar"), role: .cancel) {}
         }
     }
 }
@@ -77,14 +77,14 @@ struct MetricsPage: View {
                     .minimumScaleFactor(0.5)
             }
             if workout.isPaused {
-                Label(w("In pausa", "Paused"), systemImage: "pause.fill")
+                Label(w("In pausa", "Paused", "En pausa"), systemImage: "pause.fill")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.orange)
             }
 
             metric(value: workout.activeKcal.formatted(.number.precision(.fractionLength(0))), unit: "kcal",
                    color: .workoutEnergy,
-                   detail: w("tot \(Int(workout.totalKcal.rounded()))", "total \(Int(workout.totalKcal.rounded()))"))
+                   detail: w("tot \(Int(workout.totalKcal.rounded()))", "total \(Int(workout.totalKcal.rounded()))", "total \(Int(workout.totalKcal.rounded()))"))
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(workout.heartRate.map { String(Int($0.rounded())) } ?? "--")
@@ -106,7 +106,7 @@ struct MetricsPage: View {
                     }
                 }
             }
-            Label(w("\(model.summarySets) serie", model.summarySets == 1 ? "1 set" : "\(model.summarySets) sets"), systemImage: "checkmark.circle.fill")
+            Label(w("\(model.summarySets) serie", model.summarySets == 1 ? "1 set" : "\(model.summarySets) sets", model.summarySets == 1 ? "1 serie" : "\(model.summarySets) series"), systemImage: "checkmark.circle.fill")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }

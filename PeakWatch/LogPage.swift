@@ -18,8 +18,8 @@ struct LogPage: View {
                     .font(.title2)
                     .foregroundStyle(.secondary)
                 Text(model.plan.isEmpty
-                     ? w("Aggiungi un esercizio nella sessione sull'iPhone.", "Add an exercise in the session on your iPhone.")
-                     : w("Scegli un esercizio nella pagina Esercizi.", "Pick an exercise on the Exercises page."))
+                     ? w("Aggiungi un esercizio nella sessione sull'iPhone.", "Add an exercise in the session on your iPhone.", "Añade un ejercicio en la sesión del iPhone.")
+                     : w("Scegli un esercizio nella pagina Esercizi.", "Pick an exercise on the Exercises page.", "Elige un ejercicio en la página Ejercicios."))
                     .font(.footnote)
                     .multilineTextAlignment(.center)
             }
@@ -64,9 +64,9 @@ private struct SetEntry: View {
                 .toggleStyle(.button)
                 .tint(.orange)
                 .frame(width: 44)
-                .accessibilityLabel(w("Riscaldamento", "Warm-up"))
+                .accessibilityLabel(w("Riscaldamento", "Warm-up", "Calentamiento"))
 
-                Button(w("Salva", "Save")) { model.send() }
+                Button(w("Salva", "Save", "Guardar")) { model.send() }
                     .tint(.green)
                     .disabled(model.reps == 0)
             }
@@ -118,7 +118,7 @@ private struct RestView: View {
                 .frame(width: side, height: side)
 
                 VStack(spacing: 2) {
-                    Text(w("Recupero", "Rest"))
+                    Text(w("Recupero", "Rest", "Descanso"))
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(Color.workoutRest)
                     Text(timerInterval: Date.now...max(rest.end, Date.now), countsDown: true)
@@ -127,7 +127,7 @@ private struct RestView: View {
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
                     Button { model.skipRest() } label: {
-                        Label(w("Salta", "Skip"), systemImage: "forward.end.fill")
+                        Label(w("Salta", "Skip", "Saltar"), systemImage: "forward.end.fill")
                             .font(.caption2.weight(.semibold))
                     }
                     .buttonStyle(.bordered)

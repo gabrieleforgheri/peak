@@ -27,7 +27,7 @@ struct WorkoutLiveActivity: Widget {
                     VStack(alignment: .trailing, spacing: 0) {
                         Text("\(context.state.sets)")
                             .font(.system(.title3, design: .rounded).weight(.bold))
-                        Text(w(context, "serie", context.state.sets == 1 ? "set" : "sets"))
+                        Text(w(context, "serie", context.state.sets == 1 ? "set" : "sets", context.state.sets == 1 ? "serie" : "series"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -35,7 +35,7 @@ struct WorkoutLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack {
-                            Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress") : context.state.exercise)
+                            Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress", "Entrenamiento en curso") : context.state.exercise)
                                 .lineLimit(1)
                             Spacer()
                             Text(context.state.volume)
@@ -43,7 +43,7 @@ struct WorkoutLiveActivity: Widget {
                         }
                         .font(.system(.subheadline, design: .rounded).weight(.semibold))
                         if let next = context.state.next {
-                            Text("\(w(context, "Poi", "Next")): \(next)")
+                            Text("\(w(context, "Poi", "Next", "Siguiente")): \(next)")
                                 .font(.system(.caption, design: .rounded).weight(.medium))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
@@ -70,8 +70,8 @@ struct WorkoutLiveActivity: Widget {
 }
 
 /// Il testo nella lingua dell'app (l'estensione non ha le traduzioni).
-private func w(_ context: ActivityViewContext<WorkoutActivityAttributes>, _ it: String, _ en: String) -> String {
-    context.attributes.english ? en : it
+private func w(_ context: ActivityViewContext<WorkoutActivityAttributes>, _ it: String, _ en: String, _ es: String) -> String {
+    context.attributes.spanish == true ? es : context.attributes.english ? en : it
 }
 
 /// La fine del recupero in corso; a recupero finito lo stato è «vecchio» (`staleDate`) e non c'è più.
@@ -106,16 +106,16 @@ private struct LockScreenView: View {
                     .background(liftTint.opacity(0.18), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress") : context.state.exercise)
+                    Text(context.state.exercise.isEmpty ? w(context, "Allenamento in corso", "Workout in progress", "Entrenamiento en curso") : context.state.exercise)
                         .font(.system(.headline, design: .rounded))
                         .lineLimit(1)
                     Text(restEnd(context) == nil
-                         ? "\(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets")) · \(context.state.volume)"
-                         : "\(w(context, "Recupero", "Rest")) · \(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets"))")
+                         ? "\(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets", context.state.sets == 1 ? "serie" : "series")) · \(context.state.volume)"
+                         : "\(w(context, "Recupero", "Rest", "Descanso")) · \(context.state.sets) \(w(context, "serie", context.state.sets == 1 ? "set" : "sets", context.state.sets == 1 ? "serie" : "series"))")
                         .font(.system(.caption, design: .rounded).weight(.medium))
                         .foregroundStyle(.secondary)
                     if let next = context.state.next {
-                        Text("\(w(context, "Poi", "Next")): \(next)")
+                        Text("\(w(context, "Poi", "Next", "Siguiente")): \(next)")
                             .font(.system(.caption, design: .rounded).weight(.medium))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -144,7 +144,7 @@ private struct Actions: View {
             HStack {
                 Button(intent: RestIntent(seconds: -15)) { Text(verbatim: "−15 s").frame(maxWidth: .infinity) }
                 Button(intent: RestIntent(seconds: 15)) { Text(verbatim: "+15 s").frame(maxWidth: .infinity) }
-                Button(intent: RestIntent(seconds: 0)) { Text(w(context, "Salta", "Skip")).frame(maxWidth: .infinity) }
+                Button(intent: RestIntent(seconds: 0)) { Text(w(context, "Salta", "Skip", "Saltar")).frame(maxWidth: .infinity) }
             }
             .buttonStyle(.bordered)
             .tint(liftTint)
@@ -157,7 +157,7 @@ private struct Actions: View {
                 }
                 Spacer()
                 Button(intent: CompleteSetIntent()) {
-                    Label(w(context, "Fatta", "Done"), systemImage: "checkmark")
+                    Label(w(context, "Fatta", "Done", "Hecha"), systemImage: "checkmark")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(liftTint)

@@ -10,6 +10,7 @@ Estensione WidgetKit dell'iPhone (target `PeakWidgets`, `app-extension`; sorgent
 - Funzione privata `timer(_:)`: conto alla rovescia fino a `restEnd` durante il recupero, altrimenti durata dalla `startDate`.
 
 ## Invariants
+- Lingua: l'estensione non ha traduzioni, sceglie con `w(context, it, en, es)` in base a `attributes.english` e `attributes.spanish` (opzionale, scritto dall'app all'avvio dell'attività).
 - L'estensione non conosce il modello dell'app: mostra solo i campi di `WorkoutActivityAttributes.ContentState`, già formattati dall'app.
 - La tinta (`liftTint`) è fissa, non segue l'accento scelto nelle impostazioni (scelta dichiarata nel codice).
 - A recupero finito l'attività diventa «vecchia» (`staleDate` = fine del recupero) e torna da sola alla durata, senza push; iOS lo fa con circa un minuto di ritardo.

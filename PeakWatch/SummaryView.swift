@@ -9,19 +9,19 @@ struct SummaryView: View {
         let summary = model.workout.summary
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                Text(w("Riepilogo", "Summary"))
+                Text(w("Riepilogo", "Summary", "Resumen"))
                     .font(.headline)
                     .foregroundStyle(Color.workoutEnergy)
 
-                row(w("Tempo totale", "Total time"), elapsedText(summary?.duration ?? 0, centiseconds: false), .workoutTime)
-                row(w("Calorie attive · totali", "Active · total energy"),
+                row(w("Tempo totale", "Total time", "Tiempo total"), elapsedText(summary?.duration ?? 0, centiseconds: false), .workoutTime)
+                row(w("Calorie attive · totali", "Active · total energy", "Calorías activas · totales"),
                     "\(Int((summary?.activeKcal ?? 0).rounded())) · \(Int((summary?.totalKcal ?? 0).rounded())) kcal", .workoutEnergy)
-                row(w("Battito medio", "Avg. heart rate"),
+                row(w("Battito medio", "Avg. heart rate", "Pulso medio"),
                     summary?.averageHeartRate.map { "\(Int($0.rounded())) bpm" } ?? "--", .workoutHeart)
-                row(w("Serie · volume", "Sets · volume"),
+                row(w("Serie · volume", "Sets · volume", "Series · volumen"),
                     model.summaryVolume.map { "\(model.summarySets) · \($0)" } ?? "\(model.summarySets)", .white)
 
-                Button(w("Fine", "Done")) { model.finishSummary() }
+                Button(w("Fine", "Done", "Listo")) { model.finishSummary() }
                     .tint(.workoutTime)
             }
             .padding(.horizontal, 6)

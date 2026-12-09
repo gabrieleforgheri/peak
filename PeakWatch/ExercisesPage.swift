@@ -13,7 +13,8 @@ struct ExercisesPage: View {
                     .font(.title2)
                     .foregroundStyle(.secondary)
                 Text(w("Nessun esercizio. Aggiungine uno nella sessione sull'iPhone.",
-                       "No exercises yet. Add one in the session on your iPhone."))
+                       "No exercises yet. Add one in the session on your iPhone.",
+                       "Aún no hay ejercicios. Añade uno en la sesión del iPhone."))
                     .font(.footnote)
                     .multilineTextAlignment(.center)
             }
@@ -46,7 +47,7 @@ struct ExercisesPage: View {
             if item.reached {
                 Image(systemName: "checkmark.circle.fill")
                     .foregroundStyle(Color.workoutEnergy)
-                    .accessibilityLabel(w("Obiettivo raggiunto", "Target reached"))
+                    .accessibilityLabel(w("Obiettivo raggiunto", "Target reached", "Objetivo alcanzado"))
             }
         }
     }
@@ -54,7 +55,7 @@ struct ExercisesPage: View {
     /// «2/4 serie»; senza obiettivo nel piano solo il conteggio.
     private func progress(_ item: WatchPlanItem) -> String {
         item.target > 0
-            ? w("\(item.done)/\(item.target) serie", "\(item.done)/\(item.target) sets")
-            : w("\(item.done) serie", item.done == 1 ? "1 set" : "\(item.done) sets")
+            ? w("\(item.done)/\(item.target) serie", "\(item.done)/\(item.target) sets", "\(item.done)/\(item.target) series")
+            : w("\(item.done) serie", item.done == 1 ? "1 set" : "\(item.done) sets", item.done == 1 ? "1 serie" : "\(item.done) series")
     }
 }

@@ -50,7 +50,7 @@ private struct StartView: View {
                         .foregroundStyle(.black)
                         .frame(width: 40, height: 40)
                         .background(Color.workoutEnergy, in: Circle())
-                    Text(w("Allenamento di forza", "Strength Training"))
+                    Text(w("Allenamento di forza", "Strength Training", "Entrenamiento de fuerza"))
                         .font(.headline)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
@@ -62,8 +62,8 @@ private struct StartView: View {
             }
             .buttonStyle(.plain)
 
-            Text(model.exercise.map { w("Sull'iPhone: \($0.name)", "On iPhone: \($0.name)") }
-                 ?? w("Poi apri un esercizio nella sessione sull'iPhone.", "Then open an exercise in the session on your iPhone."))
+            Text(model.exercise.map { w("Sull'iPhone: \($0.name)", "On iPhone: \($0.name)", "En el iPhone: \($0.name)") }
+                 ?? w("Poi apri un esercizio nella sessione sull'iPhone.", "Then open an exercise in the session on your iPhone.", "Después abre un ejercicio en la sesión del iPhone."))
                 .font(.caption2)
                 .foregroundStyle(.secondary)
                 .lineLimit(3)

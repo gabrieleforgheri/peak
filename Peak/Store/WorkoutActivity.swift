@@ -83,7 +83,7 @@ enum WorkoutActivity {
         guard workout.isActive, ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         guard current == nil else { return update(for: workout, unit: unit) }
         _ = try? Activity.request(
-            attributes: WorkoutActivityAttributes(startDate: workout.date, english: !Lang.isItalian),
+            attributes: WorkoutActivityAttributes(startDate: workout.date, english: !Lang.isItalian, spanish: Lang.isSpanish ? true : nil),
             content: content(for: workout, unit: unit)
         )
     }

@@ -1,0 +1,3 @@
+"NSCameraUsageDescription" = "To photograph the machines in your gym and recognise them at a glance in the list.";
+"NSHealthShareUsageDescription" = "To read your weight, height, sex and date of birth from Health so you don't have to type them in.";
+"NSHealthUpdateUsageDescription" = "To record in Health the workouts you complete and the weigh-ins you enter.";

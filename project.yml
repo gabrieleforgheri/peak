@@ -115,6 +115,7 @@ targets:
       path: PeakWatch/Info.plist
       properties:
         CFBundleDisplayName: Peak
+        CFBundleLocalizations: [it, en, es]   # i testi dei permessi stanno in PeakWatch/{it,en,es}.lproj/InfoPlist.strings
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         WKApplication: true

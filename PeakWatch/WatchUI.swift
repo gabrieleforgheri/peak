@@ -3,9 +3,10 @@ import SwiftUI
 import WatchKit
 #endif
 
-/// Il Watch segue la lingua del sistema (italiano, altrimenti inglese).
-func w(_ it: String, _ en: String) -> String {
-    Locale.preferredLanguages.first?.hasPrefix("it") == true ? it : en
+/// Il Watch segue la lingua del sistema: italiano, spagnolo, altrimenti inglese.
+func w(_ it: String, _ en: String, _ es: String) -> String {
+    let first = Locale.preferredLanguages.first ?? ""
+    return first.hasPrefix("it") ? it : first.hasPrefix("es") ? es : en
 }
 
 /// Vibrazioni del polso.
