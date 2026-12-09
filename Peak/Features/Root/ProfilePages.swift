@@ -64,6 +64,7 @@ struct ProfileDraft {
         case .birth: settings.birthYear = birthYear
         case .height: settings.height = height
         case .weight:
+            guard OnboardingView.validWeight.contains(weight) else { return }
             let fromHealth = self.fromHealth.contains(.weight)
             if let savedWeight { savedWeight.weight = weight } else {
                 let entry = BodyWeightEntry(weight: weight, fromHealth: fromHealth)

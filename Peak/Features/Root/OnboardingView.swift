@@ -570,6 +570,9 @@ struct OnboardingView: View {
         }
     }
 
+    /// Il peso corporeo accettato (kg): 0 non è una pesata.
+    static let validWeight = 20.0...400.0
+
     // 11.2-11.3 le pagine del profilo, le stesse di «Completa il profilo» in Me
     private func profile(_ page: ProfileStep, geo: GeometryProxy, colW: CGFloat) -> some View {
         VStack(spacing: 0) {
@@ -582,7 +585,7 @@ struct OnboardingView: View {
                 }
             }
             if page != .sex {
-                foot("Continua", colW: colW) { draft.save(page, settings: settings, context: context); Haptics.tap(); next() }
+                foot("Continua", enabled: page != .weight || Self.validWeight.contains(draft.weight), colW: colW) { draft.save(page, settings: settings, context: context); Haptics.tap(); next() }
             }
             if page != .units { skip { next() } }
         }

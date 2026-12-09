@@ -312,6 +312,7 @@ struct CoachQuestionsView: View {
                     Button("Salva e usa questa scheda") { save() }.disabled(preview == nil)
                 } else {
                     Button(step == Self.summaryStep - 1 ? "Vedi il riepilogo" : "Continua") { go(step + 1) }
+                        .disabled(step == 2 && !OnboardingView.validWeight.contains(weightKg))
                 }
             }
             .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
@@ -360,7 +361,7 @@ struct CoachQuestionsView: View {
         guard let preview else { return }
         Programs.saveCoach(preview, answers: a, deload: settings.coach?.deload ?? false, startedAt: nil, context: context, settings: settings)
         // il peso si scrive solo se l'hai toccato (e dentro i limiti del server): il valore di partenza non è una pesata
-        if weightTouched, (20...400).contains(weightKg) {
+        if weightTouched, OnboardingView.validWeight.contains(weightKg) {
             context.insert(BodyWeightEntry(weight: weightKg))
             try? context.save()
             if settings.healthSyncEnabled { let kg = weightKg; Task { try? await HealthService.saveBodyWeight(kg, date: Date()) } }
