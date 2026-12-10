@@ -1,0 +1,10 @@
+{
+  "cases": [
+    { "name": "appena iniziato: non ancora", "last": 0, "snoozedUntil": 0, "now": 3600000, "at": 10800000, "due": false },
+    { "name": "esattamente 3 ore dopo l'ultima serie", "last": 0, "snoozedUntil": 0, "now": 10800000, "at": 10800000, "due": true },
+    { "name": "dopo 5 ore senza novità", "last": 1000000, "snoozedUntil": 0, "now": 19000000, "at": 11800000, "due": true },
+    { "name": "un «sì» sposta la domanda: ancora dentro il rinvio", "last": 0, "snoozedUntil": 20000000, "now": 15000000, "at": 20000000, "due": false },
+    { "name": "finito il rinvio si richiede", "last": 0, "snoozedUntil": 20000000, "now": 20000000, "at": 20000000, "due": true },
+    { "name": "una serie nuova batte il rinvio vecchio", "last": 30000000, "snoozedUntil": 20000000, "now": 35000000, "at": 40800000, "due": false }
+  ]
+}

@@ -1471,5 +1471,10 @@
   "Tabella": "Table",
   "Il foglio con peso e ripetizioni, o la tabella da spuntare. Vale per questo dispositivo.": "A sheet with weight and reps, or the table you tick off. Applies to this device.",
   "Nessun allenamento precedente": "No previous workout",
-  "Scorso:": "Last time:"
+  "Scorso:": "Last time:",
+  "Stai ancora allenandoti?": "Are you still working out?",
+  "Sì, continuo": "Yes, I'm still going",
+  "Apri l'allenamento": "Open the workout",
+  "Hai un allenamento in corso.": "You have a workout in progress.",
+  "Allenamento in corso": "Workout in progress"
 }

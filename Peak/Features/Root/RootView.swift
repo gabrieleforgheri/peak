@@ -15,6 +15,8 @@ struct RootView: View {
     @State private var synced = false
     /// Riepilogo di un allenamento chiuso dal Watch mentre la sessione non era a schermo.
     @State private var summaryWorkout: Workout?
+    /// Un allenamento rimasto aperto da ore: «Stai ancora allenandoti?».
+    @State private var stillWorking: Workout?
 
     /// Il tutorial parte da solo (dopo il primo avvio, o da «Rivedi il tutorial») e resta finché non lo chiudi, anche se intanto le impostazioni cambiano.
     private var wantTutorial: Bool {
@@ -61,6 +63,12 @@ struct RootView: View {
         }
         // quanti amici ci sono serve anche fuori dalla scheda Amici (Me, medaglie): all'avvio e appena ci si collega
         .task(id: SyncService.shared.isConnected) { await SocialStore.shared.refresh() }
+        .alert("Stai ancora allenandoti?", isPresented: Binding(get: { stillWorking != nil }, set: { if !$0 { stillWorking = nil } }), presenting: stillWorking) { w in
+            Button("Sì, continuo") { StillWorkingReminder.snooze(w) }
+            Button("Apri l'allenamento") { StillWorkingReminder.snooze(w); nav.tab = .workouts; nav.resumeActive = true }
+        } message: { _ in
+            Text("Hai un allenamento in corso.")
+        }
         .sheet(item: $summaryWorkout) { workout in
             WorkoutSummaryView(workout: workout) { summaryWorkout = nil }
         }
@@ -72,7 +80,12 @@ struct RootView: View {
             WorkoutActivity.reconcile(context: context)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { presentPendingSummary(); WorkoutActivity.reconcile(context: context) }
+            if phase == .active {
+                presentPendingSummary(); WorkoutActivity.reconcile(context: context)
+                StillWorkingReminder.cancel()
+                if let w = StillWorkingReminder.running(context), StillWorkingReminder.isDue(w) { stillWorking = w }
+            }
+            if phase == .background, let w = StillWorkingReminder.running(context) { StillWorkingReminder.schedule(w) }
             // Alla chiusura dell'app il backup automatico resta allineato (se non si è collegati a yG,
             // che ha già i dati): è la rete di sicurezza contro la disinstallazione.
             if phase == .background { runAutoBackup() }

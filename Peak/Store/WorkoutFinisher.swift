@@ -25,6 +25,7 @@ final class WorkoutFinisher {
     /// `details`: quello che si è scritto nella pagina di salvataggio. Senza (chiusura dal Watch) vale la visibilità di base.
     func finish(_ workout: Workout, context: ModelContext, settings: AppSettings, details: WorkoutService.Details? = nil, toHealth: Bool = true) {
         guard workout.isActive else { return }
+        StillWorkingReminder.cancel()
         // terminare in pausa chiude la pausa (il tempo passato entra nel totale), poi la fine
         let now = Date()
         workout.setPaused(false, now: now)

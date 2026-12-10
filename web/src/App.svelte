@@ -8,6 +8,7 @@
 	import { adoptLooseTemplates } from './lib/actions.ts'
 	import { keepAwake } from './lib/wakelock.ts'
 	import ActiveBar from './components/ActiveBar.svelte'
+	import StillWorking from './components/StillWorking.svelte'
 	import Icon from './components/Icon.svelte'
 	import Onboarding from './pages/Onboarding.svelte'
 	import ProfileSetup from './pages/ProfileSetup.svelte'
@@ -131,6 +132,7 @@
 		</div>
 		{/key}
 		{#if bar && running}<ActiveBar wk={running} tabs={showNav} />{/if}
+		{#if running && !onboarding && !loading && route.parts[2] !== 'salva'}<StillWorking wk={running} />{/if}
 		{#if showNav}
 			<nav class="tabbar"><div class="tabbar-in" data-tour="tabs">
 				{#each tabs as x}

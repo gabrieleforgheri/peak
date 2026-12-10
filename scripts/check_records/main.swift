@@ -273,4 +273,16 @@ let coach = runCoachChecks(days: argument(20, "common/fixtures/program-days.json
                            catalog: argument(24, "common/catalog.json"), statistics: argument(9, "common/fixtures/statistics.json"))
 print(coach.failed == 0 ? "\n\(coach.total) controlli di schede, report e allenatore passati." : "\n\(coach.failed) controlli di schede, report e allenatore falliti.")
 
-exit(muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
+// «Stai ancora allenandoti?» (common/still-working.ts).
+var stillTotal = 0, stillFailed = 0
+for c in load(argument(26, "common/fixtures/still-working.json"))["cases"] as! [[String: Any]] {
+    func date(_ k: String) -> Date { Date(timeIntervalSince1970: num(c[k])! / 1000) }
+    let snooze = num(c["snoozedUntil"])! > 0 ? date("snoozedUntil") : nil
+    let at = StillWorking.at(lastActivity: date("last"), snoozedUntil: snooze)
+    let due = StillWorking.isDue(now: date("now"), lastActivity: date("last"), snoozedUntil: snooze)
+    stillTotal += 1
+    if at == date("at") && due == (c["due"] as! Bool) { print("  ok  ancora in allenamento: \(c["name"]!)") } else { stillFailed += 1; print("FAIL  ancora in allenamento: \(c["name"]!) \(at) \(due)") }
+}
+print(stillFailed == 0 ? "\n\(stillTotal) controlli di «stai ancora allenandoti?» passati." : "\n\(stillFailed) controlli di «stai ancora allenandoti?» falliti.")
+
+exit(stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
