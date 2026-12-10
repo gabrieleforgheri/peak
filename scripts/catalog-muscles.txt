@@ -390,7 +390,6 @@ superman: lowerBack gluteal
 spiderman-climb: abs obliques
 ball-slam: abs deltoids upperBack
 bear-crawl: abs deltoids quadriceps
-downward-dog: deltoids hamstring calves
 clamshell: gluteal
 fire-hydrant: gluteal
 floor-glute-kickback: gluteal
@@ -478,19 +477,6 @@ high-knee-skips: quadriceps calves
 jumping-jack: calves deltoids quadriceps
 battle-ropes: deltoids abs upperBack
 sprints: quadriceps hamstring calves
-hiking: quadriceps gluteal calves
-climbing: upperBack forearm biceps
-boxing: deltoids abs calves
-swimming: upperBack deltoids quadriceps
-skating: quadriceps gluteal adductors
-skiing: quadriceps gluteal abs
-snowboarding: quadriceps gluteal abs
-aerobics: quadriceps calves abs
-hiit: quadriceps gluteal abs
-pilates: abs obliques lowerBack
-yoga: abs lowerBack hamstring
-stretching: hamstring quadriceps lowerBack
-warm-up: quadriceps deltoids abs
 dumbbell-seated-palms-up-wrist-curl: forearm
 lying-neck-curl: trapezius
 weighted-lying-neck-curl: trapezius
