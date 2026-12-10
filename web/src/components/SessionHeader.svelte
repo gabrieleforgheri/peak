@@ -20,7 +20,7 @@
 		<h1 class="ellipsis">{wk.name.trim() || dateTime(wk.dateMs)}</h1>
 		<button class="icon-btn" onclick={onsettings} aria-label={t('Impostazioni dell\'allenamento')}><Icon name="settings" /></button>
 		<button class="icon-btn" onclick={onremove} aria-label={t('Elimina')}><Icon name="trash" /></button>
-		{#if wk.isActive}<button class="btn small primary" onclick={onfinish}>{t('Termina')}</button>
+		{#if wk.isActive}<button class="btn small primary" class:grey={wk.sets.length === 0} disabled={wk.sets.length === 0} onclick={onfinish}>{t('Termina')}</button>
 		{:else}<button class="btn small" onclick={onsummary}>{t('Riepilogo')}</button>{/if}
 	</div>
 	<div class="stats">
@@ -36,6 +36,8 @@
 </header>
 
 <style>
+	/* «Termina» senza nessuna serie: grigio e spento (c'è già «Elimina» accanto) */
+	.btn.grey { background: var(--card-strong); color: var(--text-3); opacity: 1; }
 	.shead {
 		position: sticky; top: env(safe-area-inset-top, 0px); z-index: 12; margin: calc(-1 * var(--s-m)) calc(var(--pad) * -1) var(--s-m); padding: var(--s-m) var(--pad) var(--s-s);
 		background: color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter: blur(20px) saturate(1.4); -webkit-backdrop-filter: blur(20px) saturate(1.4);

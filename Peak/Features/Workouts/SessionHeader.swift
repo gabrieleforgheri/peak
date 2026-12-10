@@ -38,8 +38,10 @@ struct SessionHeader: View {
                 stat("Serie") { Text("\(workout.workingSetCount)") }
                 Spacer(minLength: 0)
                 if workout.isActive {
+                    // grigio finché non c'è nessuna serie: un allenamento vuoto non si chiude (c'è già «Elimina»)
                     Button("Termina", action: onFinish)
-                        .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor, fullWidth: false))
+                        .buttonStyle(PrimaryButtonStyle(tint: workout.setList.isEmpty ? Theme.textTertiary : settings.accentColor, fullWidth: false))
+                        .disabled(workout.setList.isEmpty)
                         .frame(minHeight: 44)
                         .accessibilityHint("Chiude l'allenamento")
                 } else {

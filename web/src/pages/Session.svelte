@@ -120,11 +120,6 @@
 
 	function finish() {
 		if (!wk) return
-		// un allenamento senza serie non si salva: niente record, settimana o medaglie per un allenamento vuoto
-		if (wk.sets.length === 0) {
-			if (confirm(t('Nessuna serie registrata: un allenamento vuoto non si salva. Eliminarlo?'))) { stopRest(); deleteWorkout(wk.uuid); go('allenamento', true) }
-			return
-		}
 		const left = totals.all - totals.done
 		if (left > 0 && !confirm(tn(left, '1 serie non spuntata non verrà registrata. Terminare l\'allenamento?', '{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?'))) return
 		// «Termina» chiude e salva subito; nome, foto e il resto si cambiano nella schermata unica del riepilogo

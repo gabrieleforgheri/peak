@@ -37,7 +37,6 @@ struct WorkoutSessionView: View {
     /// La pagina di salvataggio (7.1); salvata, il riepilogo si apre quando lei si è chiusa.
     @State private var healthMessage: String?
     @State private var showingDeleteConfirm = false
-    @State private var showingEmptyConfirm = false
     /// Già scritto in Salute (un secondo invio duplicherebbe l'allenamento) o in corso: lo sa `WorkoutFinisher`,
     /// che chiude anche gli allenamenti terminati dal Watch.
     private var sentToHealth: Bool { WorkoutFinisher.shared.isSent(workout) }
@@ -261,7 +260,7 @@ struct WorkoutSessionView: View {
                 done: done,
                 total: total,
                 muscles: workedMuscles(list, known),
-                onFinish: { drafts.flush(); if workout.setList.isEmpty { showingEmptyConfirm = true } else if total > done { showingFinishConfirm = true } else { finishNow() } },
+                onFinish: { drafts.flush(); if total > done { showingFinishConfirm = true } else { finishNow() } },
                 onSummary: { showingSummary = true },
                 onDuration: { drafts.flush(); editingTime = true }
             )
@@ -349,14 +348,6 @@ struct WorkoutSessionView: View {
             cancel: "Continua ad allenarti",
             tint: settings.accentColor
         ) { finishNow() }
-        // un allenamento senza serie non si salva: niente record, settimana o medaglie per uno vuoto
-        .confirmSheet(
-            isPresented: $showingEmptyConfirm,
-            title: "Nessuna serie registrata: un allenamento vuoto non si salva. Eliminarlo?",
-            confirm: "Elimina allenamento",
-            cancel: "Continua ad allenarti",
-            tint: Theme.negative
-        ) { deleteWorkout() }
         .confirmSheet(
             isPresented: $showingDeleteConfirm,
             title: "Eliminare questo allenamento e le sue serie?",
