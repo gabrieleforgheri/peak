@@ -3,10 +3,11 @@
 	import type { RowType, TemplateItem } from '@common/docs.ts'
 	import { plateMode, snapToGrid, switchArm, twoHandles, type ArmMemo } from '@common/domain.ts'
 	import { suggestedGlyph } from '@common/glyph.ts'
-	import { columnsOf, effectiveValues, restFor, rowLabels, rowType, tableRows, type Field, type PrevSet, type TickRow, type TRow } from '@common/session.ts'
+	import { columnsOf, effectiveValues, rowLabels, rowType, tableRows, type Field, type PrevSet, type TickRow, type TRow } from '@common/session.ts'
 	import { addRow, editRow, lastArm, materialize, notesOf, pendingRpeOf, previousOf, previousRowsFor, recordsOfSet, removeRow, setExerciseRest, setNote, setRpe, toggleRow, weightCodec, type NoteLevel, type RowEdit, type Tick } from '../lib/live.ts'
 	import { suggestionFor, stepOf } from '../lib/derive.ts'
-	import { clock, fmtFor, hasSides } from '../lib/fmt.ts'
+	import { entry } from '../lib/entry.svelte.ts'
+	import { clock, fmtFor, hasSides, targetLine } from '../lib/fmt.ts'
 	import { locale, t } from '../lib/i18n.ts'
 	import { patchExercise, patchSet } from '../lib/actions.ts'
 	import { getModel } from '../lib/store.svelte.ts'
@@ -19,14 +20,17 @@
 	import Icon from './Icon.svelte'
 	import NoteSheet from './NoteSheet.svelte'
 	import NumField from './NumField.svelte'
+	import PrevPager from './PrevPager.svelte'
 	import RestSheet from './RestSheet.svelte'
 	import RpeSheet from './RpeSheet.svelte'
 	import SetTypeSheet from './SetTypeSheet.svelte'
 	import Sheet from './Sheet.svelte'
 	import SideSegment from './SideSegment.svelte'
 
-	let { wk, it, ex, ss = null, fresh = '', ontick, onmenu, onmuscles }: {
+	let { wk, it, ex, ss = null, fresh = '', tool = null, ontool, ontick, onmenu, onmuscles }: {
 		wk: Wk; it: TemplateItem; ex: Ex; ss?: { n: number; color: string } | null; fresh?: string
+		/** Dal menu dell'esercizio (i tre puntini): apre il foglio delle note o del recupero di questo esercizio. */
+		tool?: 'note' | 'rest' | null; ontool?: () => void
 		ontick: (ex: Ex, t: Extract<Tick, { kind: 'ticked' | 'unticked' }>, rowId: string) => void
 		onmenu: () => void; onmuscles: () => void
 	} = $props()
@@ -48,6 +52,10 @@
 	const cols = $derived(columnsOf(ex.measure))
 	const codec = $derived(weightCodec(ex))
 	const either = $derived(ex.limbs === 'either' && hasSides(ex.muscleGroup))
+	// foglio (peso e ripetizioni in un foglio, come prima) o tabella da spuntare: lo sceglie chi usa l'app, in Impostazioni
+	// (solo per peso × ripetizioni: tempo, distanza, zavorra e assistenza restano in tabella)
+	const sheet = $derived(entry.mode === 'sheet' && ex.measure === undefined)
+	const goalLine = $derived(targetLine(it, sets.filter((s) => !s.isWarmup).length, null))
 
 	function initialArm() { return either && lastArm(wk, ex) }
 	let arm = $state(initialArm())
@@ -86,11 +94,11 @@
 	const commit = (r: R, p: RowEdit) => editRow(wk.uuid, ex.uuid, r.id, p)
 	const commitField = (r: R, f: Field, v: number | null) => commit(r, f === 'weight' ? { weight: v === null ? null : codec.toKg(v) } : { [f]: v })
 
-	function tick(r: R) {
+	function tick(r: R, id = r.id) {
 		// su iOS un tasto non toglie il fuoco al campo: si esce da lì, così il numero appena scritto è già registrato
 		;(document.activeElement as HTMLElement | null)?.blur?.()
 		const i = trows.findIndex((x) => x.id === r.id)
-		const res = toggleRow(wk.uuid, ex.uuid, r.id, { measure: ex.measure, arm: either && arm, prev: ref(prevOf[i] ?? null), hint: hint ? { weight: hint.kg, reps: hint.reps } : null })
+		const res = toggleRow(wk.uuid, ex.uuid, id, { measure: ex.measure, arm: either && arm, prev: ref(prevOf[i] ?? null), hint: hint ? { weight: hint.kg, reps: hint.reps } : null })
 		if (res.kind === 'ignored') return
 		if (res.kind === 'missing') { document.querySelector<HTMLInputElement>(`[data-key="${CSS.escape(`${ex.uuid}:${res.rowId}:${res.field}`)}"]`)?.focus(); return }
 		ontick(ex, res, r.id)
@@ -168,14 +176,32 @@
 	let resting = $state(false)
 	let weightMode = $state(false)
 	let adding = $state(false)
+	// foglio: la riga ancora da fare che si sta riempiendo (il suo peso e le sue ripetizioni vengono dalla scheda, dalla volta scorsa o da niente)
+	let filling = $state<string | null>(null)
+	$effect(() => { if (tool === 'note') { noting = 'today'; ontool?.() } else if (tool === 'rest') { resting = true; ontool?.() } })
 	let pending = $state<Record<string, number | null>>({})
 	const rpeOf = (r: R): number | null => (r.set ? r.set.rpe : pending[r.id] !== undefined ? pending[r.id]! : pendingRpeOf(r.id))
 	const typeRow = $derived(typing === null ? null : trows.find((r) => r.id === typing) ?? null)
 	const detailRow = $derived(details === null ? null : trows.find((r) => r.id === details) ?? null)
+	const fillRow = $derived(filling === null ? null : trows.find((r) => r.id === filling && !r.set) ?? null)
+	/** Il testo di una riga nel foglio: la serie fatta, o quello che la riga prevede (scheda, poi volta scorsa); «–» se non c'è niente. */
+	function rowText(r: R, i: number): string {
+		const e = r.set ? { weight: r.set.weight, reps: r.set.reps, seconds: r.set.seconds, distance: r.set.distance } : eff(r, i)
+		const none = (e.weight ?? 0) <= 0 && !e.reps && !e.seconds && !e.distance
+		if (none) return '–'
+		// una riga con il peso ma senza ripetizioni (scheda a metà): «60×–», non «60×0»
+		return e.reps || e.seconds || e.distance ? prevText({ weight: e.weight ?? 0, reps: e.reps, seconds: e.seconds, distance: e.distance }) : `${num(codec.toField(e.weight ?? 0))}×–`
+	}
+	/** «Aggiungi serie»: nel foglio riempie la prossima riga prevista; finite quelle (o senza scheda) è una serie libera. */
+	function add() {
+		if (!active) { adding = true; return }
+		if (!sheet) { addRow(wk.uuid, ex.uuid); return }
+		const next = trows.find((r) => !r.set)
+		if (next) filling = next.id; else adding = true
+	}
 
 	const notes = $derived(notesOf(ex, it))
 	const LEVEL_NAME: Record<NoteLevel, string> = { exercise: t('Macchinario'), template: t('Scheda'), today: t('Oggi') }
-	const restNow = $derived(restFor({ planRest: it.rest, restOff: ex.restOff, exerciseRest: ex.restSeconds, general: m.settings.restSeconds }, false, 0))
 	const restChoice = $derived<'off' | 'default' | number>(it.rest !== undefined ? (it.rest === 0 ? 'off' : it.rest) : ex.restOff ? 'off' : ex.restSeconds > 0 ? ex.restSeconds : 'default')
 
 	const WIDTH: Record<Field, string> = { weight: '60px', reps: '52px', seconds: '84px', distance: '60px' }
@@ -188,7 +214,7 @@
 	})
 	const MODE_TAG = $derived(codec.mode === 'side' ? t('/lato') : codec.mode === 'rel' ? t('dischi') : '')
 
-	function prevText(p: PrevSet): string {
+	function prevText(p: Pick<PrevSet, 'weight' | 'reps' | 'seconds' | 'distance'>): string {
 		const w = num(codec.toField(p.weight)), s = clock(p.seconds ?? 0), d = `${num(p.distance ?? 0)} m`
 		switch (ex.measure) {
 			case undefined: case 'weighted': case 'assisted': return `${w}×${p.reps}`
@@ -216,82 +242,93 @@
 			{#if active}<button class="icon-btn" onclick={onmenu} aria-label={t('Altro')}><Icon name="more" /></button>{/if}
 		</div>
 
-		{#if notes.length || active}
+		{#if notes.length}
 			<div class="notes">
 				{#each notes as n (n.level)}
 					<button class="note" onclick={() => (noting = n.level)}><span class="tag">{LEVEL_NAME[n.level]}</span><span class="small">{n.text}</span></button>
 				{/each}
-				{#if active}<button class="link small" onclick={() => (noting = 'today')}>{notes.length ? t('Modifica note') : t('Aggiungi nota')}</button>{/if}
 			</div>
 		{/if}
 
-		<div class="row between">
-			{#if active && m.settings.restTimerEnabled}
-				<button class="restline small" onclick={() => (resting = true)} aria-label={t('Cambia il recupero')}>
-					<Icon name="timer" size={14} />{t('Recupero')}: <b class="num">{restNow > 0 ? clock(restNow) : t('spento')}</b>
-				</button>
-			{/if}
-			{#if either && cols.includes('weight')}<SideSegment value={arm} group={ex.muscleGroup} onchange={onArm} />{/if}
-		</div>
+		{#if !sheet && either && cols.includes('weight')}<div class="row"><SideSegment value={arm} group={ex.muscleGroup} onchange={onArm} /></div>{/if}
+		{#if sheet && goalLine}<div class="small muted num" style="font-weight:600">{goalLine}</div>{/if}
 		{#if hintLine}<div class="row small num" style="gap:var(--s-xs);font-weight:600"><Icon name={hint?.up ? 'arrow-up' : 'equal'} size={14} />{hintLine}</div>{/if}
 
-		<div class="table" role="table" aria-label={ex.name}>
-			<div class="tr th" role="row" style:grid-template-columns={grid}>
-				<span role="columnheader">{t('SERIE')}</span>
-				<span role="columnheader" class="l">{t('PRECEDENTE')}</span>
-				{#each cols as c (c)}
-					<span role="columnheader" class="hc">
-						{#if c === 'weight' && (either || codec.mode !== 'total' || active)}
-							<button class="hb" onclick={() => (weightMode = true)} aria-label={t('Come scrivi il peso')}>{HEAD[c]}{#if MODE_TAG}<i>{MODE_TAG}</i>{/if}</button>
-						{:else}{HEAD[c]}{/if}
-					</span>
+		{#if sheet}
+			<PrevPager {ex} {wk} {prev} text={prevText} />
+			{#if trows.length}
+				<div class="list">
+					{#each trows as r, i (r.id)}
+						<button class="item srow" class:flash={!!r.set && r.set.uuid === fresh && medals[i]} disabled={!r.set && !active} onclick={() => (r.set ? (details = r.id) : (filling = r.id))}
+							aria-label="{t('Serie')} {labels[i]}, {rowText(r, i)}">
+							<span class="no sn {types[i]}" class:medal={medals[i]}>{#if medals[i]}<Icon name="medal" size={20} />{:else}{labels[i]}{/if}</span>
+							<span class="grow num" class:faint={!r.set} style="font-weight:700">{rowText(r, i)}</span>
+							{#if r.set && rpeOf(r) !== null}<span class="small muted num">{t('RPE')} {num(rpeOf(r)!)}</span>{/if}
+							{#if r.set}<Icon name="check" size={18} />{/if}
+						</button>
+					{/each}
+				</div>
+			{/if}
+		{:else}
+			<div class="table" role="table" aria-label={ex.name}>
+				<div class="tr th" role="row" style:grid-template-columns={grid}>
+					<span role="columnheader">{t('SERIE')}</span>
+					<span role="columnheader" class="l">{t('PRECEDENTE')}</span>
+					{#each cols as c (c)}
+						<span role="columnheader" class="hc">
+							{#if c === 'weight' && (either || codec.mode !== 'total' || active)}
+								<button class="hb" onclick={() => (weightMode = true)} aria-label={t('Come scrivi il peso')}>{HEAD[c]}{#if MODE_TAG}<i>{MODE_TAG}</i>{/if}</button>
+							{:else}{HEAD[c]}{/if}
+						</span>
+					{/each}
+					{#if rpeOn}<span role="columnheader">{t('RPE')}</span>{/if}
+					<span role="columnheader" aria-label={t('Fatta')}><Icon name="check" size={14} /></span>
+				</div>
+
+				{#each trows as r, i (r.id)}
+					{@const ty = types[i]!}
+					{@const e = eff(r, i)}
+					{@const p = prevOf[i] ?? null}
+					<div class="tr-wrap" role="presentation" data-tour={active && !r.set ? 'row' : undefined} use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
+						<div class="reveal" aria-hidden="true"><Icon name="trash" size={20} /></div>
+						<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
+							<button class="no {ty}" class:medal={medals[i]} onclick={() => (typing = r.id)} aria-label={medals[i] ? `${t('Tipo di serie')}, ${t('record')}` : t('Tipo di serie')}>{#if medals[i]}<Icon name="medal" size={22} />{:else}{labels[i]}{/if}</button>
+							{#if p}
+								<button class="pv num" onclick={() => usePrev(r, p)} disabled={!active && !r.set} title={t('Usa il valore della volta scorsa')}>{prevText(p)}</button>
+							{:else}<span class="pv faint">–</span>{/if}
+							{#each cols as c (c)}
+								<span role="cell" class="cell">
+									{#if c === 'seconds'}
+										{@const live = swSeconds(r)}
+										<NumField kind="time" max={86400} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={live ?? own(r, c)} placeholder={e.seconds ? clock(e.seconds) : '0:00'} tone={r.set ? 'on' : 'muted'}
+											oncommit={(v) => commitField(r, c, v)} />
+										{#if active}<button class="sw" class:on={live !== null} onclick={() => stopwatch(r)} aria-label={live !== null ? t('Ferma il cronometro') : t('Avvia il cronometro')}><Icon name={live !== null ? 'x' : 'timer'} size={16} /></button>{/if}
+									{:else if c === 'weight'}
+										<NumField kind="decimal" max={9999} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c) === null ? null : codec.toField(own(r, c)!)} placeholder={e.weight !== null ? num(codec.toField(e.weight)) : ''} tone={r.set ? 'on' : 'muted'}
+											oncommit={(v) => commitField(r, c, v)} />
+									{:else if c === 'reps'}
+										<NumField kind="int" max={1000} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.reps ? String(e.reps) : it.repsMax > it.repsMin && it.repsMin > 0 && !r.set ? `${it.repsMin}–${it.repsMax}` : ''} tone={r.set ? 'on' : 'muted'}
+											oncommit={(v) => commitField(r, c, v)} />
+									{:else}
+										<NumField kind="decimal" max={1e6} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.distance ? num(e.distance) : ''} tone={r.set ? 'on' : 'muted'}
+											oncommit={(v) => commitField(r, c, v)} />
+									{/if}
+								</span>
+							{/each}
+							{#if rpeOn}
+								<button class="rpe num" class:set={rpeOf(r) !== null} onclick={() => (rpeFor = r.id)} aria-label={t('RPE')}>{rpeOf(r) !== null ? num(rpeOf(r)!) : '–'}</button>
+							{/if}
+							<button class="tk" class:on={!!r.set} onclick={() => tick(r)} disabled={!active} aria-pressed={!!r.set} aria-label={r.set ? t('Togli la spunta') : t('Spunta la serie')}>
+								<span><Icon name="check" size={18} /></span>
+							</button>
+						</div>
+					</div>
 				{/each}
-				{#if rpeOn}<span role="columnheader">{t('RPE')}</span>{/if}
-				<span role="columnheader" aria-label={t('Fatta')}><Icon name="check" size={14} /></span>
 			</div>
 
-			{#each trows as r, i (r.id)}
-				{@const ty = types[i]!}
-				{@const e = eff(r, i)}
-				{@const p = prevOf[i] ?? null}
-				<div class="tr-wrap" role="presentation" data-tour={active && !r.set ? 'row' : undefined} use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
-					<div class="reveal" aria-hidden="true"><Icon name="trash" size={20} /></div>
-					<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
-						<button class="no {ty}" class:medal={medals[i]} onclick={() => (typing = r.id)} aria-label={medals[i] ? `${t('Tipo di serie')}, ${t('record')}` : t('Tipo di serie')}>{#if medals[i]}<Icon name="medal" size={22} />{:else}{labels[i]}{/if}</button>
-						{#if p}
-							<button class="pv num" onclick={() => usePrev(r, p)} disabled={!active && !r.set} title={t('Usa il valore della volta scorsa')}>{prevText(p)}</button>
-						{:else}<span class="pv faint">–</span>{/if}
-						{#each cols as c (c)}
-							<span role="cell" class="cell">
-								{#if c === 'seconds'}
-									{@const live = swSeconds(r)}
-									<NumField kind="time" max={86400} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={live ?? own(r, c)} placeholder={e.seconds ? clock(e.seconds) : '0:00'} tone={r.set ? 'on' : 'muted'}
-										oncommit={(v) => commitField(r, c, v)} />
-									{#if active}<button class="sw" class:on={live !== null} onclick={() => stopwatch(r)} aria-label={live !== null ? t('Ferma il cronometro') : t('Avvia il cronometro')}><Icon name={live !== null ? 'x' : 'timer'} size={16} /></button>{/if}
-								{:else if c === 'weight'}
-									<NumField kind="decimal" max={9999} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c) === null ? null : codec.toField(own(r, c)!)} placeholder={e.weight !== null ? num(codec.toField(e.weight)) : ''} tone={r.set ? 'on' : 'muted'}
-										oncommit={(v) => commitField(r, c, v)} />
-								{:else if c === 'reps'}
-									<NumField kind="int" max={1000} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.reps ? String(e.reps) : it.repsMax > it.repsMin && it.repsMin > 0 && !r.set ? `${it.repsMin}–${it.repsMax}` : ''} tone={r.set ? 'on' : 'muted'}
-										oncommit={(v) => commitField(r, c, v)} />
-								{:else}
-									<NumField kind="decimal" max={1e6} label="{HEAD[c]}, {t('Serie')} {labels[i]}" dataKey="{ex.uuid}:{r.id}:{c}" value={own(r, c)} placeholder={e.distance ? num(e.distance) : ''} tone={r.set ? 'on' : 'muted'}
-										oncommit={(v) => commitField(r, c, v)} />
-								{/if}
-							</span>
-						{/each}
-						{#if rpeOn}
-							<button class="rpe num" class:set={rpeOf(r) !== null} onclick={() => (rpeFor = r.id)} aria-label={t('RPE')}>{rpeOf(r) !== null ? num(rpeOf(r)!) : '–'}</button>
-						{/if}
-						<button class="tk" class:on={!!r.set} onclick={() => tick(r)} disabled={!active} aria-pressed={!!r.set} aria-label={r.set ? t('Togli la spunta') : t('Spunta la serie')}>
-							<span><Icon name="check" size={18} /></span>
-						</button>
-					</div>
-				</div>
-			{/each}
-		</div>
+		{/if}
 
-		<button class="btn small block add" onclick={() => (active ? addRow(wk.uuid, ex.uuid) : (adding = true))} data-tour="add-set"><Icon name="plus" size={18} />{t('Aggiungi serie')}</button>
+		<button class="btn small block add" onclick={add} data-tour="add-set"><Icon name="plus" size={18} />{t('Aggiungi serie')}</button>
 	</div>
 </div>
 
@@ -312,7 +349,21 @@
 	{@const r = detailRow}
 	{@const i = trows.findIndex((x) => x.id === r.id)}
 	<AddSetSheet workout={wk} {ex} initial={{ kg: own(r, 'weight') ?? eff(r, i).weight ?? 0, reps: own(r, 'reps') ?? eff(r, i).reps, warm: types[i] === 'warmup', arm: either && arm }}
-		onsave={(v) => commit(r, { weight: v.kg, reps: v.reps, type: v.warm ? 'warmup' : types[i] === 'warmup' ? 'normal' : types[i] })} onclose={() => (details = null)} />
+		onsave={(v) => commit(r, { weight: v.kg, reps: v.reps, type: v.warm ? 'warmup' : types[i] === 'warmup' ? 'normal' : types[i] })}
+		onremove={sheet ? () => removeRow(wk.uuid, ex.uuid, r.id) : undefined} onclose={() => (details = null)} />
+{/if}
+{#if fillRow}
+	{@const r = fillRow}
+	{@const i = trows.findIndex((x) => x.id === r.id)}
+	<AddSetSheet workout={wk} {ex} initial={{ kg: own(r, 'weight') ?? eff(r, i).weight ?? 0, reps: own(r, 'reps') ?? eff(r, i).reps, warm: types[i] === 'warmup', arm: either && arm }}
+		onsave={(v) => {
+			arm = v.arm
+			// una riga «virtuale» prende il suo id vero alla prima modifica: scrivere e spuntare vanno con quello
+			const id = materialize(wk.uuid, ex.uuid, r.id) ?? r.id
+			editRow(wk.uuid, ex.uuid, id, { weight: v.kg, reps: v.reps, type: v.warm ? 'warmup' : types[i] === 'warmup' ? 'normal' : types[i] })
+			tick(r, id)
+		}}
+		onremove={() => removeRow(wk.uuid, ex.uuid, r.id)} onclose={() => (filling = null)} />
 {/if}
 {#if adding}<AddSetSheet workout={wk} {ex} onclose={() => (adding = false)} onadded={(res) => ontick(ex, { kind: 'ticked', uuid: res.uuid ?? '', isPR: res.isPR, type: res.isWarmup ? 'warmup' : 'normal' }, '')} />{/if}
 {#if noting}
@@ -345,7 +396,9 @@
 	.notes { display: flex; flex-direction: column; gap: var(--s-xs); align-items: flex-start; }
 	.note { display: flex; gap: var(--s-s); align-items: baseline; text-align: left; background: none; border: 0; padding: 0; color: var(--text-2); }
 	.tag { font-size: var(--fs-micro); font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); flex: none; }
-	.restline { display: inline-flex; align-items: center; gap: var(--s-xs); align-self: flex-start; min-height: 32px; padding: 0 var(--s-s); border-radius: var(--r-xs); border: 0; background: var(--card-strong); color: var(--accent); }
+	.sn { display: grid; place-items: center; width: 28px; flex: none; }
+	.srow { min-height: 44px; padding: var(--s-xs) 0; }
+	.srow.flash { animation: flash 600ms var(--ease-out); }
 	.table { margin: 0 calc(var(--s-xs) * -1); }
 	.tr { display: grid; align-items: center; gap: var(--s-xs); min-height: 48px; padding: 0 var(--s-xs); border-radius: var(--r-xs); }
 	.th { min-height: 28px; font-size: var(--fs-micro); font-weight: 800; letter-spacing: .02em; color: var(--text-3); text-align: center; }

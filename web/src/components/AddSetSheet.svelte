@@ -15,9 +15,9 @@
 	import Stepper from './Stepper.svelte'
 
 	/** Senza `onsave` registra una serie (nuova o `set`); con `onsave` è solo il foglio dei dettagli di una riga della tabella (dischi, storico): consegna i valori e basta. */
-	let { workout, ex, set = null, initial = null, onsave, onclose, onadded }: {
+	let { workout, ex, set = null, initial = null, onsave, onremove, onclose, onadded }: {
 		workout: Wk; ex: Ex; set?: SetItem | null; initial?: { kg: number; reps: number; warm: boolean; arm: boolean } | null
-		onsave?: (v: { kg: number; reps: number; warm: boolean; arm: boolean }) => void; onclose: () => void; onadded?: (r: { isPR: boolean; isWarmup: boolean; uuid?: string }) => void
+		onsave?: (v: { kg: number; reps: number; warm: boolean; arm: boolean }) => void; onremove?: () => void; onclose: () => void; onadded?: (r: { isPR: boolean; isWarmup: boolean; uuid?: string }) => void
 	} = $props()
 	const m = getModel()
 	// i pesi di questo macchinario seguono la sua unita' (kg o lb), se ne ha una
@@ -274,7 +274,8 @@
 			</button>
 		</div>
 
-		{#if set}<button class="btn danger block" onclick={remove}>{t('Elimina serie')}</button>{/if}
+		{#if set}<button class="btn danger block" onclick={remove}>{t('Elimina serie')}</button>
+		{:else if onremove}<button class="btn danger block" onclick={() => { onremove(); play('remove'); onclose() }}>{t('Elimina serie')}</button>{/if}
 	</div>
 </Sheet>
 

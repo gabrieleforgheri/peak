@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte'
 	import { setSetting } from '../lib/actions.ts'
+	import { entry } from '../lib/entry.svelte.ts'
 	import { t } from '../lib/i18n.ts'
 	import { play } from '../lib/sound.ts'
 	import { disablePush, enablePush, pushState, type PushState } from '../lib/push.ts'
@@ -50,6 +51,8 @@
 		<label class="row between"><span>{t('Schermo sempre acceso')}<br /><span class="small muted">{t('Durante l\'allenamento lo schermo non si spegne.')}</span></span>
 			<input class="toggle" type="checkbox" checked={s.keepAwake} onchange={(e) => setSetting('keepAwake', e.currentTarget.checked)} /></label>
 	{/if}
+	<div><div>{t('Come scrivi le serie')}</div><div class="small muted">{t('Il foglio con peso e ripetizioni, o la tabella da spuntare. Vale per questo dispositivo.')}</div></div>
+	<div class="seg"><button class:on={entry.mode === 'sheet'} onclick={() => entry.set('sheet')}>{t('Foglio')}</button><button class:on={entry.mode === 'table'} onclick={() => entry.set('table')}>{t('Tabella')}</button></div>
 	<label class="row between"><span>{t('RPE')}<br /><span class="small muted">{t('Una colonna per dire quanto era dura la serie, da 6 a 10.')}</span></span>
 		<input class="toggle" type="checkbox" checked={s.rpeEnabled} onchange={(e) => setSetting('rpeEnabled', e.currentTarget.checked)} /></label>
 	<div><div>{t('Precedente')}</div><div class="small muted">{t('Da dove viene il valore grigio della colonna «Precedente».')}</div></div>
