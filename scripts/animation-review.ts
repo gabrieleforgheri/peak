@@ -42,17 +42,19 @@ function score(e: Entry, c: Cand) {
   return { total: Math.round((0.6 * name + 0.2 * equip + 0.2 * muscle) * 100), name: Math.round(name * 100), equip, muscle }
 }
 
+// Le prime FIRST proposte; per chi ha risposto «Nessuna adatta» la pagina mostra le successive (fino a 24).
+const FIRST = 8
 const byFile = (c: Cand) => c.gif_url.replace(/^videos\//, '').replace(/\.gif$/, '')
 const data = catalog.map((e) => {
-  const top = dataset.map((c) => ({ c, s: score(e, c) })).sort((a, b) => b.s.total - a.s.total).slice(0, 8)
+  const top = dataset.map((c) => ({ c, s: score(e, c) })).sort((a, b) => b.s.total - a.s.total).slice(0, 24)
   const cur = current[e.id] ? dataset.find((c) => byFile(c) === current[e.id]) : undefined
-  const list = [...(cur ? [{ c: cur, s: score(e, cur) }] : []), ...top.filter((x) => x.c !== cur)].slice(0, 8)
+  const list = [...(cur ? [{ c: cur, s: score(e, cur) }] : []), ...top.filter((x) => x.c !== cur)].slice(0, 24)
   return {
     id: e.id, it: e.it, en: e.en, es: e.es, alias: e.alias ?? [], group: e.group, equipment: e.equipment, muscles: e.muscles, notes: e.notes ?? '',
     steps: howto[e.id]?.it ?? [], current: current[e.id] ?? null,
-    cands: list.map(({ c, s }) => ({
+    cands: list.map(({ c, s }, i) => ({
       file: byFile(c), name: c.name, equipment: c.equipment, target: c.target, secondary: c.secondary_muscles, category: c.category, part: c.body_part,
-      steps: c.instruction_steps.it ?? c.instruction_steps.en ?? [], score: s,
+      steps: i < FIRST ? (c.instruction_steps.it ?? c.instruction_steps.en ?? []) : [], score: s,
     })),
   }
 })
@@ -91,7 +93,7 @@ function render(){
   const rows=D.filter(e=>{
     if(q&&!(e.id+e.it+e.en+e.alias.join(' ')).toLowerCase().includes(q))return false
     const d=e.id in dec
-    return filter==='all'||(filter==='todo'&&!e.current&&!d)||(filter==='mapped'&&e.current)||(filter==='decided'&&d)
+    return filter==='all'||(filter==='todo'&&typeof dec[e.id]!=='string'&&(!e.current||dec[e.id]===null))||(filter==='mapped'&&e.current)||(filter==='decided'&&d)
   })
   document.getElementById('count').textContent=rows.length+' voci · '+Object.keys(dec).length+' decise · '+D.filter(e=>final(e)).length+' con animazione'
   document.getElementById('list').innerHTML=rows.map(e=>{
@@ -102,7 +104,7 @@ function render(){
       +(e.steps.length?'<details><summary>Come si fa (Peak)</summary><ol>'+e.steps.map(s=>'<li>'+esc(s)+'</li>').join('')+'</ol></details>':'')
       +'<p><button data-none="'+e.id+'" class="'+(e.id in dec&&dec[e.id]===null?'on':'')+'">Nessuna adatta</button>'
       +(e.id in dec?' <button data-undo="'+e.id+'">Annulla scelta</button>':'')+'</p></div>'
-      +'<div class="cands">'+e.cands.map(c=>{
+      +'<div class="cands">'+(e.id in dec&&dec[e.id]===null?'<div class="m" style="flex:0 0 110px">Altre proposte: le prime non andavano</div>':'')+(e.id in dec&&dec[e.id]===null?e.cands.slice(8):e.cands.slice(0,8)).map(c=>{
         const sel=f===c.file, s=c.score
         return '<div class="c'+(sel?' sel':'')+'"><img loading="lazy" src="'+RAW+c.file+'.gif" alt="">'
           +'<b>'+esc(c.name)+'</b><div class="sc"><span class="'+(s.total>=60?'hi':'')+'">'+s.total+'%</span> · nome '+s.name+'% · attrezzo '+(s.equip?'sì':'no')+' · muscolo '+(s.muscle===1?'sì':s.muscle?'secondario':'no')+'</div>'
