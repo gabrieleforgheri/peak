@@ -27,7 +27,8 @@ struct MeView: View {
     private func medals(_ s: HomeStats) -> [Medal] {
         Medals.list(MedalInput(
             sessions: s.finished, records: s.recordCount, streak: s.streak, volumeKg: s.totalVolume,
-            bestOneRm: s.bestOneRm, machines: s.machinesUsed, friends: social.friendCount
+            bestOneRm: s.bestOneRm, machines: s.machinesUsed, friends: social.friendCount,
+            sets: s.totalSets, heaviestKg: s.heaviestVolume
         ))
     }
 
@@ -200,8 +201,6 @@ struct MeView: View {
             VStack(spacing: Theme.Space.m) {
                 header
 
-                friendsButton
-
                 profileCard
 
                 if let s = insights.stats, hasTrainingData {
@@ -217,6 +216,8 @@ struct MeView: View {
                 section("Attività", trailing: "ultime 12 settimane") { MeActivityCard(digests: statistics.digests, generation: statistics.generation) }
 
                 pageButtons
+
+                friendsButton
 
                 if finished.isEmpty {
                     emptyHint

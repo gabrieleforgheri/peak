@@ -1,0 +1,493 @@
+{
+ "comment": "Medaglie: soglie e avanzamento. Stesso file letto da common/medals.test.ts e da scripts/check_records (Peak/Model/Medals.swift). I campi di input sono quelli di MedalInput; expect e' per id: livello (0-3), soglia del livello dopo (null a oro) e avanzamento 0-1 verso di essa.",
+ "cases": [
+  {
+   "name": "niente",
+   "input": {
+    "sessions": 0,
+    "records": 0,
+    "streak": 0,
+    "volumeKg": 0,
+    "bestOneRm": 0,
+    "machines": 0,
+    "friends": 0,
+    "sets": 0,
+    "heaviestKg": 0
+   },
+   "expect": {
+    "sessions": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0
+    },
+    "records": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0
+    },
+    "streak": {
+     "tier": 0,
+     "next": 4,
+     "progress": 0
+    },
+    "volume": {
+     "tier": 0,
+     "next": 10000,
+     "progress": 0
+    },
+    "strength": {
+     "tier": 0,
+     "next": 80,
+     "progress": 0
+    },
+    "variety": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0
+    },
+    "friends": {
+     "tier": 0,
+     "next": 3,
+     "progress": 0
+    },
+    "sets": {
+     "tier": 0,
+     "next": 100,
+     "progress": 0
+    },
+    "heaviest": {
+     "tier": 0,
+     "next": 5000,
+     "progress": 0
+    }
+   }
+  },
+  {
+   "name": "appena sotto il bronzo",
+   "input": {
+    "sessions": 9,
+    "records": 9,
+    "streak": 3,
+    "volumeKg": 9999,
+    "bestOneRm": 79,
+    "machines": 9,
+    "friends": 2,
+    "sets": 99,
+    "heaviestKg": 4999
+   },
+   "expect": {
+    "sessions": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0.9
+    },
+    "records": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0.9
+    },
+    "streak": {
+     "tier": 0,
+     "next": 4,
+     "progress": 0.75
+    },
+    "volume": {
+     "tier": 0,
+     "next": 10000,
+     "progress": 0.9999
+    },
+    "strength": {
+     "tier": 0,
+     "next": 80,
+     "progress": 0.9875
+    },
+    "variety": {
+     "tier": 0,
+     "next": 10,
+     "progress": 0.9
+    },
+    "friends": {
+     "tier": 0,
+     "next": 3,
+     "progress": 0.666667
+    },
+    "sets": {
+     "tier": 0,
+     "next": 100,
+     "progress": 0.99
+    },
+    "heaviest": {
+     "tier": 0,
+     "next": 5000,
+     "progress": 0.9998
+    }
+   }
+  },
+  {
+   "name": "sulle soglie del bronzo",
+   "input": {
+    "sessions": 10,
+    "records": 10,
+    "streak": 4,
+    "volumeKg": 10000,
+    "bestOneRm": 80,
+    "machines": 10,
+    "friends": 3,
+    "sets": 100,
+    "heaviestKg": 5000
+   },
+   "expect": {
+    "sessions": {
+     "tier": 1,
+     "next": 100,
+     "progress": 0
+    },
+    "records": {
+     "tier": 1,
+     "next": 100,
+     "progress": 0
+    },
+    "streak": {
+     "tier": 1,
+     "next": 12,
+     "progress": 0
+    },
+    "volume": {
+     "tier": 1,
+     "next": 100000,
+     "progress": 0
+    },
+    "strength": {
+     "tier": 1,
+     "next": 140,
+     "progress": 0
+    },
+    "variety": {
+     "tier": 1,
+     "next": 30,
+     "progress": 0
+    },
+    "friends": {
+     "tier": 1,
+     "next": 10,
+     "progress": 0
+    },
+    "sets": {
+     "tier": 1,
+     "next": 1000,
+     "progress": 0
+    },
+    "heaviest": {
+     "tier": 1,
+     "next": 10000,
+     "progress": 0
+    }
+   }
+  },
+  {
+   "name": "a meta fra bronzo e argento",
+   "input": {
+    "sessions": 55,
+    "records": 55,
+    "streak": 8,
+    "volumeKg": 55000,
+    "bestOneRm": 110,
+    "machines": 20,
+    "friends": 6,
+    "sets": 550,
+    "heaviestKg": 7500
+   },
+   "expect": {
+    "sessions": {
+     "tier": 1,
+     "next": 100,
+     "progress": 0.5
+    },
+    "records": {
+     "tier": 1,
+     "next": 100,
+     "progress": 0.5
+    },
+    "streak": {
+     "tier": 1,
+     "next": 12,
+     "progress": 0.5
+    },
+    "volume": {
+     "tier": 1,
+     "next": 100000,
+     "progress": 0.5
+    },
+    "strength": {
+     "tier": 1,
+     "next": 140,
+     "progress": 0.5
+    },
+    "variety": {
+     "tier": 1,
+     "next": 30,
+     "progress": 0.5
+    },
+    "friends": {
+     "tier": 1,
+     "next": 10,
+     "progress": 0.428571
+    },
+    "sets": {
+     "tier": 1,
+     "next": 1000,
+     "progress": 0.5
+    },
+    "heaviest": {
+     "tier": 1,
+     "next": 10000,
+     "progress": 0.5
+    }
+   }
+  },
+  {
+   "name": "sulle soglie dell'argento",
+   "input": {
+    "sessions": 100,
+    "records": 100,
+    "streak": 12,
+    "volumeKg": 100000,
+    "bestOneRm": 140,
+    "machines": 30,
+    "friends": 10,
+    "sets": 1000,
+    "heaviestKg": 10000
+   },
+   "expect": {
+    "sessions": {
+     "tier": 2,
+     "next": 365,
+     "progress": 0
+    },
+    "records": {
+     "tier": 2,
+     "next": 500,
+     "progress": 0
+    },
+    "streak": {
+     "tier": 2,
+     "next": 52,
+     "progress": 0
+    },
+    "volume": {
+     "tier": 2,
+     "next": 1000000,
+     "progress": 0
+    },
+    "strength": {
+     "tier": 2,
+     "next": 200,
+     "progress": 0
+    },
+    "variety": {
+     "tier": 2,
+     "next": 60,
+     "progress": 0
+    },
+    "friends": {
+     "tier": 2,
+     "next": 25,
+     "progress": 0
+    },
+    "sets": {
+     "tier": 2,
+     "next": 10000,
+     "progress": 0
+    },
+    "heaviest": {
+     "tier": 2,
+     "next": 20000,
+     "progress": 0
+    }
+   }
+  },
+  {
+   "name": "sulle soglie dell'oro",
+   "input": {
+    "sessions": 365,
+    "records": 500,
+    "streak": 52,
+    "volumeKg": 1000000,
+    "bestOneRm": 200,
+    "machines": 60,
+    "friends": 25,
+    "sets": 10000,
+    "heaviestKg": 20000
+   },
+   "expect": {
+    "sessions": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "records": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "streak": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "volume": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "strength": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "variety": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "friends": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "sets": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "heaviest": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    }
+   }
+  },
+  {
+   "name": "oltre l'oro",
+   "input": {
+    "sessions": 1000,
+    "records": 2000,
+    "streak": 200,
+    "volumeKg": 5000000,
+    "bestOneRm": 300,
+    "machines": 200,
+    "friends": 100,
+    "sets": 50000,
+    "heaviestKg": 60000
+   },
+   "expect": {
+    "sessions": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "records": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "streak": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "volume": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "strength": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "variety": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "friends": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "sets": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    },
+    "heaviest": {
+     "tier": 3,
+     "next": null,
+     "progress": 1
+    }
+   }
+  },
+  {
+   "name": "un profilo vero: 50 allenamenti, 16 settimane, 301 t",
+   "input": {
+    "sessions": 50,
+    "records": 266,
+    "streak": 16,
+    "volumeKg": 301100,
+    "bestOneRm": 125,
+    "machines": 24,
+    "friends": 7,
+    "sets": 640,
+    "heaviestKg": 7200
+   },
+   "expect": {
+    "sessions": {
+     "tier": 1,
+     "next": 100,
+     "progress": 0.444444
+    },
+    "records": {
+     "tier": 2,
+     "next": 500,
+     "progress": 0.415
+    },
+    "streak": {
+     "tier": 2,
+     "next": 52,
+     "progress": 0.1
+    },
+    "volume": {
+     "tier": 2,
+     "next": 1000000,
+     "progress": 0.223444
+    },
+    "strength": {
+     "tier": 1,
+     "next": 140,
+     "progress": 0.75
+    },
+    "variety": {
+     "tier": 1,
+     "next": 30,
+     "progress": 0.7
+    },
+    "friends": {
+     "tier": 1,
+     "next": 10,
+     "progress": 0.571429
+    },
+    "sets": {
+     "tier": 1,
+     "next": 1000,
+     "progress": 0.6
+    },
+    "heaviest": {
+     "tier": 1,
+     "next": 10000,
+     "progress": 0.44
+    }
+   }
+  }
+ ]
+}

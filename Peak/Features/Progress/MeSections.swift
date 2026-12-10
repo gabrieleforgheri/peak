@@ -14,6 +14,9 @@ struct HomeStats {
     let recordCount: Int
     let machinesUsed: Int
     let bestOneRm: Double
+    /// Serie di lavoro degli allenamenti conclusi, e il volume del più pesante (per le medaglie).
+    let totalSets: Int
+    let heaviestVolume: Double
     /// Serie di lavoro per giorno (inizio giornata → serie).
     let perDay: [Date: Int]
     let last98Days: Int
@@ -32,6 +35,9 @@ struct HomeStats {
         recordCount = exercises.reduce(0) { $0 + $1.twoArmRecords.count }
         let used = exercises.filter { !$0.twoArmRecords.isEmpty || !$0.setList.isEmpty }
         machinesUsed = used.count
+        let doneIds = Set(done.map(\.uuid))
+        totalSets = exercises.reduce(0) { $0 + $1.setList.filter { !$0.isWarmup && ($0.workout.map { doneIds.contains($0.uuid) } ?? false) }.count }
+        heaviestVolume = done.map(\.totalVolume).max() ?? 0
         var best = 0.0
         for e in used {
             for r in e.twoArmRecords { best = max(best, r.estimatedOneRepMax) }
@@ -224,7 +230,7 @@ private func easeOut(_ seconds: Double) -> Animation { .timingCurve(0.23, 1, 0.3
 /// Il valore di una medaglia come si legge: volume in tonnellate, forza nell'unità scelta, il resto intero.
 private func medalValue(_ kind: MedalID, _ v: Double, unit: WeightUnit) -> String {
     switch kind {
-    case .volume: return Fmt.volume(v, unit: unit)
+    case .volume, .heaviest: return Fmt.volume(v, unit: unit)
     case .strength: return Fmt.weight(v, unit: unit)
     default: return String(Int(v.rounded()))
     }

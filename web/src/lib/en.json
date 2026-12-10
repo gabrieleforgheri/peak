@@ -1476,5 +1476,8 @@
   "Sì, continuo": "Yes, I'm still going",
   "Apri l'allenamento": "Open the workout",
   "Hai un allenamento in corso.": "You have a workout in progress.",
-  "Allenamento in corso": "Workout in progress"
+  "Allenamento in corso": "Workout in progress",
+  "Sessione pesante": "Heaviest workout",
+  "Le serie di lavoro fatte: il riscaldamento non conta.": "Working sets done: warm-ups do not count.",
+  "Il peso totale sollevato nel tuo allenamento più pesante.": "The total weight lifted in your heaviest workout."
 }

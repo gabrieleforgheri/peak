@@ -11,9 +11,10 @@ export const MEDAL: Record<MedalId, { icon: string; title: string }> = {
 	sessions: { icon: 'dumbbell', title: t('Costanza') }, records: { icon: 'trophy', title: t('Cacciatore di record') },
 	streak: { icon: 'flame', title: t('In serie') }, volume: { icon: 'scale', title: t('Tonnellate') },
 	strength: { icon: 'bolt', title: t('Forza') }, variety: { icon: 'compass', title: t('Esploratore') }, friends: { icon: 'users', title: t('Squadra') },
+	sets: { icon: 'repeat', title: t('Serie') }, heaviest: { icon: 'mountain', title: t('Sessione pesante') },
 }
 export const TIERS = [t('da conquistare'), t('Bronzo'), t('Argento'), t('Oro')]
-export const fmtMedal = (id: MedalId, v: number): string => id === 'volume' ? V(v) : id === 'strength' ? W(v) : String(Math.round(v))
+export const fmtMedal = (id: MedalId, v: number): string => id === 'volume' || id === 'heaviest' ? V(v) : id === 'strength' ? W(v) : String(Math.round(v))
 /** Quanto del livello dopo hai fatto, da 0 a 1 (valore / soglia): è anche quello che si legge accanto, «12 / 25». Oro preso = 1. */
 export const medalFrac = (md: Medal): number => md.next === null ? 1 : Math.min(1, md.value / md.next)
 /** Prima le più vicine al livello dopo, poi quelle d'oro (a parità resta l'ordine di sempre). */
@@ -24,6 +25,7 @@ export const MEDAL_INFO: Record<MedalId, string> = {
 	streak: t('Settimane di seguito con almeno un allenamento.'), volume: t('Tutto il peso sollevato, sommato.'),
 	strength: t('Il tuo miglior 1RM stimato, su un macchinario.'), variety: t('Quanti macchinari diversi hai usato.'),
 	friends: t('Quanti amici hai collegato.'),
+	sets: t('Le serie di lavoro fatte: il riscaldamento non conta.'), heaviest: t('Il peso totale sollevato nel tuo allenamento più pesante.'),
 }
 
 /**
@@ -38,10 +40,12 @@ export function medalsAt(m: Model, friends: number, until?: { ms: number; inclus
 	let records = 0
 	let bestOneRm = 0
 	let machines = 0
+	let sets = 0
 	for (const e of m.exercises) {
 		const rs = e.records.filter((r) => cut(r.date))
 		const ss = e.sets.filter((s) => ids.has(s.workout) && !s.isWarmup && !s.singleArm)
 		records += rs.length
+		sets += e.sets.filter((s) => ids.has(s.workout) && !s.isWarmup).length
 		if (rs.length || e.sets.some((s) => ids.has(s.workout))) machines++
 		// il 1RM stimato esiste solo per peso x ripetizioni e zavorra x ripetizioni
 		if (!hasOneRm(e.measure)) continue
@@ -50,7 +54,7 @@ export function medalsAt(m: Model, friends: number, until?: { ms: number; inclus
 	}
 	return medals({
 		sessions: done.length, records, streak: weeklyStreak(stat, until?.ms), volumeKg: done.reduce((v, w) => v + w.volume, 0),
-		bestOneRm, machines, friends,
+		bestOneRm, machines, friends, sets, heaviestKg: done.reduce((v, w) => Math.max(v, w.volume), 0),
 	})
 }
 

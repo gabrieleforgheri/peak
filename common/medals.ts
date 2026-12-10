@@ -1,7 +1,8 @@
-// Le medaglie: sette traguardi, ognuno con tre livelli (bronzo, argento, oro). Si ricavano dai numeri che l'app ha già,
-// niente da salvare: se cancelli un allenamento, la medaglia si ricalcola.
+// Le medaglie: nove traguardi, ognuno con tre livelli (bronzo, argento, oro). Si ricavano dai numeri che l'app ha già,
+// niente da salvare: se cancelli un allenamento, la medaglia si ricalcola. Soglie alzate il 10 dicembre 2026 (erano troppo facili):
+// l'oro è per chi si allena da un anno. Fixture: fixtures/medals.json (gemella Swift: Peak/Model/Medals.swift).
 
-export type MedalId = 'sessions' | 'records' | 'streak' | 'volume' | 'strength' | 'variety' | 'friends'
+export type MedalId = 'sessions' | 'records' | 'streak' | 'volume' | 'strength' | 'variety' | 'friends' | 'sets' | 'heaviest'
 export interface MedalInput {
   /** Allenamenti conclusi. */
   sessions: number
@@ -16,6 +17,10 @@ export interface MedalInput {
   /** Macchinari con almeno una serie o un massimale. */
   machines: number
   friends: number
+  /** Serie di lavoro fatte (il riscaldamento non conta). */
+  sets: number
+  /** Il volume dell'allenamento più pesante, in kg. */
+  heaviestKg: number
 }
 export interface Medal {
   id: MedalId
@@ -30,13 +35,15 @@ export interface Medal {
 }
 
 const DEFS: { id: MedalId; key: keyof MedalInput; tiers: [number, number, number] }[] = [
-  { id: 'sessions', key: 'sessions', tiers: [5, 25, 100] },
-  { id: 'records', key: 'records', tiers: [1, 10, 50] },
-  { id: 'streak', key: 'streak', tiers: [2, 6, 12] },
-  { id: 'volume', key: 'volumeKg', tiers: [1_000, 25_000, 250_000] },
-  { id: 'strength', key: 'bestOneRm', tiers: [60, 100, 140] },
-  { id: 'variety', key: 'machines', tiers: [5, 12, 25] },
-  { id: 'friends', key: 'friends', tiers: [1, 3, 10] },
+  { id: 'sessions', key: 'sessions', tiers: [10, 100, 365] },
+  { id: 'records', key: 'records', tiers: [10, 100, 500] },
+  { id: 'streak', key: 'streak', tiers: [4, 12, 52] },
+  { id: 'volume', key: 'volumeKg', tiers: [10_000, 100_000, 1_000_000] },
+  { id: 'strength', key: 'bestOneRm', tiers: [80, 140, 200] },
+  { id: 'variety', key: 'machines', tiers: [10, 30, 60] },
+  { id: 'friends', key: 'friends', tiers: [3, 10, 25] },
+  { id: 'sets', key: 'sets', tiers: [100, 1_000, 10_000] },
+  { id: 'heaviest', key: 'heaviestKg', tiers: [5_000, 10_000, 20_000] },
 ]
 
 export function medals(input: MedalInput): Medal[] {

@@ -77,10 +77,6 @@
 		<button class="icon-btn" onclick={() => go('impostazioni')} aria-label={t('Impostazioni')}><Icon name="settings" /></button>
 	</header>
 
-	<div class="row friends span">
-		<button class="btn block grow" onclick={() => go('amici')}><Icon name="users" size={18} />{friendCount ? tn(friendCount, '1 amico', '{0} amici') : t('Aggiungi amici')}</button>
-	</div>
-
 	{#if profile < 100}
 		<button class="card profile span" onclick={() => go('me/profilo')}>
 			<div class="grow"><b>{t('Profilo completo al {0}%', profile)}</b><div class="small muted">{t('Sesso, anno di nascita, altezza e peso: restano privati.')}</div>
@@ -154,6 +150,10 @@
 		{#each BUTTONS as b (b.id)}
 			<button class="card nav" onclick={() => go(b.id)}><Icon name={b.icon} size={24} /><span class="grow ellipsis">{b.label()}</span></button>
 		{/each}
+	</div>
+
+	<div class="row friends span">
+		<button class="btn block grow" onclick={() => go('amici')}><Icon name="users" size={18} />{friendCount ? tn(friendCount, '1 amico', '{0} amici') : t('Aggiungi amici')}</button>
 	</div>
 
 	<div class="blk span">

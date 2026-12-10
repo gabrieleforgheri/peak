@@ -285,4 +285,24 @@ for c in load(argument(26, "common/fixtures/still-working.json"))["cases"] as! [
 }
 print(stillFailed == 0 ? "\n\(stillTotal) controlli di «stai ancora allenandoti?» passati." : "\n\(stillFailed) controlli di «stai ancora allenandoti?» falliti.")
 
-exit(stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
+// Medaglie: soglie, livello, prossima soglia e avanzamento (common/medals.ts, fixture condivisa).
+var medalTotal = 0, medalFailed = 0
+for c in load(argument(27, "common/fixtures/medals.json"))["cases"] as! [[String: Any]] {
+    let i = c["input"] as! [String: Any]
+    let input = MedalInput(sessions: Int(num(i["sessions"])!), records: Int(num(i["records"])!), streak: Int(num(i["streak"])!), volumeKg: num(i["volumeKg"])!,
+                           bestOneRm: num(i["bestOneRm"])!, machines: Int(num(i["machines"])!), friends: Int(num(i["friends"])!),
+                           sets: Int(num(i["sets"])!), heaviestKg: num(i["heaviestKg"])!)
+    let expect = c["expect"] as! [String: [String: Any]]
+    let list = Medals.list(input)
+    var ok = list.count == expect.count
+    for m in list {
+        guard let e = expect[m.kind.rawValue] else { ok = false; continue }
+        let next = e["next"] as? Double
+        if m.tier != Int(num(e["tier"])!) || m.next != next || abs(m.progress - num(e["progress"])!) > 1e-5 { ok = false; print("  \(m.kind.rawValue): livello \(m.tier) prossima \(String(describing: m.next)) avanzamento \(m.progress)") }
+    }
+    medalTotal += 1
+    if ok { print("  ok  medaglie: \(c["name"]!)") } else { medalFailed += 1; print("FAIL  medaglie: \(c["name"]!)") }
+}
+print(medalFailed == 0 ? "\n\(medalTotal) controlli delle medaglie passati." : "\n\(medalFailed) controlli delle medaglie falliti.")
+
+exit(medalFailed + stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
