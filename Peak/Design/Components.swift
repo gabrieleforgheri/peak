@@ -228,6 +228,8 @@ private struct StepperButton: View {
 struct PrimaryButtonStyle: ButtonStyle {
     var tint: Color
     var fullWidth: Bool = true
+    /// Più basso, per stare accanto a un campo di testo (con `fullWidth: false`).
+    var compact = false
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -235,9 +237,9 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(Theme.rounded(16, .bold))
             .foregroundStyle(Theme.bg)
-            .padding(.vertical, 15)
+            .padding(.vertical, compact ? Theme.Space.m : 15)
             .frame(maxWidth: fullWidth ? .infinity : nil)
-            .padding(.horizontal, fullWidth ? 0 : 22)
+            .padding(.horizontal, fullWidth ? 0 : compact ? Theme.Space.l : 22)
             .background(tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .opacity(!isEnabled ? 0.4 : configuration.isPressed ? 0.75 : 1)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -247,6 +249,8 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 struct SecondaryButtonStyle: ButtonStyle {
     var tint: Color = Theme.textPrimary
+    /// `false` = largo quanto il testo, con il suo margine ai lati (non va con `.frame(maxWidth: .infinity)` fuori).
+    var fullWidth = true
 
     @Environment(\.isEnabled) private var isEnabled
 
@@ -255,7 +259,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .font(Theme.rounded(15, .semibold))
             .foregroundStyle(tint)
             .padding(.vertical, 13)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: fullWidth ? .infinity : nil)
+            .padding(.horizontal, fullWidth ? 0 : Theme.Space.l)
             .background(Theme.cardStrong, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 16, style: .continuous)

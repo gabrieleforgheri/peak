@@ -196,7 +196,7 @@ struct CommentsList: View {
                     .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
                     .onChange(of: text) { _, v in if v.count > 500 { text = String(v.prefix(500)) } }
                 Button("Invia") { Task { await send() } }
-                    .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
+                    .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor, fullWidth: false, compact: true))
                     .fixedSize()
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
             }
@@ -413,7 +413,7 @@ struct FriendWorkoutView: View {
                         Label(d.likes.me ? "Non mi piace più" : "Mi piace", systemImage: d.likes.me ? "heart.fill" : "heart")
                             .foregroundStyle(d.likes.me ? settings.accentColor : Theme.textSecondary)
                     }
-                    .buttonStyle(SecondaryButtonStyle())
+                    .buttonStyle(SecondaryButtonStyle(fullWidth: false))
                     .fixedSize()
                     Spacer()
                     Text(verbatim: (d.likes.n == 1 ? "1 mi piace" : "\(d.likes.n) mi piace").tr).mutedCaption(Theme.Text.footnote)
