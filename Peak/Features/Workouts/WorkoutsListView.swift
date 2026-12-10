@@ -48,6 +48,11 @@ struct WorkoutsListView: View {
 
     private var activeWorkout: Workout? { workouts.first(where: \.isActive) }
 
+    private var hasReportNotice: Bool {
+        let n = Reports.notices(StatisticsStore.shared.digests, seen: Set(settings.seenReports), today: Statistics.dayKey(Date()))
+        return n.month != nil || n.year != nil
+    }
+
     var body: some View {
         let finishedWorkouts = workouts.filter { !$0.isActive }
         NavigationStack(path: $path) {
@@ -64,8 +69,11 @@ struct WorkoutsListView: View {
                     }
                 }
 
-                Section {
-                    ReportNoticeCards(openMonth: { reportMonth = $0 }, openYear: { reportYear = $0 }).plainListRow()
+                // senza avvisi la riga resterebbe vuota (44 pt più i margini) e aprirebbe un buco sotto la montagna
+                if hasReportNotice {
+                    Section {
+                        ReportNoticeCards(openMonth: { reportMonth = $0 }, openYear: { reportYear = $0 }).plainListRow()
+                    }
                 }
                 }
 
@@ -94,6 +102,7 @@ struct WorkoutsListView: View {
                 if !trainer {
 
                 Section {
+                    SectionHeader(title: "Schede").plainListRow().listRowInsets(EdgeInsets(top: Theme.Space.l, leading: 16, bottom: 0, trailing: 16))
                     if blocks.isEmpty {
                         Text("Un giorno è una lista di esercizi con serie e ripetizioni: lo scegli quando inizi e li trovi già pronti.")
                             .font(Theme.Text.footnote).foregroundStyle(Theme.textTertiary).plainListRow()
@@ -113,12 +122,12 @@ struct WorkoutsListView: View {
                                 .plainListRow()
                         }
                     }
-                } header: {
-                    SectionHeader(title: "Schede").textCase(nil)
                 }
                 }
             }
             .listStyle(.plain)
+            // le righe prendono l'altezza del loro contenuto: l'intestazione «Schede» non deve occupare 44 pt
+            .environment(\.defaultMinListRowHeight, 1)
             .screenBackground(settings.accentColor)
             .navigationTitle("Allenamenti")
             // niente titolo grande: in cima c'è già la montagna; il titolo resta per il tasto indietro
