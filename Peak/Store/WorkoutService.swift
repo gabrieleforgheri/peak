@@ -64,6 +64,14 @@ enum WorkoutService {
 
     // MARK: - Il giorno di partenza (6.8)
 
+    /// «Hai aggiunto 2 serie · 1 esercizio in più».
+    static func changeLine(_ c: Plan.Changes) -> String {
+        [c.extraSets == 1 ? "Hai aggiunto 1 serie" : c.extraSets > 0 ? "Hai aggiunto \(c.extraSets) serie" : "",
+         c.added == 1 ? "1 esercizio in più" : c.added > 0 ? "\(c.added) esercizi in più" : "",
+         c.removed == 1 ? "1 esercizio in meno" : c.removed > 0 ? "\(c.removed) esercizi in meno" : "",
+         c.moved ? "Ordine cambiato" : ""].filter { !$0.isEmpty }.map(\.tr).joined(separator: " · ")
+    }
+
     /// La scheda da cui è partito (se esiste ancora) e cosa è cambiato; nil se non è cambiato niente.
     static func templateChanges(_ workout: Workout, context: ModelContext) -> (template: WorkoutTemplate, changes: Plan.Changes)? {
         guard let id = workout.templateUUID,

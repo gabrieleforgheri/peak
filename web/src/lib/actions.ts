@@ -57,6 +57,15 @@ export function endWorkout(id: string) {
 	put('workout', id, { ...rest, endedAt: now(), ...(p.paused ? { paused: p.paused } : {}) })
 }
 
+/** «Termina»: chiude e salva subito; chi lo vede parte dal valore scelto in Impostazioni. Nome, foto e il resto si cambiano dopo, dal riepilogo. */
+export function finishWorkout(id: string) {
+	batch(() => {
+		endWorkout(id)
+		const d = docOf('workout', id)
+		if (d && !d.visibility && getModel().settings.defaultVisibility === 'friends') put('workout', id, { ...d, visibility: 'friends' as const })
+	})
+}
+
 /** «Ripeti» un allenamento concluso (4.3): uno nuovo, in corso, con gli stessi esercizi e gli obiettivi di quello che si è fatto. */
 export function repeatWorkout(wk: Wk): string {
 	const exById = getModel().exById

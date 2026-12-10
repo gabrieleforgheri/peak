@@ -4,7 +4,7 @@
 	import { hasWarmup } from '@common/domain.ts'
 	import type { Muscle } from '@common/muscle-info.ts'
 	import { nextRow, restFor, restStarts, rowOrder, rowType, tableRows, type OrderItem } from '@common/session.ts'
-	import { deleteSet, deleteWorkout, setExerciseUnit, itemsFromWorkout, patchWorkout, todayItems } from '../lib/actions.ts'
+	import { deleteSet, deleteWorkout, finishWorkout, setExerciseUnit, itemsFromWorkout, patchWorkout, todayItems } from '../lib/actions.ts'
 	import { addExercises, clearSuperset, recordsOfSet, removeExercise, reorderExercises, replaceExercise, setSuperset, ssColor, type Tick } from '../lib/live.ts'
 	import type { RecordKind } from '@common/live-records.ts'
 	import { dateTime, setLine, wkSeconds } from '../lib/fmt.ts'
@@ -122,9 +122,10 @@
 		if (!wk) return
 		const left = totals.all - totals.done
 		if (left > 0 && !confirm(tn(left, '1 serie non spuntata non verrà registrata. Terminare l\'allenamento?', '{0} serie non spuntate non verranno registrate. Terminare l\'allenamento?'))) return
-		// 7.1: l'allenamento si chiude nella pagina di salvataggio, con «Salva»
+		// «Termina» chiude e salva subito; nome, foto e il resto si cambiano nella schermata unica del riepilogo
 		stopRest()
-		go(`allenamento/${wk.uuid}/salva`)
+		finishWorkout(wk.uuid)
+		go(`allenamento/${wk.uuid}/riepilogo`, true)
 	}
 	function remove() {
 		if (!wk || !confirm(t('Eliminare questo allenamento e le sue serie?'))) return

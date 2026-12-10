@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte'
-	import { itemsFromWorkout } from '../lib/actions.ts'
+	import { itemsFromWorkout, saveWorkout, setSetting, templateChanges, updateTemplateFromWorkout } from '../lib/actions.ts'
 	import { liftComparison, weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
 	import { dayKey } from '@common/statistics.ts'
-	import { V, dateLong, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
+	import { V, dateLong, dateTime, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
 	import { MEDAL, TIERS, fmtMedal, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -17,6 +17,8 @@
 	import ShareImageSheet from '../components/ShareImageSheet.svelte'
 	import TemplateEditor from '../components/TemplateEditor.svelte'
 	import MuscleFigure from '../components/MuscleFigure.svelte'
+	import Sheet from '../components/Sheet.svelte'
+	import WorkoutPhotos from '../components/WorkoutPhotos.svelte'
 
 	let { id }: { id: string } = $props()
 	const m = $derived(getModel())
@@ -28,6 +30,40 @@
 	const muscles = $derived([...new Set(wk?.sets.flatMap((s) => (s.exercise ? (m.exById.get(s.exercise)?.figure.muscles ?? []) : [])) ?? [])])
 	let side = $state<'front' | 'back'>('front')
 	let sharing = $state<ShareCard | null>(null)
+
+	// ---- i dettagli: si salvano da soli, non c'è un tasto «Salva» (l'allenamento è già chiuso e salvato da «Termina») ----
+	let name = $state('')
+	let note = $state('')
+	let photos = $state<string[]>([])
+	let vis = $state<'me' | 'friends'>('me')
+	let asking = $state(false)
+	let keepTpl = $state(false)
+	let init = ''
+	$effect(() => {
+		if (!wk || init === wk.uuid) return
+		init = wk.uuid
+		name = wk.name
+		note = wk.note
+		photos = [...(wk.photos ?? [])]
+		vis = wk.visibility ?? 'me'
+		// la prima volta si chiede chi può vedere gli allenamenti; finché non si risponde vale «solo io»
+		asking = !!wk.endedMs && Date.now() - wk.endedMs < 600_000 && m.settings.defaultVisibility === ''
+	})
+	const persist = () => { if (wk) saveWorkout(wk.uuid, { name, note, photos, visibility: vis }) }
+	const setVis = (v: 'me' | 'friends') => { vis = v; persist() }
+	function answer(v: 'me' | 'friends') { setSetting('defaultVisibility', v); asking = false; setVis(v) }
+	// 6.8: cosa è cambiato rispetto al giorno da cui è partito; solo appena finito, mai aggiornato in silenzio
+	const tc = $derived(wk && wk.endedMs && Date.now() - wk.endedMs < 600_000 && !keepTpl ? templateChanges(wk) : null)
+	const changeLine = $derived.by(() => {
+		if (!tc) return ''
+		const c = tc.changes
+		return [
+			c.extraSets ? tn(c.extraSets, 'Hai aggiunto 1 serie', 'Hai aggiunto {0} serie') : '',
+			c.added ? tn(c.added, '1 esercizio in più', '{0} esercizi in più') : '',
+			c.removed ? tn(c.removed, '1 esercizio in meno', '{0} esercizi in meno') : '',
+			c.moved ? t('Ordine cambiato') : '',
+		].filter(Boolean).join(' · ')
+	})
 
 	// ---- le schede da scorrere (7.2) ----
 	const nth = $derived(m.workouts.filter((w) => !w.isActive && wk && w.dateMs <= wk.dateMs).length)
@@ -267,6 +303,28 @@
 			</div>
 			</div>
 		{/if}
+		<div class="sec-title">{t('Dettagli')}</div>
+		<div class="card stack">
+			<label class="field"><span>{t('Nome')}</span><input class="input" bind:value={name} maxlength="80" placeholder={dateTime(wk.dateMs)} onchange={persist} /></label>
+			<label class="field"><span>{t('Descrizione')}</span><textarea class="textarea" bind:value={note} maxlength="2000" placeholder={t('Com\'è andata?')} onchange={persist}></textarea></label>
+			<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Foto')}</span><WorkoutPhotos {photos} onchange={(p) => { photos = p; persist() }} /></div>
+			<div class="field"><span class="sec-title" style="margin:0 4px 6px">{t('Chi può vederlo')}</span>
+				<div class="seg tall" role="group" aria-label={t('Chi può vederlo')}>
+					<button class:on={vis === 'me'} aria-pressed={vis === 'me'} onclick={() => setVis('me')}>{t('Solo io')}</button>
+					<button class:on={vis === 'friends'} aria-pressed={vis === 'friends'} onclick={() => setVis('friends')}>{t('Amici')}</button>
+				</div>
+			</div>
+		</div>
+		{#if tc}
+			<div class="card stack" style="margin-top:var(--s-m)">
+				<b>{t('Aggiornare il giorno «{0}»?', tc.tpl.name)}</b>
+				<div class="small muted">{changeLine}</div>
+				<div class="seg tall" role="group" aria-label={t('Giorno di partenza')}>
+					<button onclick={() => (keepTpl = true)}>{t('Tieni l\'originale')}</button>
+					<button onclick={() => { updateTemplateFromWorkout(tc.tpl, wk); toast(t('Giorno aggiornato.')) }}>{t('Aggiorna')}</button>
+				</div>
+			</div>
+		{/if}
 		{#if exCount}<button class="btn block" style="margin-top:24px" onclick={() => (saving = true)}><Icon name="list" size={20} />{t('Salva come giorno')}</button>{/if}
 		<button class="btn primary block" style="margin-top:12px" onclick={() => go('allenamenti', true)}>{t('Fine')}</button>
 		{#if sharing}<ShareImageSheet card={sharing} filename="peak-riepilogo" onclose={() => (sharing = null)} />{/if}
@@ -274,7 +332,18 @@
 	{/if}
 </main>
 
+{#if asking}
+	<Sheet title={t('Chi può vedere i tuoi allenamenti?')} onclose={() => (asking = false)}>
+		<div class="stack">
+			<p class="small muted">{t('Lo chiediamo una volta. Il valore vale per quelli nuovi e lo cambi in ogni allenamento; quelli vecchi restano privati.')}</p>
+			<button class="btn block" onclick={() => answer('me')}><Icon name="user" size={18} />{t('Solo io')}</button>
+			<button class="btn primary block" onclick={() => answer('friends')}><Icon name="users" size={18} />{t('I miei amici')}</button>
+		</div>
+	</Sheet>
+{/if}
+
 <style>
+	.tall :global(button) { min-height: 44px; }
 	/* in testa: l'icona in un cerchio d'accento, sopra il titolo */
 	.hero { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 12px 0 22px; text-align: center; }
 	.hero h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; }

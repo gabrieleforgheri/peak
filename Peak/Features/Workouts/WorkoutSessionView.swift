@@ -19,7 +19,6 @@ struct WorkoutSessionView: View {
     @State private var replacing: Exercise?
     @State private var showingSaveTemplate = false
     /// La scheda da cui si è partiti, quando a fine allenamento la lista è diversa: si chiede se aggiornarla.
-    @State private var templateToUpdate: WorkoutTemplate?
     /// L'esercizio che stai facendo adesso: è quello mostrato sul Watch.
     @State private var currentExerciseID: PersistentIdentifier?
     @State private var showingPicker = false
@@ -36,8 +35,6 @@ struct WorkoutSessionView: View {
     @State private var showingSummary = false
     @State private var showingFinishConfirm = false
     /// La pagina di salvataggio (7.1); salvata, il riepilogo si apre quando lei si è chiusa.
-    @State private var saving = false
-    @State private var saved = false
     @State private var healthMessage: String?
     @State private var showingDeleteConfirm = false
     /// Già scritto in Salute (un secondo invio duplicherebbe l'allenamento) o in corso: lo sa `WorkoutFinisher`,
@@ -263,7 +260,7 @@ struct WorkoutSessionView: View {
                 done: done,
                 total: total,
                 muscles: workedMuscles(list, known),
-                onFinish: { drafts.flush(); if total > done { showingFinishConfirm = true } else { saving = true } },
+                onFinish: { drafts.flush(); if total > done { showingFinishConfirm = true } else { finishNow() } },
                 onSummary: { showingSummary = true },
                 onDuration: { drafts.flush(); editingTime = true }
             )
@@ -350,7 +347,7 @@ struct WorkoutSessionView: View {
             confirm: "Termina",
             cancel: "Continua ad allenarti",
             tint: settings.accentColor
-        ) { saving = true }
+        ) { finishNow() }
         .confirmSheet(
             isPresented: $showingDeleteConfirm,
             title: "Eliminare questo allenamento e le sue serie?",
@@ -490,25 +487,8 @@ struct WorkoutSessionView: View {
             Haptics.success()
             stopRest()
         }
-        .sheet(isPresented: $saving, onDismiss: { if saved { saved = false; showingSummary = true } }) {
-            SaveWorkoutView(workout: workout) { saved = true }
-        }
         .sheet(isPresented: $showingSummary) {
             WorkoutSummaryView(workout: workout) { dismiss() }
-        }
-        .alert(
-            "Aggiornare il giorno «\(templateToUpdate?.name ?? "")» con le modifiche di oggi?",
-            isPresented: Binding(get: { templateToUpdate != nil }, set: { if !$0 { templateToUpdate = nil } })
-        ) {
-            Button("Aggiorna") {
-                if let template = templateToUpdate { WorkoutService.update(template, from: workout, context: context) }
-                templateToUpdate = nil
-                presentSummary()
-            }
-            Button("No", role: .cancel) {
-                templateToUpdate = nil
-                presentSummary()
-            }
         }
         .alert(
             "App Salute",
@@ -800,17 +780,14 @@ struct WorkoutSessionView: View {
         }
     }
 
-    /// Dopo la chiusura dal Watch (dal telefono ci pensa la pagina di salvataggio): se la lista è cambiata si chiede di aggiornare il giorno, poi il riepilogo.
-    private func afterFinish() {
-        if let changed = WorkoutService.templateChanges(workout, context: context)?.template {
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(350))
-                templateToUpdate = changed
-            }
-        } else {
-            presentSummary()
-        }
+    /// «Termina»: chiude e salva subito (la visibilità parte dal valore delle Impostazioni), poi il riepilogo, dove si cambiano nome, foto e il resto.
+    private func finishNow() {
+        WorkoutFinisher.shared.finish(workout, context: context, settings: settings)
+        presentSummary()
     }
+
+    /// Dopo la chiusura dal Watch: il riepilogo (la domanda sul giorno di partenza sta lì dentro).
+    private func afterFinish() { presentSummary() }
 }
 
 // MARK: - Righe delle serie rimaste senza macchinario
