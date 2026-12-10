@@ -21,17 +21,18 @@ struct ExerciseHowToTab: View {
         }
     }
 
-    /// L'animazione dell'esercizio (© Gym visual: l'attribuzione resta sempre sotto).
+    /// L'animazione riempie il riquadro; l'attribuzione (© Gym visual) è una riga piccola in un angolo, sempre presente.
     private var animationCard: some View {
-        GlassCard {
-            VStack(spacing: Theme.Space.s) {
-                ExerciseAnimationView(catalogID: exercise.catalogID, animated: true, size: 180)
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.m, style: .continuous))
-                    .accessibilityLabel(exercise.displayName)
-                    .accessibilityHidden(false)
-                Text(verbatim: "© Gym visual — gymvisual.com").font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
-            }
-            .frame(maxWidth: .infinity)
+        GlassCard(padding: 0) {
+            ExerciseAnimationView(catalogID: exercise.catalogID, animated: true)
+                .background(Color.white)
+                .overlay(alignment: .bottomTrailing) {
+                    Text(verbatim: "© Gym visual").font(Theme.Text.micro).foregroundStyle(Color.black.opacity(0.35))
+                        .padding(.horizontal, Theme.Space.s).padding(.vertical, Theme.Space.xs)
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
+                .accessibilityLabel(exercise.displayName)
+                .accessibilityHidden(false)
         }
     }
 

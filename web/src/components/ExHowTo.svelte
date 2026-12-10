@@ -43,7 +43,7 @@
 	<div class="blk">
 		<div class="card anim">
 			<img src={animationUrl(ex.catalog)} alt={ex.name} onerror={() => (broken = true)} />
-			<span class="tiny faint">© Gym visual — gymvisual.com</span>
+			<span class="credit tiny">© Gym visual</span>
 		</div>
 	</div>
 {/if}
@@ -103,8 +103,10 @@
 </div>
 
 <style>
-	.anim { display: flex; flex-direction: column; align-items: center; gap: var(--s-s); margin-bottom: var(--s-m); }
-	.anim img { width: 11.25rem; height: 11.25rem; border-radius: var(--r); }
+	/* La GIF riempie il riquadro (ha lo sfondo bianco); l'attribuzione è una riga piccola in un angolo. */
+	.anim { position: relative; padding: 0; overflow: hidden; margin-bottom: var(--s-m); background: white; }
+	.anim img { display: block; width: 100%; aspect-ratio: 1; max-height: 26rem; object-fit: contain; margin: 0 auto; }
+	.credit { position: absolute; right: var(--s-s); bottom: var(--s-xs); color: black; opacity: 0.35; pointer-events: none; }
 	.fig { width: 9rem; }
 	.legend { gap: var(--s-s); }
 	.dot { width: var(--s-m); height: var(--s-m); border-radius: 50%; flex: none; }

@@ -7,8 +7,8 @@ struct ExerciseAnimationView: View {
     let catalogID: String
     /// `true` = la GIF che si muove; `false` = la miniatura ferma.
     var animated = false
-    /// Lato del riquadro.
-    var size: CGFloat
+    /// Lato del riquadro; senza, riempie la larghezza che gli danno (quadrato).
+    var size: CGFloat?
 
     @State private var image: UIImage?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -24,6 +24,7 @@ struct ExerciseAnimationView: View {
             }
         }
         .frame(width: size, height: size)
+        .aspectRatio(size == nil ? 1 : nil, contentMode: .fit)
         .clipped()
         .accessibilityHidden(true)
         .task(id: catalogID) {
