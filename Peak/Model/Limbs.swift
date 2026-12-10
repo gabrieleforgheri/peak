@@ -7,15 +7,14 @@ import Foundation
 enum Limbs: String, CaseIterable {
     case both, one, either
 
-    /// Voci del catalogo che si fanno spesso in tutti e due i modi: lo stesso macchinario, a due o a uno.
+    /// Macchinari a leva o a pila che si fanno spesso in tutti e due i modi: lo stesso macchinario, a due o a uno.
     private static let eitherIDs: Set<String> = [
-        "leg-extension", "seated-leg-curl", "lying-leg-curl", "standing-leg-curl", "leg-curl-cable",
+        "leg-extension", "seated-leg-curl", "lying-leg-curl", "standing-leg-curl",
         "leg-press-45", "leg-press-horizontal", "leg-press-vertical", "leg-press-plate-loaded",
-        "dumbbell-curl", "alternating-dumbbell-curl", "hammer-curl", "incline-dumbbell-curl", "preacher-curl-dumbbell",
-        "preacher-curl-machine", "curl-machine", "cable-curl", "dumbbell-row",
-        "lateral-raise", "cable-lateral-raise", "front-raise", "front-raise-cable", "rear-delt-fly-cable",
-        "triceps-kickback-dumbbell", "cable-kickback", "glute-kickback-cable", "overhead-triceps-extension-dumbbell"
+        "preacher-curl-machine", "curl-machine"
     ]
+    /// Sempre un arto, anche se il nome non lo dice (manubri e cavi: il peso è già quello di un manico, nessun selettore).
+    private static let oneIDs: Set<String> = ["dumbbell-row", "triceps-kickback-dumbbell", "cable-kickback", "glute-kickback-cable", "leg-curl-cable"]
     private static let oneName = try! NSRegularExpression(pattern: "single|one[- ]?(arm|leg)|unilateral|singol|un braccio|una gamba", options: .caseInsensitive)
     private static let handleGlyphs: Set<String> = [
         "dumbbell", "dumbbellBench", "inclineDumbbell", "cableStation", "cableCross", "cableRope", "cablePushdown", "kettlebell"
@@ -30,7 +29,7 @@ enum Limbs: String, CaseIterable {
     static func defaultLimbs(catalog: String, name: String, muscleGroup: String) -> Limbs {
         if muscleGroup == MuscleGroup.core.rawValue { return .both }
         if !catalog.isEmpty {
-            if catalog.contains("single") || catalog == "concentration-curl" || catalog == "meadows-row" { return .one }
+            if catalog.contains("single") || catalog == "concentration-curl" || catalog == "meadows-row" || oneIDs.contains(catalog) { return .one }
             return eitherIDs.contains(catalog) ? .either : .both
         }
         return matches(oneName, name) ? .one : .both

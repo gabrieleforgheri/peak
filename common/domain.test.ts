@@ -390,6 +390,12 @@ test('uno o due arti: di base dal catalogo, come nei dati veri', () => {
   assert.equal(defaultLimbs(ex('leg-extension', '', 'gambe')), 'either')
   assert.equal(lineArm('either', true), true)
   assert.equal(lineArm('either', false), false)
+  // manubri e cavi: niente selettore (il peso è già quello di un manico); il rematore e i kickback sono sempre a un arto
+  assert.equal(defaultLimbs(ex('dumbbell-row', '', 'schiena')), 'one')
+  assert.equal(defaultLimbs(ex('cable-kickback', '', 'braccia')), 'one')
+  assert.equal(defaultLimbs(ex('cable-curl', '', 'braccia')), 'both')
+  assert.equal(defaultLimbs(ex('dumbbell-curl', '', 'braccia')), 'both')
+  assert.equal(defaultLimbs(ex('lateral-raise', '', 'spalle')), 'both')
   assert.equal(defaultLimbs(ex('bench-press-barbell')), 'both')
   assert.equal(defaultLimbs(ex('crunch', '', 'core')), 'both')
   assert.equal(defaultLimbs(ex('', 'Curl a un braccio', 'braccia')), 'one')

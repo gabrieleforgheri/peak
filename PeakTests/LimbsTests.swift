@@ -19,6 +19,12 @@ final class LimbsTests: XCTestCase {
         XCTAssertEqual(limbs("leg-extension", "", "gambe"), .either)
         XCTAssertTrue(Limbs.lineArm(.either, true))
         XCTAssertFalse(Limbs.lineArm(.either, false))
+        // manubri e cavi: niente selettore; rematore e kickback sempre a un arto
+        XCTAssertEqual(limbs("dumbbell-row", "", "schiena"), .one)
+        XCTAssertEqual(limbs("cable-kickback", "", "braccia"), .one)
+        XCTAssertEqual(limbs("cable-curl", "", "braccia"), .both)
+        XCTAssertEqual(limbs("dumbbell-curl", "", "braccia"), .both)
+        XCTAssertEqual(limbs("lateral-raise", "", "spalle"), .both)
         XCTAssertEqual(limbs("bench-press-barbell"), .both)
         XCTAssertEqual(limbs("crunch", "", "core"), .both)
         XCTAssertEqual(limbs("", "Curl a un braccio", "braccia"), .one)

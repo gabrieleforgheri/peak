@@ -137,21 +137,20 @@ export function restAfter(baseSeconds: number, warmup: boolean, warmupPercent: n
 export type Limbs = 'both' | 'one' | 'either'
 export const LIMBS: readonly Limbs[] = ['both', 'one', 'either']
 
-/** Voci del catalogo che si fanno spesso in tutti e due i modi: lo stesso macchinario, a due o a uno. */
+/** Macchinari a leva o a pila che si fanno spesso in tutti e due i modi: lo stesso macchinario, a due o a uno. Manubri e cavi non ci sono: lì il selettore non ha senso. */
 const EITHER = new Set([
-  'leg-extension', 'seated-leg-curl', 'lying-leg-curl', 'standing-leg-curl', 'leg-curl-cable',
+  'leg-extension', 'seated-leg-curl', 'lying-leg-curl', 'standing-leg-curl',
   'leg-press-45', 'leg-press-horizontal', 'leg-press-vertical', 'leg-press-plate-loaded',
-  'dumbbell-curl', 'alternating-dumbbell-curl', 'hammer-curl', 'incline-dumbbell-curl', 'preacher-curl-dumbbell',
-  'preacher-curl-machine', 'curl-machine', 'cable-curl', 'dumbbell-row',
-  'lateral-raise', 'cable-lateral-raise', 'front-raise', 'front-raise-cable', 'rear-delt-fly-cable',
-  'triceps-kickback-dumbbell', 'cable-kickback', 'glute-kickback-cable', 'overhead-triceps-extension-dumbbell',
+  'preacher-curl-machine', 'curl-machine',
 ])
+/** Sempre un arto, anche se il nome non lo dice (manubri e cavi: il peso è già quello di un manico, nessun selettore). */
+const ONE = new Set(['dumbbell-row', 'triceps-kickback-dumbbell', 'cable-kickback', 'glute-kickback-cable', 'leg-curl-cable'])
 const ONE_NAME = /single|one[- ]?(arm|leg)|unilateral|singol|un braccio|una gamba/i
 
 /** Come si fa di base: dal catalogo, per i personalizzati dal nome. Core sempre insieme. */
 export function defaultLimbs(e: { catalog: string; name: string; muscleGroup: string }): Limbs {
   if (e.muscleGroup === 'core') return 'both'
-  if (e.catalog) return /single/.test(e.catalog) || e.catalog === 'concentration-curl' || e.catalog === 'meadows-row' ? 'one' : EITHER.has(e.catalog) ? 'either' : 'both'
+  if (e.catalog) return /single/.test(e.catalog) || e.catalog === 'concentration-curl' || e.catalog === 'meadows-row' || ONE.has(e.catalog) ? 'one' : EITHER.has(e.catalog) ? 'either' : 'both'
   return ONE_NAME.test(e.name) ? 'one' : 'both'
 }
 
