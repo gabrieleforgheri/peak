@@ -97,6 +97,7 @@ final class AppSettings {
         static let rpeEnabled = false
         static let previousFrom = "any"
         static let supersetScroll = true
+        static let entryMode = "sheet"
         // fase 2, 4 e 5 di HEVY.md
         static let weekStart = Statistics.WeekStart.mon
         static let sex = ""
@@ -180,6 +181,7 @@ final class AppSettings {
         static let coach = "settings.coach"
         static let excludedExercises = "settings.excludedExercises"
         static let seenReports = "settings.seenReports"
+        static let entryMode = "settings.entryMode"
     }
 
     private let defaults: UserDefaults
@@ -425,6 +427,12 @@ final class AppSettings {
         didSet { defaults.set(excludedExercises, forKey: Key.excludedExercises) }
     }
 
+    /// Come si scrivono le serie nell'allenamento: «sheet» (foglio con peso e ripetizioni) o «table» (tabella da spuntare).
+    /// Resta di questo iPhone: non è nel formato di sync.
+    var entryMode: String {
+        didSet { defaults.set(entryMode, forKey: Key.entryMode) }
+    }
+
     /// Gli avvisi di report del mese e dell'anno già visti (`Reports.noticeKey`). Resta di questo iPhone.
     var seenReports: [String] {
         didSet { defaults.set(seenReports, forKey: Key.seenReports) }
@@ -492,6 +500,7 @@ final class AppSettings {
         self.coach = defaults.data(forKey: Key.coach).flatMap { try? JSONDecoder().decode(Coach.Setting.self, from: $0) } ?? Defaults.coach
         self.excludedExercises = defaults.stringArray(forKey: Key.excludedExercises) ?? Defaults.excludedExercises
         self.seenReports = defaults.stringArray(forKey: Key.seenReports) ?? []
+        self.entryMode = defaults.string(forKey: Key.entryMode) == "table" ? "table" : Defaults.entryMode
         self.watchEnabled = defaults.object(forKey: Key.watchEnabled) as? Bool ?? true
         self.soundsEnabled = defaults.object(forKey: Key.soundsEnabled) as? Bool ?? true
         Lang.apply(language)

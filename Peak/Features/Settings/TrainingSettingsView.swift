@@ -163,6 +163,18 @@ struct TrainingSettingsView: View {
                     .foregroundStyle(Theme.textTertiary)
             }
 
+            VStack(alignment: .leading, spacing: Theme.Space.s) {
+                Text("Come scrivi le serie").font(Theme.Text.subhead)
+                Picker("Come scrivi le serie", selection: $settings.entryMode) {
+                    Text("Foglio").tag("sheet")
+                    Text("Tabella").tag("table")
+                }
+                .pickerStyle(.segmented)
+                Text("Il foglio con peso e ripetizioni, o la tabella da spuntare. Vale per questo dispositivo.")
+                    .font(Theme.Text.caption)
+                    .foregroundStyle(Theme.textTertiary)
+            }
+
             Toggle(isOn: $settings.supersetScroll) {
                 VStack(alignment: .leading, spacing: Theme.Space.xs) {
                     Text("Scorri nei superset").font(Theme.Text.subhead)

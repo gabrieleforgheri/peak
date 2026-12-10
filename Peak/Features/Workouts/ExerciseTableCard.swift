@@ -43,12 +43,13 @@ struct ExerciseTableCard: View {
     var onUnit: ((WeightUnit?) -> Void)?
 
     private enum Sheet: Identifiable {
-        case type(UUID), rpe(UUID), details(UUID), notes(SessionService.NoteLevel), rest, weightMode, muscles
+        case type(UUID), rpe(UUID), details(UUID), fill(UUID), notes(SessionService.NoteLevel), rest, weightMode, muscles
         var id: String {
             switch self {
             case .type(let i): return "type\(i)"
             case .rpe(let i): return "rpe\(i)"
             case .details(let i): return "details\(i)"
+            case .fill(let i): return "fill\(i)"
             case .notes(let l): return "notes\(l.rawValue)"
             case .rest: return "rest"
             case .weightMode: return "weight"
@@ -67,6 +68,9 @@ struct ExerciseTableCard: View {
     @State private var stopwatches: [UUID: Date] = [:]
     /// Si alza quando cambia un RPE tenuto da parte (non è nel modello).
     @State private var pendingTick = 0
+    /// «Scorso:» la pagina in vista e l'ultima scelta (vale per tutte le card, resta su questo iPhone).
+    @State private var pagerID: Int?
+    @AppStorage("peak.prevPage") private var prevPage = 0
 
     // MARK: - Letture
 
@@ -76,6 +80,9 @@ struct ExerciseTableCard: View {
     private var codec: SessionWeight { SessionWeight(exercise, settings: settings) }
     private var either: Bool { exercise.limbs == .either && exercise.muscleGroup.hasSides }
     private var rows: [SessionTable.Row] { SessionService.rows(workout, item, exercise) }
+    /// Foglio (peso e ripetizioni in un foglio, come prima) o tabella da spuntare: lo sceglie chi usa l'app, nelle impostazioni.
+    /// Solo per peso × ripetizioni: tempo, distanza, zavorra e assistenza restano in tabella.
+    private var sheetMode: Bool { settings.entryMode == "sheet" && measure == .weightReps }
 
     private var hint: SessionTable.Hint? { suggestion.map { SessionTable.Hint(weight: $0.weight, reps: $0.reps) } }
 
@@ -136,9 +143,15 @@ struct ExerciseTableCard: View {
         VStack(alignment: .leading, spacing: Theme.Space.m) {
             head
             notes
-            restLine
+            sideRow
+            if sheetMode { goal(rows) }
             if let suggestion, active { hintLine(suggestion) }
-            table(rows: rows, types: types, labels: labels, prev: prev)
+            if sheetMode {
+                prevPager
+                sheetRows(rows: rows, types: types, labels: labels, prev: prev)
+            } else {
+                table(rows: rows, types: types, labels: labels, prev: prev)
+            }
             addRow
         }
         .padding(Theme.Space.l)
@@ -151,7 +164,7 @@ struct ExerciseTableCard: View {
                     .accessibilityHidden(true)
             }
         }
-        .onChange(of: active && rows.contains { $0.set == nil }, initial: true) { _, has in if tourFirst { TourState.shared.hasRow = has } }
+        .onChange(of: active && !sheetMode && rows.contains { $0.set == nil }, initial: true) { _, has in if tourFirst { TourState.shared.hasRow = has } }
         .sheet(item: $sheet) { sheetView($0, rows: rows, types: types, labels: labels) }
         .task(id: "\(exercise.uuid)\(settings.previousFrom)\(unit.rawValue)") { loadReferences() }
         .onAppear {
@@ -209,6 +222,10 @@ struct ExerciseTableCard: View {
             Menu {
                 Button { onDetail() } label: { Label("Vedi macchinario", systemImage: "info.circle") }
                 if active {
+                    Button { sheet = .notes(.today) } label: { Label("Note", systemImage: "square.and.pencil") }
+                    if settings.restTimerEnabled {
+                        Button { sheet = .rest } label: { Label("Recupero", systemImage: "timer") }
+                    }
                     if let onWarmup, Warmup.has(exercise.measure) {
                         Button { onWarmup() } label: { Label("Aggiungi riscaldamento", systemImage: "flame") }
                     }
@@ -237,7 +254,7 @@ struct ExerciseTableCard: View {
     private var notes: some View {
         let texts = noteTexts
         let shown = SessionService.NoteLevel.allCases.filter { !(texts[$0] ?? "").isEmpty }
-        if !shown.isEmpty || active {
+        if !shown.isEmpty {
             VStack(alignment: .leading, spacing: Theme.Space.xs) {
                 ForEach(shown, id: \.self) { level in
                     Button { sheet = .notes(level) } label: {
@@ -251,19 +268,8 @@ struct ExerciseTableCard: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Nota \(NoteSheet.title(level)): \(texts[level] ?? "")")
                 }
-                if active {
-                    Button { sheet = .notes(.today) } label: {
-                        Text(shown.isEmpty ? "Aggiungi nota" : "Modifica note").font(Theme.Text.footnote).foregroundStyle(settings.accentColor)
-                            .frame(minHeight: 44, alignment: .leading)
-                    }
-                    .buttonStyle(.plain)
-                }
             }
         }
-    }
-
-    private var restSeconds: Int {
-        SessionTable.restFor(planRest: item.rest, restOff: exercise.restOff == true, exerciseRest: exercise.restSeconds, general: settings.restSeconds, isWarmup: false, warmupPercent: 0)
     }
 
     private var restChoice: SessionService.RestChoice {
@@ -272,22 +278,13 @@ struct ExerciseTableCard: View {
         return exercise.restSeconds > 0 ? .seconds(exercise.restSeconds) : .general
     }
 
-    private var restLine: some View {
-        HStack(spacing: Theme.Space.m) {
-            if active, settings.restTimerEnabled {
-                Button { sheet = .rest } label: {
-                    Label("Recupero: \(restSeconds > 0 ? SessionNumber.clock(restSeconds) : "spento")", systemImage: "timer")
-                        .font(Theme.Text.footnote.monospacedDigit())
-                        .foregroundStyle(Theme.textSecondary)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Recupero \(restSeconds > 0 ? SessionNumber.clock(restSeconds) : "spento"), cambia")
-            }
-            Spacer(minLength: 0)
-            if either, cols.contains(.weight) {
+    /// Il selettore «2 | 1» (solo in tabella: il foglio ha il suo). Il recupero e le note stanno nel menu dell'esercizio.
+    @ViewBuilder
+    private var sideRow: some View {
+        if !sheetMode, either, cols.contains(.weight) {
+            HStack {
                 SideSegment(singleArm: Binding(get: { arm }, set: { switchArm($0) }), group: exercise.muscleGroup)
+                Spacer(minLength: 0)
             }
         }
     }
@@ -298,6 +295,121 @@ struct ExerciseTableCard: View {
         return Label(s.up ? "Sali a \(w) · \(s.reps) rip" : "Resta a \(w) · punta a \(s.reps) rip", systemImage: s.up ? "arrow.up" : "equal")
             .font(Theme.Text.caption)
             .foregroundStyle(Theme.textPrimary)
+    }
+
+    // MARK: - Foglio
+
+    /// «1/4 serie · 8–10 rip · 60 kg», come `targetLine` sul web; ogni pezzo si traduce da solo.
+    @ViewBuilder
+    private func goal(_ rows: [SessionTable.Row]) -> some View {
+        let done = rows.filter { $0.set != nil && $0.set?.isWarmup == false }.count
+        let parts: [String] = [
+            item.sets > 0 ? "\(done)/\(item.sets) serie".tr : nil,
+            item.repsMax > 0 ? (item.repsMin == item.repsMax ? "\(item.repsMax) rip" : "\(item.repsMin)–\(item.repsMax) rip").tr : nil,
+            item.weight.map { Fmt.weight($0, unit: unit) },
+        ].compactMap { $0 }
+        if !parts.isEmpty {
+            Text(verbatim: parts.joined(separator: " · ")).font(Theme.Text.footnote.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    /// Gli ultimi 3 allenamenti con questo esercizio (escluso quello in corso), dal più recente, in riga da taccuino; il riscaldamento resta fuori.
+    private var prevDays: [(date: Date, line: String)] {
+        let relative = codec.mode == .relative
+        let others = exercise.setList.filter { !$0.isWarmup && $0.workout != nil && $0.workout?.uuid != workout.uuid }
+        let groups = Dictionary(grouping: others) { $0.workout?.uuid ?? workout.uuid }.values
+        let ordered = groups.sorted { ($0.first?.workout?.date ?? .distantPast) > ($1.first?.workout?.date ?? .distantPast) }
+        return ordered.prefix(3).compactMap { sets in
+            guard let date = sets.first?.workout?.date else { return nil }
+            let sorted = sets.sorted { $0.order != $1.order ? $0.order < $1.order : $0.createdAt < $1.createdAt }
+            let lines = sorted.map { (weight: relative ? max(0, $0.weight - exercise.barWeight) : $0.weight, reps: $0.reps, singleArm: $0.singleArm) }
+            return (date, Fmt.notebookLine(lines, unit: unit, group: exercise.muscleGroup))
+        }
+    }
+
+    /// «Scorso:» due pagine da scorrere, le serie della volta scorsa (le prime 3) e gli ultimi allenamenti; l'ultima pagina scelta resta.
+    @ViewBuilder
+    private var prevPager: some View {
+        let sets = Array(previous.filter { !$0.set.isWarmup }.prefix(3))
+        let days = prevDays
+        if sets.isEmpty && days.isEmpty {
+            Text("Nessun allenamento precedente").font(Theme.Text.footnote).foregroundStyle(Theme.textSecondary)
+        } else {
+            VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                Text("Scorso:").font(Theme.Text.micro).foregroundStyle(Theme.textTertiary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(alignment: .top, spacing: 0) {
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            ForEach(Array(sets.enumerated()), id: \.offset) { i, p in
+                                Text(verbatim: "\(i + 1).  \(prevText(p))").font(Theme.Text.footnote.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .containerRelativeFrame(.horizontal, alignment: .leading)
+                        .id(0)
+                        VStack(alignment: .leading, spacing: Theme.Space.xs) {
+                            ForEach(Array(days.enumerated()), id: \.offset) { _, d in
+                                Text(verbatim: "\(Fmt.shortDate(d.date))  \(d.line)").font(Theme.Text.footnote.monospacedDigit()).foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .containerRelativeFrame(.horizontal, alignment: .leading)
+                        .id(1)
+                    }
+                    .scrollTargetLayout()
+                }
+                .scrollPosition(id: $pagerID)
+                .scrollTargetBehavior(.viewAligned)
+                HStack(spacing: Theme.Space.xs) {
+                    ForEach(0..<2, id: \.self) { page in
+                        Circle().fill(Theme.textTertiary.opacity((pagerID ?? prevPage) == page ? 0.9 : 0.3)).frame(width: 5, height: 5)
+                    }
+                }
+                .accessibilityHidden(true)
+            }
+            .onAppear { pagerID = prevPage }
+            .onChange(of: pagerID) { _, v in if let v { prevPage = v } }
+        }
+    }
+
+    /// Quello che la riga dice: la serie fatta, o quello che prevede (scheda, poi volta scorsa); «–» se non c'è niente.
+    private func rowText(_ r: SessionTable.Row, _ type: PlanRowType, _ prev: PrevSession?) -> String {
+        let e = SessionTable.effectiveValues(measure, tickRow(r, type), prev: ref(prev), hint: hint)
+        let w = r.set?.weight ?? e.weight ?? 0
+        let reps = r.set?.reps ?? e.reps
+        if w <= 0 && reps <= 0 { return "–" }
+        // il peso senza ripetizioni (scheda a metà) si legge «60×–», non «60×0»
+        return "\(SessionNumber.format(codec.field(w)))×\(reps > 0 ? "\(reps)" : "–")"
+    }
+
+    private func sheetRows(rows: [SessionTable.Row], types: [PlanRowType], labels: [String], prev: [PrevSession?]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in
+                let text = rowText(r, types[i], prev[i])
+                Button {
+                    if r.set != nil { sheet = .details(r.id) } else if active { sheet = .fill(r.id) }
+                } label: {
+                    HStack(spacing: Theme.Space.m) {
+                        Group {
+                            if r.set.map({ liveRecords.contains($0.uuid) }) == true {
+                                Image(systemName: "medal.fill").font(Theme.Text.subhead).foregroundStyle(Theme.gold)
+                            } else {
+                                Text(labels[i]).font(Theme.Text.subhead.monospacedDigit()).foregroundStyle(SessionMarks.color(types[i]))
+                            }
+                        }
+                        .frame(width: Self.columns.number)
+                        Text(verbatim: text).font(Theme.Text.headline.monospacedDigit())
+                            .foregroundStyle(r.set == nil ? Theme.textTertiary : Theme.textPrimary)
+                        Spacer(minLength: 0)
+                        if let v = rpe(r) { Text(verbatim: "RPE \(SessionNumber.format(v))").font(Theme.Text.caption).foregroundStyle(Theme.textSecondary) }
+                        if r.set != nil { Image(systemName: "checkmark").font(Theme.Text.subhead).foregroundStyle(Theme.positive) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(r.set == nil && !active)
+                .accessibilityLabel("Serie \(labels[i]), \(text)")
+            }
+        }
     }
 
     // MARK: - Tabella
@@ -377,9 +489,7 @@ struct ExerciseTableCard: View {
     }
 
     private var addRow: some View {
-        Button {
-            if active { SessionService.addRow(workout, exercise, known: known); onChanged() } else { onAddSetSheet() }
-        } label: {
+        Button(action: add) {
             Label("Aggiungi serie", systemImage: "plus")
                 .font(Theme.Text.subhead)
                 .foregroundStyle(exercise.muscleGroup.tint)
@@ -392,14 +502,21 @@ struct ExerciseTableCard: View {
 
     // MARK: - Azioni
 
-    private func tick(_ r: SessionTable.Row) {
+    /// «Aggiungi serie»: nel foglio riempie la prossima riga prevista (scheda, volta scorsa o niente); finite quelle, o senza scheda, è una serie libera.
+    private func add() {
+        guard active else { onAddSetSheet(); return }
+        if !sheetMode { SessionService.addRow(workout, exercise, known: known); onChanged(); return }
+        if let next = rows.first(where: { $0.set == nil }) { sheet = .fill(next.id) } else { onAddSetSheet() }
+    }
+
+    private func tick(_ r: SessionTable.Row, id: UUID? = nil, index: Int? = nil) {
         // il numero appena scritto si registra prima della spunta
         drafts.flush()
         focus.wrappedValue = nil
         let types = rows.map(SessionTable.rowType)
         let prevRows = SessionTable.previousRows(previous, lines: rows.enumerated().map { i, x in (warmup: types[i] == .warmup, arm: x.set.map(\.singleArm) ?? (either && arm)) })
-        let at = rows.firstIndex { $0.id == r.id }
-        let result = SessionService.toggle(workout, exercise, row: r.id, arm: either && arm, prev: at.flatMap { ref(prevRows[$0]) }, hint: hint, known: known)
+        let at = index ?? rows.firstIndex { $0.id == r.id }
+        let result = SessionService.toggle(workout, exercise, row: id ?? r.id, arm: either && arm, prev: at.flatMap { ref(prevRows[$0]) }, hint: hint, known: known)
         switch result {
         case .ignored: break
         case .missing(let field, let id):
@@ -489,10 +606,32 @@ struct ExerciseTableCard: View {
             if let i = rows.firstIndex(where: { $0.id == id }) {
                 let r = rows[i]
                 let eff = SessionTable.effectiveValues(measure, tickRow(r, types[i]), prev: ref(nil), hint: hint)
-                AddSetSheet(exercise: exercise, mode: .values(weight: r.set?.weight ?? r.row?.weight ?? eff.weight ?? 0, reps: r.set?.reps ?? eff.reps, warmup: types[i] == .warmup, arm: either && arm)) { weight, reps, warm, _ in
+                AddSetSheet(exercise: exercise, mode: .values(weight: r.set?.weight ?? r.row?.weight ?? eff.weight ?? 0, reps: r.set?.reps ?? eff.reps, warmup: types[i] == .warmup, arm: either && arm), onSave: { weight, reps, warm, _ in
                     SessionService.edit(workout, exercise, row: id, [.weight(weight), .reps(reps), .type(warm ? .warmup : types[i] == .warmup ? .normal : types[i])], known: known)
                     onChanged()
-                }
+                }, onRemove: sheetMode ? { remove(r) } : nil)
+            }
+        case .fill(let id):
+            if let i = rows.firstIndex(where: { $0.id == id }), rows[i].set == nil {
+                let r = rows[i]
+                let prev = SessionTable.previousRows(previous, lines: rows.enumerated().map { j, x in
+                    (warmup: types[j] == .warmup, arm: x.set.map(\.singleArm) ?? (either && arm))
+                })
+                let eff = SessionTable.effectiveValues(measure, tickRow(r, types[i]), prev: ref(prev[i]), hint: hint)
+                let ownReps = r.row.map { $0.repsMin == $0.repsMax ? $0.repsMax : 0 } ?? 0
+                AddSetSheet(
+                    exercise: exercise,
+                    mode: .values(weight: r.row?.weight ?? eff.weight ?? 0, reps: ownReps > 0 ? ownReps : eff.reps, warmup: types[i] == .warmup, arm: either && arm),
+                    onSave: { weight, reps, warm, single in
+                        drafts.flush()
+                        arm = single
+                        // una riga «virtuale» prende il suo id vero alla prima modifica: scrivere e spuntare vanno con quello
+                        guard let rowID = SessionService.materialize(workout, exercise, row: r.id, known: known) else { return }
+                        SessionService.edit(workout, exercise, row: rowID, [.weight(weight), .reps(reps), .type(warm ? .warmup : types[i] == .warmup ? .normal : types[i])], known: known)
+                        tick(r, id: rowID, index: i)
+                    },
+                    onRemove: { remove(r) }
+                )
             }
         case .notes(let level):
             NoteSheet(name: exercise.displayName, level: level, texts: noteTexts, hasTemplate: hasTemplate) { l, text in

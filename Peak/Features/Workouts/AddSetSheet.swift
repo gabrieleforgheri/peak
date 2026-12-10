@@ -21,6 +21,8 @@ struct AddSetSheet: View {
     let mode: Mode
     /// Peso, ripetizioni, riscaldamento, un braccio (o una gamba).
     let onSave: (Double, Int, Bool, Bool) -> Void
+    /// Con questo, in alto a destra compare «Elimina» (la riga o la serie che il foglio sta riempiendo).
+    var onRemove: (() -> Void)?
 
     private var isEditing: Bool {
         switch mode {
@@ -363,6 +365,11 @@ struct AddSetSheet: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Annulla") { dismiss() }
                 }
+                if let onRemove {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Elimina", role: .destructive) { onRemove(); dismiss() }
+                    }
+                }
             }
             .onAppear(perform: prefill)
         }
@@ -381,22 +388,23 @@ struct AddSetSheet: View {
             return
         }
 
+        var lastSet: WorkoutSet?
+        var flags: (warm: Bool, arm: Bool)?
         if case let .values(w, r, warm, arm) = mode {
-            weight = w
-            reps = max(r, 1)
             isWarmup = warm
             singleArm = arm
-            return
+            if w > 0 { weight = w; reps = max(r, 1); return }
+            // una riga senza peso (scheda a metà): riparte dall'ultima serie fatta su questo esercizio, come una serie nuova
+            lastSet = exercise.setList.filter { !$0.isWarmup }.max { $0.createdAt < $1.createdAt }
+            flags = (warm, arm)
         }
-
-        var lastSet: WorkoutSet?
         if case let .add(previous) = mode { lastSet = previous }
 
         if let lastSet {
             weight = lastSet.weight
             reps = lastSet.reps
-            isWarmup = false
-            singleArm = lastSet.isOneLimbLine
+            isWarmup = flags?.warm ?? false
+            singleArm = flags?.arm ?? lastSet.isOneLimbLine
         } else if let best = exercise.recordsByDateDesc.first {
             weight = best.weight
             reps = max(best.reps, 5)
