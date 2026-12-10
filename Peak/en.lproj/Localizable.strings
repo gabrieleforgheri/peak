@@ -267,6 +267,7 @@
 "Elimina tutto lo storico" = "Delete all history";
 "Eliminare il macchinario?" = "Delete this machine?";
 "Eliminare questa scheda e i suoi giorni? Gli allenamenti già fatti restano." = "Delete this program and its plans? Workouts you already did stay.";
+"Nessuna serie registrata: un allenamento vuoto non si salva. Eliminarlo?" = "No sets recorded: an empty workout is not saved. Delete it?";
 "Eliminare questo allenamento e le sue serie?" = "Delete this workout and its sets?";
 "Eliminare questo giorno? Gli allenamenti già fatti restano." = "Delete this plan? Workouts you already did stay.";
 "Eliminare questo macchinario? I suoi massimali vanno persi; le serie restano negli allenamenti." = "Delete this machine? Its maxes are lost; the sets stay in the workouts.";

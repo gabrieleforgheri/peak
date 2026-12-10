@@ -222,6 +222,7 @@ final class WatchBridge: NSObject, WCSessionDelegate {
             selectionTick += 1
             show(exercise, in: workout)
         case WatchCommand.end:
+            guard !workout.setList.isEmpty else { return } // un allenamento vuoto non si chiude: resta in corso sul telefono
             // la stessa chiusura del tasto «Termina allenamento»; il riepilogo lo apre la sessione o la radice dell'app
             WorkoutFinisher.shared.finish(workout, context: context, settings: settings)
             AppNav.shared.pendingSummary = workout.uuid

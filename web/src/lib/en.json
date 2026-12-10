@@ -74,6 +74,7 @@
   "Elimina pesata": "Delete weigh-in",
   "Elimina scheda": "Delete program",
   "Elimina serie": "Delete set",
+  "Nessuna serie registrata: un allenamento vuoto non si salva. Eliminarlo?": "No sets recorded: an empty workout is not saved. Delete it?",
   "Eliminare questo allenamento e le sue serie?": "Delete this workout and its sets?",
   "Eliminare questo macchinario? I suoi massimali vanno persi; le serie restano negli allenamenti.": "Delete this machine? Its maxes are lost; the sets stay in the workouts.",
   "Dati non sufficienti per questo intervallo": "Not enough data for this range",
