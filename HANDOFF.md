@@ -1,3 +1,11 @@
+# Correzioni dalla produzione (10 dicembre 2026)
+
+- **Animazioni non visibili in produzione**: causa trovata, niente da correggere nel codice. Prod (verde) gira `main` a `1d134ef`, che non ha i 5 commit delle animazioni (solo su `feature/hevy`); le GIF (430 file) sono GIA' in `data/animations` di prod. Serve il rilascio: merge di `feature/hevy` in `main`, push, riavvio del container (smistatore), poi aggiornare la versione dalla pagina Versioni; sull'iPhone serve una build nuova. Nulla di questo e' stato fatto (serve l'OK).
+- **Report dell'anno**: sul web l'avviso si segnava come visto solo con la X; ora anche aprendolo (iPhone lo faceva gia'). Resta nelle Statistiche.
+- **Foglio o tabella** (`web/src/lib/entry.svelte.ts`, `AppSettings.entryMode`): per dispositivo, NON sincronizzato (nessun campo nuovo nel formato), predefinito il foglio. Foglio = righe da toccare + `AddSetSheet`, «Scorso» a due pagine (`PrevPager`, `prevPager` in Swift). Riga prevista dalla scheda: il foglio si apre coi suoi valori e la riempie (`materialize` prima di scrivere: l'id di una riga virtuale cambia); senza righe o finite: serie libera. Solo per peso x ripetizioni; le altre misure restano in tabella. Provato sul web (headless); iPhone solo typecheck.
+- **Note e Recupero** solo nei tre puntini dell'esercizio (web `tool`, iPhone menu); tolti la riga «Aggiungi nota» e «Recupero: m:ss».
+- **«Stai ancora allenandoti?»**: regola `common/still-working.ts` / `Peak/Model/StillWorking.swift` con fixture (3 ore dall'ultima serie, un «si'» rinvia di 3 ore). iPhone: notifica locale quando l'app va in secondo piano (solo se il permesso c'e' gia', lo chiede il recupero) e avviso all'apertura. Web: solo avviso all'apertura. Una notifica a pagina chiusa sul web richiede il Web Push con un secondo tipo di avviso (colonna nuova in `push_subs` e testo nel service worker): non fatto.
+
 # Spagnolo, in tre passaggi (9 dicembre 2026)
 
 Stima e simulazione: un telefono spagnolo oggi riceve l'interfaccia in inglese (`Lang.code(for:)` ricade sull'inglese) e la ricerca non trova i termini spagnoli. Si procede in quest'ordine, uno finito e controllato prima del successivo; revisione di un madrelingua prima del rilascio.
