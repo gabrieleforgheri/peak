@@ -20,7 +20,7 @@
 {#if notices.month}
 	<div class="card notice" role="region" aria-label={t('Report del mese')}>
 		<span class="ai"><Icon name="chart" size={22} /></span>
-		<button class="grow open" onclick={() => go(`me/statistiche/mese/${notices.month}`)}>
+		<button class="grow open" onclick={() => { dismiss(noticeKey('month', notices.month!)); go(`me/statistiche/mese/${notices.month}`) }}>
 			<b>{t('Il report di {0} è pronto', monthName)}</b>
 			<span class="small muted">{t('Allenamenti, record e muscoli del mese')}</span>
 		</button>
@@ -30,7 +30,7 @@
 {#if notices.year}
 	<div class="card notice" role="region" aria-label={t('Il tuo anno')}>
 		<span class="ai"><Icon name="trophy" size={22} /></span>
-		<button class="grow open" onclick={() => go(`me/statistiche/anno/${notices.year}`)}>
+		<button class="grow open" onclick={() => { dismiss(noticeKey('year', notices.year!)); go(`me/statistiche/anno/${notices.year}`) }}>
 			<b>{t('Il tuo {0} è pronto', String(notices.year))}</b>
 			<span class="small muted">{t('Sfoglia il riepilogo dell\'anno')}</span>
 		</button>

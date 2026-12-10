@@ -587,11 +587,11 @@ struct ReportNoticeCards: View {
         VStack(spacing: Theme.Space.s) {
             if let m = notices.month {
                 notice(symbol: "chart.bar.xaxis", title: "Il report di \(MonthText.name(m)) è pronto", detail: "Allenamenti, record e muscoli del mese",
-                       open: { openMonth(m) }, close: { settings.markReport(Reports.noticeKey(month: m)) })
+                       open: { settings.markReport(Reports.noticeKey(month: m)); openMonth(m) }, close: { settings.markReport(Reports.noticeKey(month: m)) })
             }
             if let y = notices.year {
                 notice(symbol: "trophy.fill", title: "Il tuo \(y) è pronto", detail: "Sfoglia il riepilogo dell'anno",
-                       open: { openYear(y) }, close: { settings.markReport(Reports.noticeKey(year: y)) })
+                       open: { settings.markReport(Reports.noticeKey(year: y)); openYear(y) }, close: { settings.markReport(Reports.noticeKey(year: y)) })
             }
         }
     }
