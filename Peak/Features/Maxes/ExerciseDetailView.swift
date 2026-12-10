@@ -23,7 +23,6 @@ struct ExerciseDetailView: View {
 
     @State private var showingNewRecord = false
     @State private var showingEditor = false
-    @State private var showingMuscleDetail = false
     @State private var tab: Tab = .summary
     /// Dove il macchinario si fa nei due modi: la linea a un arto è separata.
     @State private var oneLimb = false
@@ -118,9 +117,6 @@ struct ExerciseDetailView: View {
         }
         .sheet(isPresented: $showingEditor) {
             ExerciseEditorView(exercise: exercise) { dismiss() }
-        }
-        .sheet(isPresented: $showingMuscleDetail) {
-            MuscleDetailSheet(exercise: exercise)
         }
     }
 
@@ -245,12 +241,20 @@ struct ExerciseDetailView: View {
 
                     Spacer(minLength: 4)
 
-                    if !exercise.figureMuscles.isEmpty {
+                    let animated = ExerciseAnimations.shared.has(exercise.catalogID)
+                    if animated || !exercise.figureMuscles.isEmpty {
                         Button {
-                            showingMuscleDetail = true
+                            tab = .howTo
                         } label: {
                             VStack(spacing: 5) {
-                                ExerciseFigure(exercise: exercise, size: 68)
+                                if animated {
+                                    // La GIF (sfondo bianco) al posto della figura; «Muscoli» sotto apre «Come si fa».
+                                    ExerciseAnimationView(catalogID: exercise.catalogID, animated: true, size: 88)
+                                        .background(Color.white)
+                                        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.s, style: .continuous))
+                                } else {
+                                    ExerciseFigure(exercise: exercise, size: 68)
+                                }
 
                                 HStack(spacing: 3) {
                                     Text("Muscoli".tr)
@@ -265,7 +269,7 @@ struct ExerciseDetailView: View {
                             }
                         }
                         .buttonStyle(PressStyle())
-                        .accessibilityLabel("Mappa muscolare".tr)
+                        .accessibilityLabel("Come si fa".tr)
                     }
                 }
 

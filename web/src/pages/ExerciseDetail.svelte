@@ -13,15 +13,17 @@
 	import ExSummary from '../components/ExSummary.svelte'
 	import FigThumb from '../components/FigThumb.svelte'
 	import Icon from '../components/Icon.svelte'
-	import MuscleDetailSheet from '../components/MuscleDetailSheet.svelte'
+	import { animationUrl, hasAnimation, loadAnimations } from '../lib/animations.svelte.ts'
 	import { stagger } from '../lib/fx.ts'
 
 	let { id }: { id: string } = $props()
 	const m = $derived(getModel())
 	const ex = $derived(m.exById.get(id))
+	loadAnimations()
+	let gifBroken = $state(false)
+	const gif = $derived(!!ex?.catalog && !gifBroken && hasAnimation(ex.catalog))
 	let editing = $state(false)
 	let updating = $state(false)
-	let showingMuscleDetail = $state(false)
 
 	// le tre schede: Riepilogo (andamento, record, ripetizioni), Storico (un allenamento per card), Come si fa (passaggi, muscoli, note)
 	type Tab = 'riepilogo' | 'storico' | 'come'
@@ -85,13 +87,17 @@
 							{/if}
 						</div>
 		
-						{#if ex.figure.muscles.length}
+						{#if ex.figure.muscles.length || gif}
 							<button
 								class="muscle-btn"
-								onclick={() => (showingMuscleDetail = true)}
-								aria-label={t('Mappa muscolare')}
+								onclick={() => (tab = 'come')}
+								aria-label={t('Come si fa')}
 							>
-								<FigThumb muscles={ex.figure.muscles} view={ex.figure.view} group={ex.muscleGroup} size={68} />
+								{#if gif}
+									<img class="gif" src={animationUrl(ex.catalog)} alt="" onerror={() => (gifBroken = true)} />
+								{:else}
+									<FigThumb muscles={ex.figure.muscles} view={ex.figure.view} group={ex.muscleGroup} size={68} />
+								{/if}
 								<span class="muscle-sub-label" style="color:var(--{ex.muscleGroup})">
 									{t('Muscoli')} ↗
 								</span>
@@ -116,7 +122,6 @@
 
 {#if ex && editing}<ExerciseEditor id={ex.uuid} onclose={() => (editing = false)} ondeleted={() => back('macchinari')} />{/if}
 {#if ex && updating}<EditMaxSheet {ex} onclose={() => (updating = false)} />{/if}
-{#if ex && showingMuscleDetail}<MuscleDetailSheet {ex} onclose={() => (showingMuscleDetail = false)} />{/if}
 
 <style>
 	.card-content-wrap { position: relative; z-index: 1; }
@@ -133,6 +138,7 @@
 		transition: transform var(--dur-1) var(--ease-out);
 	}
 	.muscle-btn:active { transform: scale(0.96); }
+	.gif { width: 5.5rem; height: 5.5rem; object-fit: contain; border-radius: var(--r); background: white; }
 	.muscle-sub-label {
 		font-size: 11px;
 		font-weight: 700;
