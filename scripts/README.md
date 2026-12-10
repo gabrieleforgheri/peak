@@ -9,6 +9,8 @@ Distribuzione e dispositivo
 - `install_device.sh`: installa Peak con l'app Watch su iPhone e Apple Watch fisici.
 - `studio-page.sh [cartella yG]`: rifà schermate e clip della pagina yrb4g.com/studio/peak (vedi [studio-clips](../studio-clips/README.md)).
 
+- `animation-review.ts [exercises.json] [uscita.html]`: pagina locale (un file solo, fuori dal repo) per scegliere a occhio la GIF di ogni voce del catalogo, con punteggio di somiglianza e tutte le info; «Scarica decisioni» da' la nuova `common/animations.json`.
+
 Generatori (i file prodotti sono controllati da test in `common/`)
 - `gen-anatomy.ts`: scrive `common/anatomy.ts` e `Peak/Design/MuscleFigureShapes.swift`.
 - `gen-glyphs.ts`: scrive `Peak/Design/MachineGlyphShapes.swift` da `common/glyph.ts`.
