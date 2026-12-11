@@ -259,7 +259,7 @@
 			{#if trows.length}
 				<div class="list">
 					{#each trows as r, i (r.id)}
-						<button class="item srow" class:flash={!!r.set && r.set.uuid === fresh && medals[i]} disabled={!r.set && !active} onclick={() => (r.set ? (details = r.id) : (filling = r.id))}
+						<button class="item srow" class:gold={medals[i]} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} disabled={!r.set && !active} onclick={() => (r.set ? (details = r.id) : (filling = r.id))}
 							aria-label="{t('Serie')} {labels[i]}, {rowText(r, i)}">
 							<span class="no sn {types[i]}" class:medal={medals[i]}>{#if medals[i]}<Icon name="medal" size={20} />{:else}{labels[i]}{/if}</span>
 							<span class="grow num" class:faint={!r.set} style="font-weight:700">{rowText(r, i)}</span>
@@ -291,7 +291,7 @@
 					{@const p = prevOf[i] ?? null}
 					<div class="tr-wrap" role="presentation" data-tour={active && !r.set ? 'row' : undefined} use:swipe={{ enabled: active, remove: () => removeRow(wk.uuid, ex.uuid, r.id) }}>
 						<div class="reveal" aria-hidden="true"><Icon name="trash" size={20} /></div>
-						<div class="tr swipe-in" class:done={!!r.set} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
+						<div class="tr swipe-in" class:done={!!r.set} class:gold={medals[i]} class:flash={!!r.set && r.set.uuid === fresh && medals[i]} role="row" style:grid-template-columns={grid}>
 							<button class="no {ty}" class:medal={medals[i]} onclick={() => (typing = r.id)} aria-label={medals[i] ? `${t('Tipo di serie')}, ${t('record')}` : t('Tipo di serie')}>{#if medals[i]}<Icon name="medal" size={22} />{:else}{labels[i]}{/if}</button>
 							{#if p}
 								<button class="pv num" onclick={() => usePrev(r, p)} disabled={!active && !r.set} title={t('Usa il valore della volta scorsa')}>{prevText(p)}</button>
@@ -399,6 +399,9 @@
 	.sn { display: grid; place-items: center; width: 28px; flex: none; }
 	.srow { min-height: 44px; padding: var(--s-xs) 0; }
 	.srow.flash { animation: flash 600ms var(--ease-out); }
+	/* una serie che e' un record: riga in oro */
+	.srow.gold { background: color-mix(in srgb, var(--gold) 16%, transparent); border-radius: var(--r-xs); }
+	.srow.gold.flash { animation-name: flash-gold; }
 	.table { margin: 0 calc(var(--s-xs) * -1); }
 	.tr { display: grid; align-items: center; gap: var(--s-xs); min-height: 48px; padding: 0 var(--s-xs); border-radius: var(--r-xs); }
 	.th { min-height: 28px; font-size: var(--fs-micro); font-weight: 800; letter-spacing: .02em; color: var(--text-3); text-align: center; }
@@ -414,10 +417,14 @@
 	.tr-wrap:global([data-sw]) .swipe-in { background: var(--bg); }
 	.tr.done { background: color-mix(in srgb, var(--pos) 16%, transparent); }
 	.tr-wrap:global([data-sw]) .tr.done { background: color-mix(in srgb, var(--pos) 16%, var(--bg)); }
+	.tr.done.gold, .tr-wrap:global([data-sw]) .tr.done.gold { background: color-mix(in srgb, var(--gold) 18%, transparent); }
+	.tr-wrap:global([data-sw]) .tr.done.gold { background: color-mix(in srgb, var(--gold) 18%, var(--bg)); }
 	.tr.flash { animation: flash 600ms var(--ease-out); }
+	.tr.gold.flash { animation-name: flash-gold; }
 	@keyframes flash { 0% { background: color-mix(in srgb, var(--pos) 40%, var(--bg)); } }
+	@keyframes flash-gold { 0% { background: color-mix(in srgb, var(--gold) 50%, var(--bg)); } }
 	.no { height: 44px; border: 0; background: none; font-weight: 800; font-size: var(--fs-subhead); color: var(--text-2); padding: 0; }
-	.no.medal { color: var(--accent); display: grid; place-items: center; }
+	.no.medal { color: var(--gold); display: grid; place-items: center; }
 	.no.warmup { color: var(--set-warmup); }
 	.no.failure { color: var(--set-failure); }
 	.no.drop { color: var(--set-drop); }

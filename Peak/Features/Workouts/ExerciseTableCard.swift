@@ -403,6 +403,7 @@ struct ExerciseTableCard: View {
                         if r.set != nil { Image(systemName: "checkmark").font(Theme.Text.subhead).foregroundStyle(Theme.positive) }
                     }
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .background(r.set.map { liveRecords.contains($0.uuid) } == true ? Theme.gold.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

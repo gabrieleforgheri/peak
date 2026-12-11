@@ -146,9 +146,9 @@ struct SessionRowView: View {
             .accessibilityAddTraits(ticked ? .isSelected : [])
         }
         .padding(.vertical, Theme.Space.xs / 2)
-        .background(ticked ? Theme.positive.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
+        .background(ticked ? (medal ? Theme.gold.opacity(0.18) : Theme.positive.opacity(0.14)) : .clear, in: RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous))
         .keyframeAnimator(initialValue: 0.0, trigger: glow) { view, g in
-            view.overlay { RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous).fill(Theme.positive.opacity(0.32 * g)).allowsHitTesting(false) }
+            view.overlay { RoundedRectangle(cornerRadius: Theme.Radius.xs, style: .continuous).fill((medal ? Theme.gold : Theme.positive).opacity(0.32 * g)).allowsHitTesting(false) }
         } keyframes: { _ in
             KeyframeTrack { CubicKeyframe(1, duration: 0.15); CubicKeyframe(0, duration: 0.45) }
         }

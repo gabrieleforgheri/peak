@@ -163,7 +163,8 @@ enum RecordService {
             $0.uuid != set.uuid && $0.workout != nil && $0.singleArm == set.singleArm && !$0.isWarmup && !$0.excludedFromRecords
                 && ($0.createdAt < set.createdAt || ($0.createdAt == set.createdAt && $0.order < set.order))
         }
-        let manual = (exercise.records ?? []).filter { $0.singleArm == set.singleArm && $0.date <= set.createdAt }
+        // i record automatici («Da allenamento») nascono dalle serie, compresa questa: contano solo i massimali scritti a mano (come sul web, `!isAuto`)
+        let manual = (exercise.records ?? []).filter { !$0.isEstimated && $0.singleArm == set.singleArm && $0.date <= set.createdAt }
         return LiveRecords.records(exercise.measure, set.perf, prior: sets.map(\.perf) + manual.map(\.perf))
     }
 }

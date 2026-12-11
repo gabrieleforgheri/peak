@@ -1,3 +1,9 @@
+# Record, oro e Push 2 (11 dicembre 2026)
+
+- **iPhone: coriandoli, striscia e medaglia del record non partivano**: `RecordService.liveRecords` contava anche i record automatici («Da allenamento»), e quello della serie appena fatta nasce prima del controllo: la serie «batteva» sé stessa e non era mai un record. Ora conta solo i massimali scritti a mano (come il web, `!isAuto`). Non provato sul telefono (solo typecheck); il web l'ho provato in headless: canvas dei coriandoli e striscia partono.
+- **Serie record in oro**: la riga di una serie che batte un record e' dorata (web `ExerciseTable.svelte`, iPhone `SessionRow`/`ExerciseTableCard`), con medaglia e lampo in oro. Vale nella sessione in corso.
+- **Push 2 del 9 dicembre recuperato in produzione**: aveva 9 serie scritte nelle righe ma mai spuntate (tabella con «Aggiungi serie» che aggiungeva solo una riga grigia; «Termina» le ha scartate). Ricreate come serie con l'uuid della riga (`/api/sync`, orari stimati dentro la sessione); backup `pre-push2-recovery-20261211-005557.db` in `/root/peak-backups/` e `~/Backups/peak/`. Ora il foglio e' il predefinito: «Aggiungi serie» registra subito; la tabella da spuntare resta come scelta.
+
 # Correzioni dall'uso (10 dicembre 2026, sera)
 
 - **Uno o due arti**: il selettore «2 | 1» resta solo sui macchinari (leg extension/curl/press, curl machine); manubri e cavi non lo hanno piu' (il peso e' gia' quello di un manico). `dumbbell-row`, i tre kickback e `leg-curl-cable` sono «sempre un arto». Regola in `common/domain.ts` e `Limbs.swift`; dati vecchi: le serie con `singleArm` su quegli esercizi ora finiscono sulla linea unica (nessun dato toccato). Hevy: non ho potuto verificare come tratta i singoli arti (ricordo: nessun selettore, voci separate nel catalogo). Restano «both» ma a una gamba per natura: affondi, step up, squat bulgaro, pistol (decisione dell'utente: solo i casi evidenti).
