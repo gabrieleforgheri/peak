@@ -22,6 +22,7 @@ Mostra l'esito dei comandi, non «è tutto verde».
 - Ogni nuovo entitlement o chiave di privacy va anche in `docs/apps.json` (`appPermissions`).
 - `web/package.json` e `MARKETING_VERSION` di `project.yml` hanno la stessa versione (lo controlla `check_rules`).
 - Rilascio: prima il server (con `common/` e `web/dist`), poi i client.
+- yrb4g.com/studio/peak mostra i commit di `main` (diario di sviluppo) e le release: i titoli dei commit sono pubblici, scrivili per chi legge. Le note delle release sono i commit dal tag precedente (`altstore-release.yml`); ogni push su `main` aggiorna il sito (`yrb4g-refresh.yml`).
 - I file generati non si toccano (li blocca `.claude/hooks/guard-generated.sh`, attivo se registrato in `.claude/settings.json`): `common/anatomy.ts`, `Peak/Design/MuscleFigureShapes.swift`, `Peak/Design/MachineGlyphShapes.swift`, `studio-clips/schermata-*.html`, `web/dist/`.
 
 ## Interfaccia e design (dettagli: `.claude/rules/design.md`)

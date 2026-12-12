@@ -12,7 +12,10 @@ jobs:
   release:
     runs-on: macos-26
     steps:
+      # Tutta la storia: le note della release sono i commit dal tag precedente.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Serve l'SDK di iOS 26 o successivo: con uno più vecchio sparisce Liquid Glass.
       - name: Select latest Xcode
@@ -34,11 +37,22 @@ jobs:
           echo "size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "date=$DATE" >> "$GITHUB_OUTPUT"
 
+      # Le note sono i titoli dei commit dal tag precedente, senza quelli che
+      # non sono novità (web/dist rigenerato, i commit del bot, i merge).
+      # --generate-notes dava solo «Full Changelog»: si lavora senza PR.
+      # yrb4g.com/studio/peak le mostra come versioni.
+      - name: Release notes
+        run: |
+          PREV=$(git describe --tags --abbrev=0 --match 'v*' "${GITHUB_REF_NAME}^" 2>/dev/null || true)
+          git log --no-merges --format='- %s' "${PREV:+$PREV..}${GITHUB_REF_NAME}" \
+            | grep -v -E 'web/dist|Update AltStore source' > notes.md || true
+          [ -s notes.md ] || echo "Aggiornamento." > notes.md
+
       - name: Create GitHub release
         run: |
           gh release create "${{ github.ref_name }}" build/Peak.ipa \
             --title "Peak ${{ steps.meta.outputs.version }}" \
-            --generate-notes
+            --notes-file notes.md
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -71,3 +85,9 @@ jobs:
           git add docs/apps.json
           git commit -m "Update AltStore source to ${{ github.ref_name }}" || exit 0
           git push origin HEAD:main
+
+      # Il sito mostra subito la release nuova (altrimenti entro un'ora).
+      # Un push fatto col GITHUB_TOKEN non fa partire yrb4g-refresh.yml.
+      - name: Refresh yrb4g.com
+        run: |
+          curl -fsS --retry 4 --retry-delay 75 --retry-all-errors -X POST "https://yrb4g.com/api/github/refresh?repo=${{ github.repository }}" || echo "yrb4g.com not refreshed: it catches up within the hour"

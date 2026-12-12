@@ -1,0 +1,20 @@
+name: yrb4g.com refresh
+
+# yrb4g.com/studio/peak mostra il diario di sviluppo (i commit di main) e le
+# release, letti da GitHub con un'ora di cache. Questo lo aggiorna subito a
+# ogni push. Il sito accetta un refresh ogni 5 minuti per tutti: con push
+# ravvicinati risponde 429 e curl riprova. Se non riesce, il sito si
+# aggiorna da solo entro un'ora: il job non fallisce per questo.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - run: |
+          curl -fsS --retry 4 --retry-delay 75 --retry-all-errors -X POST "https://yrb4g.com/api/github/refresh?repo=${{ github.repository }}" || echo "yrb4g.com not refreshed: it catches up within the hour"
