@@ -70,7 +70,7 @@ INSERT OR IGNORE INTO rev_counter (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM
 export const SESSION_USER_SQL = 'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
 export const DEVICE_USER_SQL = 'SELECT u.*, d.id AS device_id, d.used_at AS used_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?'
 
-export interface User { id: number; sub: string; email: string; username: string; name: string }
+export interface User { id: number; sub: string; email: string; username: string; name: string; consent_at?: number | null }
 /** Who is shown to others: the yG username, never the email. */
 export interface Person { id: number; username: string; name: string }
 export type FriendState = 'none' | 'friends' | 'sent' | 'received'
@@ -106,6 +106,11 @@ export function openStore(dataDir: string) {
   // At every opening the counter is brought at least to the highest rev of the documents: an earlier version (rev in memory) may have
   // written more while the database was here; without this, moving forward again would reuse revs already given. Once per opening.
   db.exec('UPDATE rev_counter SET rev = MAX(rev, (SELECT COALESCE(MAX(rev), 0) FROM docs)) WHERE id = 1')
+  // when the person agreed to the processing of their health data (auth.ts), and to which text: GDPR art. 7.1 wants it demonstrable
+  if (!(db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).some((c) => c.name === 'consent_at')) {
+    db.exec('ALTER TABLE users ADD COLUMN consent_at INTEGER')
+    db.exec('ALTER TABLE users ADD COLUMN consent_version TEXT')
+  }
   const version = () => Number((db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version)
   if (version() < 1) db.exec('PRAGMA user_version = 1')
 
@@ -163,8 +168,6 @@ export function openStore(dataDir: string) {
     delWorkoutSocialC: db.prepare('DELETE FROM comments WHERE owner = ? AND workout = ?'),
     delPairLikes: db.prepare('DELETE FROM likes WHERE (owner = ?1 AND user_id = ?2) OR (owner = ?2 AND user_id = ?1)'),
     delPairComments: db.prepare('DELETE FROM comments WHERE (owner = ?1 AND user_id = ?2) OR (owner = ?2 AND user_id = ?1)'),
-    delUserLikes: db.prepare('DELETE FROM likes WHERE owner = ?1 OR user_id = ?1'),
-    delUserComments: db.prepare('DELETE FROM comments WHERE owner = ?1 OR user_id = ?1'),
     newLikes: db.prepare('SELECT l.workout, l.user_id, l.created_at, u.username, u.name FROM likes l JOIN users u ON u.id = l.user_id WHERE l.owner = ? AND l.created_at > ? AND l.user_id != ?1'),
     newComments: db.prepare('SELECT c.workout, c.user_id, c.created_at, u.username, u.name FROM comments c JOIN users u ON u.id = c.user_id WHERE c.owner = ? AND c.created_at > ? AND c.user_id != ?1'),
     getSeen: db.prepare('SELECT seen_at FROM notif_seen WHERE user_id = ?'),
@@ -271,6 +274,15 @@ export function openStore(dataDir: string) {
       const id = Number(q.insertUser.run(sub, email, username, name, now).lastInsertRowid)
       return { id, sub, email, username, name }
     },
+    setConsent: (userId: number, version: string, now = Date.now()) => void db.prepare('UPDATE users SET consent_at = ?, consent_version = ? WHERE id = ?').run(now, version, userId),
+    /** The person and everything they have: account deleted on yrb4g.com, or consent withdrawn. Likes, comments, shares and `notif_seen` cascade. */
+    deleteUser(id: number) {
+      tx(() => {
+        for (const table of ['docs', 'photos', 'push_subs', 'sessions', 'devices', 'invites']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(id)
+        db.prepare('DELETE FROM friends WHERE a = ?1 OR b = ?1').run(id)
+        db.prepare('DELETE FROM users WHERE id = ?').run(id)
+      })
+    },
     createSession(userId: number, days: number, now = Date.now()): string {
       q.delExpired.run(now)
       const token = newToken()
@@ -290,7 +302,7 @@ export function openStore(dataDir: string) {
       const r = q.deviceUser.get(hash(token)) as unknown as (User & { device_id: number; used_at: number | null }) | undefined
       if (!r) return undefined
       if (!r.used_at || now - r.used_at > 60_000) q.touchDevice.run(now, r.device_id)
-      return { user: { id: r.id, sub: r.sub, email: r.email, username: r.username, name: r.name }, deviceId: r.device_id }
+      return { user: { id: r.id, sub: r.sub, email: r.email, username: r.username, name: r.name, consent_at: r.consent_at }, deviceId: r.device_id }
     },
     listDevices: (userId: number) => q.listDevices.all(userId) as unknown as Device[],
     deleteDevice: (userId: number, id: number) => Number(q.delDevice.run(id, userId).changes) > 0,
@@ -563,8 +575,6 @@ export function openStore(dataDir: string) {
       type Ev = { workout: string; user_id: number; created_at: number; username: string; name: string }
       return { likes: q.newLikes.all(owner, since) as Ev[], comments: q.newComments.all(owner, since) as Ev[] }
     },
-    /** Removes everything social of a user (likes and comments made and received, shared links): for deleting the account. */
-    purgeSocial(user: number) { tx(() => { q.delUserLikes.run(user); q.delUserComments.run(user); db.prepare('DELETE FROM notif_seen WHERE user_id = ?').run(user); db.prepare('DELETE FROM shares WHERE user_id = ?').run(user) }) },
 
     // ---- shares with a link (phase 9.7) ----
     /**

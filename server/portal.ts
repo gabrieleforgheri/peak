@@ -40,6 +40,12 @@ export function createPortal(store: Store, token: string | undefined) {
     const user = store.findUser(url.searchParams.get('sub') ?? '', url.searchParams.get('email') ?? '')
     if (!user) throw new HttpError(404, 'unknown user')
 
+    // the person deleted their account on yrb4g.com: `deploy/bin/accounts.py` of the yG repo calls this, after the 14 days
+    if (path === '/portal/user' && method === 'DELETE') {
+      store.deleteUser(user.id)
+      sendJson(res, 200, { ok: true })
+      return
+    }
     if (path === '/portal/summary' && method === 'GET') {
       sendJson(res, 200, { ...summarize(store.live(user.id)), devices: store.listDevices(user.id), name: user.name || user.username })
       return

@@ -535,11 +535,8 @@ test('database esistente: si apre senza perdere nulla, le iscrizioni push vecchi
     // account cancellato: mi piace e commenti fatti e ricevuti vanno via (e con la riga dell'utente, a cascata)
     const s2 = openStore(d)
     s2.addLike(1, U(1), 2); s2.addLike(2, U(2), 1); s2.addComment(1, U(1), 2, 'x'); s2.addComment(2, U(2), 1, 'y')
-    s2.purgeSocial(2)
+    s2.deleteUser(2)
     assert.deepEqual(['likes', 'comments'].map((t) => (s2.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n), [0, 0])
-    s2.addLike(1, U(1), 2); s2.addComment(2, U(2), 1, 'y')
-    s2.db.prepare('DELETE FROM users WHERE id = 2').run()
-    assert.deepEqual(['likes', 'comments'].map((t) => (s2.db.prepare(`SELECT COUNT(*) AS n FROM ${t}`).get() as { n: number }).n), [0, 0], 'a cascata')
     s2.close()
   } finally { rmSync(d, { recursive: true, force: true }) }
 })
@@ -646,7 +643,7 @@ test('condivisione: revoca, link sbagliati e schede cancellate sono la stessa 40
   for (let n = 1; n < 30; n++) assert.ok(app.store.createShare(w.o.user.id, 'template', U(81), 30))
   assert.equal((await call('/api/shares', w.o.h, { body: { kind: 'template', uuid: U(81) } })).status, 409)
   // l'account cancellato porta via anche i link
-  app.store.purgeSocial(w.o.user.id)
+  app.store.deleteUser(w.o.user.id)
   assert.equal((await call(`/api/c/${tpl.token}`, {})).status, 404)
 })
 

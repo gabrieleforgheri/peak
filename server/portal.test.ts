@@ -108,3 +108,29 @@ test('portale: senza YG_PORTAL_TOKEN (o corto) non esiste', () => {
   assert.equal(a.portal, null); assert.equal(b.portal, null)
   a.store.close(); b.store.close(); rmSync(dir2, { recursive: true })
 })
+
+test('DELETE /portal/user: nothing of the person is left in any table, the others keep everything', async () => {
+  const gone = seed('gone', 'gone@x.it'), stays = seed('stays', 'stays@x.it')
+  const { db } = app.store
+  app.store.createSession(gone.id, 1); app.store.createDevice(gone.id, 'iPhone')
+  app.store.requestFriend(gone.id, stays.id)
+  db.prepare("INSERT INTO photos (user_id, sha, data, created_at) VALUES (?, 'a', x'00', 0)").run(gone.id)
+  db.prepare("INSERT INTO push_subs (user_id, endpoint) VALUES (?, 'https://p.invalid')").run(gone.id)
+  db.prepare("INSERT INTO invites (code_hash, user_id, expires_at) VALUES ('h', ?, 0)").run(gone.id)
+  db.prepare("INSERT INTO likes (owner, workout, user_id, created_at) VALUES (?, 'w', ?, 0)").run(stays.id, gone.id)
+  db.prepare("INSERT INTO comments (owner, workout, user_id, body, created_at) VALUES (?, 'w', ?, 'b', 0)").run(gone.id, stays.id)
+  db.prepare("INSERT INTO shares (user_id, kind, uuid, token_hash, created_at) VALUES (?, 'template', 'u', 'h', 0)").run(gone.id)
+  const before = app.store.live(stays.id).length
+
+  assert.equal((await get('/portal/user?sub=nobody&email=nobody@x.it', TOKEN, { method: 'DELETE' })).status, 404)
+  assert.equal((await get('/portal/user?sub=gone&email=gone@x.it', 'y'.repeat(40), { method: 'DELETE' })).status, 401)
+  assert.equal((await get('/portal/user?sub=gone&email=gone@x.it', TOKEN, { method: 'DELETE' })).status, 200)
+  // every column that can hold a user, so that a table added later is not forgotten
+  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[]) {
+    for (const { name: col } of db.prepare(`PRAGMA table_info(${name})`).all() as { name: string }[]) {
+      if (!(['user_id', 'owner'].includes(col) || (name === 'friends' && 'ab'.includes(col)) || (name === 'users' && col === 'id'))) continue
+      assert.equal((db.prepare(`SELECT COUNT(*) AS n FROM ${name} WHERE ${col} = ?`).get(gone.id) as { n: number }).n, 0, `${name}.${col}`)
+    }
+  }
+  assert.equal(app.store.live(stays.id).length, before)
+})

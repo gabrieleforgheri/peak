@@ -2,12 +2,12 @@
 const en = {
 	tag: 'Your real max.', maxes: 'Maxes', bench: 'Bench press', cap2: 'The weight you actually lifted, on every machine.', tpl: 'Routines', ex3: '3 exercises', capT: 'Your routine, ready for every workout.',
 	set: 'Set', new: 'NEW RECORD', cap3: 'A record? You see it right away.', prog: 'Progress', gain: 'Biggest gainers',
-	cap4: 'Week after week.', cap5: 'On the web and on iPhone.<br />Always in sync.', login: 'Sign in with yG', note: 'Peak uses your yG account.'
+	cap4: 'Week after week.', cap5: 'On the web and on iPhone.<br />Always in sync.', login: 'Sign in with yG', note: 'Peak uses your yG account.', notice: 'Terms and privacy'
 }
 const es = {
 	tag: 'Tu máximo de verdad.', maxes: 'Máximos', bench: 'Press de banca', cap2: 'El peso que has levantado de verdad, en cada máquina.', tpl: 'Rutinas', ex3: '3 ejercicios', capT: 'Tu rutina, lista en cada entrenamiento.',
 	set: 'Serie', new: 'NUEVO RÉCORD', cap3: '¿Un récord? Lo ves al instante.', prog: 'Progresos', gain: 'Los que más han crecido',
-	cap4: 'Semana tras semana.', cap5: 'En la web y en el iPhone.<br />Siempre sincronizado.', login: 'Entrar con yG', note: 'Peak usa tu cuenta yG.'
+	cap4: 'Semana tras semana.', cap5: 'En la web y en el iPhone.<br />Siempre sincronizado.', login: 'Entrar con yG', note: 'Peak usa tu cuenta yG.', notice: 'Términos y privacidad'
 }
 // la lingua scelta nell'app (`peak-lang`) vale più di quella del browser
 const saved = (() => { try { return localStorage.getItem('peak-lang') } catch { return null } })()

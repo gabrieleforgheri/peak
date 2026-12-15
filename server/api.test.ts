@@ -59,6 +59,7 @@ after(() => { app.server.close(); idp.close(); app.store.close(); rmSync(dir, { 
 /** Un utente con sessione web: restituisce gli header per chiamare l'API da «browser». */
 const login = (sub: string) => {
   const u = app.store.upsertUser(sub, `${sub}@x.it`, sub, sub)
+  app.store.setConsent(u.id, 'test')
   return { user: u, h: { cookie: `peak=${app.store.createSession(u.id, 1)}`, 'sec-fetch-site': 'same-origin' } as Record<string, string> }
 }
 const call = (path: string, init: { method?: string; h?: Record<string, string>; body?: unknown; raw?: BodyInit } = {}) =>
@@ -292,13 +293,36 @@ test('login web: PKCE, nonce, gruppo; poi il cookie apre la pagina', async () =>
   // state sbagliato → si riparte dal login, senza sessione
   const wrong = await call('/auth/callback?code=c&state=sbagliato', { h: { cookie: flow } })
   assert.equal(wrong.headers.get('location'), '/auth/login')
-  const done = await call(`/auth/callback?code=c&state=${auth.searchParams.get('state')}`, { h: { cookie: flow } })
+  // the first time: no session before the consent to the health data
+  const ask = await call(`/auth/callback?code=c&state=${auth.searchParams.get('state')}`, { h: { cookie: flow } })
+  assert.equal(ask.status, 200)
+  assert.ok(!ask.headers.getSetCookie().some((c) => c.startsWith('peak=')))
+  const asked = await ask.text()
+  assert.match(asked, /type="checkbox" name="agree" value="yes" required/)
+  assert.match(asked, /https:\/\/yrb4g\.com\/termini/)
+  const who = /name="who" value="([^"]+)"/.exec(asked)![1]
+  const consent = (fields: Record<string, string>, site = 'same-origin', cookie = '') => call('/auth/consent', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': site, cookie }, raw: new URLSearchParams(fields).toString() })
+  assert.equal((await consent({ who })).status, 400, 'without the checkbox')
+  assert.equal((await consent({ who, agree: 'yes' }, 'cross-site')).status, 400)
+  assert.equal((await consent({ who: 'forged', agree: 'yes' })).headers.get('location'), '/auth/login')
+  assert.equal(app.store.userBySub('oidc-1')!.consent_at, null)
+  const done = await consent({ who, agree: 'yes' })
   assert.equal(done.status, 302)
   assert.equal(done.headers.get('location'), '/')
   const session = done.headers.getSetCookie().find((c) => c.startsWith('peak='))!
   assert.match(session, /HttpOnly; SameSite=Lax/)
   assert.equal((await call('/', { h: { cookie: session.split(';')[0] } })).status, 200)
   assert.equal(app.store.userBySub('oidc-1')!.email, 'a@b.it')
+
+  // withdrawing it deletes the data and closes the session
+  const cookie = session.split(';')[0]
+  assert.equal((await call('/auth/consent')).headers.get('location'), '/auth/login?then=consent')
+  assert.match(await (await call('/auth/consent', { h: { cookie } })).text(), /name="withdraw"/)
+  assert.equal((await consent({ withdraw: 'yes' }, 'same-origin', cookie)).status, 400)
+  assert.ok(app.store.userBySub('oidc-1'))
+  assert.equal((await consent({ withdraw: 'yes', agree: 'yes' }, 'same-origin', cookie)).status, 200)
+  assert.equal(app.store.userBySub('oidc-1'), undefined)
+  assert.equal((await call('/', { h: { cookie } })).headers.get('location'), '/welcome.html')
 })
 
 test('login web: chi non è nel gruppo vede la pagina 403 di Peak, nessuna sessione', async () => {
@@ -347,7 +371,8 @@ test('login iPhone: percorso completo', async () => {
   const flow = start.headers.getSetCookie().find((c) => c.startsWith('peak_flow='))!.split(';')[0]
   const html = await (await call(`/auth/callback?code=c&state=${auth.searchParams.get('state')}`, { h: { cookie: flow } })).text()
   const code = /name="code" value="([^"]+)"/.exec(html)![1]
-  const conferma = await call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${code}` })
+  assert.match(html, /name="agree"/, 'the first time the same page asks for the consent')
+  const conferma = await call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${code}&agree=yes` })
   assert.equal(conferma.status, 302)
   const target = new URL(conferma.headers.get('location')!)
   assert.equal(target.protocol, 'peak:')
@@ -361,6 +386,7 @@ test('login iPhone: percorso completo', async () => {
   next.nonce = a2.searchParams.get('nonce')!; next.challenge = a2.searchParams.get('code_challenge')!
   const f2 = s2.headers.getSetCookie().find((c) => c.startsWith('peak_flow='))!.split(';')[0]
   const h2 = await (await call(`/auth/callback?code=c&state=${a2.searchParams.get('state')}`, { h: { cookie: f2 } })).text()
+  assert.doesNotMatch(h2, /name="agree"/, 'asked once only')
   const c2 = /name="code" value="([^"]+)"/.exec(h2)![1]
   const r2 = await call('/auth/app/confirm', { method: 'POST', h: { 'content-type': 'application/x-www-form-urlencoded', 'sec-fetch-site': 'same-origin' }, raw: `code=${c2}` })
   const ok = await tok(new URL(r2.headers.get('location')!).searchParams.get('code')!, verifier)
@@ -473,4 +499,17 @@ test('animazioni: solo con sessione, solo i file che ci sono sul server, mai fuo
   // una voce non in mappa, o con un nome che prova a uscire dalla cartella, non trova niente
   assert.equal((await call('/api/animations/squat-bodyweight.gif', { h })).status, 404)
   assert.equal((await call('/api/animations/..%2Fpeak.db.gif', { h })).status, 404)
+})
+
+test('consent: an old web session asks to sign in again, an iPhone already linked keeps working for a while', async () => {
+  const u = app.store.upsertUser('no-consent', 'no@x.it', 'no', 'no')
+  assert.equal((await call('/api/me', { h: { cookie: `peak=${app.store.createSession(u.id, 1)}`, 'sec-fetch-site': 'same-origin' } })).status, 401)
+  const h = { authorization: `Bearer ${app.store.createDevice(u.id, 'Peak · test')}` }
+  const realNow = Date.now
+  try {
+    Date.now = () => Date.parse('2027-01-31T00:00:00Z')
+    assert.equal((await call('/api/me', { h })).status, 200)
+    Date.now = () => Date.parse('2027-02-02T00:00:00Z')
+    assert.equal((await call('/api/me', { h })).status, 401)
+  } finally { Date.now = realNow }
 })
