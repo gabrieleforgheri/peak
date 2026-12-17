@@ -1,3 +1,9 @@
+# Radar e selettore delle gambe (18 dicembre 2026) — in produzione
+
+- **Radar**: gli assi a zero stanno su un anello all'8% invece che al centro (la forma non collassa piu' in spigoli), niente pallino sugli zeri. Web `Radar.svelte`, iPhone `RadarChart.swift`.
+- **Uno o due arti**: selettore anche su `leg-press-calf-raise`, `standing-calf-machine`, `seated-calf-machine`, `hip-thrust-machine`, `glute-machine`, `hack-squat`. Fixture condivisa `common/fixtures/limbs.json` (Swift: `Limbs.swift` ora e' puro e lo prova `check_records`; le estensioni sui modelli sono in `LimbsModel.swift`). Vale solo per i macchinari senza scelta salvata: gabrieleforghieri ha «both» salvato su glute machine, hip thrust machine, standing calf e due hack squat (0 serie), da cambiare nell'editor.
+- **Rilascio**: `main` = `11ec8e8` (merge con consenso e note delle release), backup `pre-release-20261218-003428.db` in `/root/peak-backups/` e `~/Backups/peak/`, green aggiornata e promossa (attiva), blue resta su `9894297` per tornare indietro. iPhone: serve una build nuova (non installata).
+
 # Record, oro e Push 2 (11 dicembre 2026)
 
 - **iPhone: coriandoli, striscia e medaglia del record non partivano**: `RecordService.liveRecords` contava anche i record automatici («Da allenamento»), e quello della serie appena fatta nasce prima del controllo: la serie «batteva» sé stessa e non era mai un record. Ora conta solo i massimali scritti a mano (come il web, `!isAuto`). Non provato sul telefono (solo typecheck); il web l'ho provato in headless: canvas dei coriandoli e striscia partono.
