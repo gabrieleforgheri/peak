@@ -4,6 +4,10 @@
 // signature, so iss, aud, exp and nonce are checked. As in yG/lib/oidc.js, `redirect_uri` is built
 // only from BASE_URL, never from the request headers.
 //
+// CONSENT. Weight, measurements and photos are health data (GDPR art. 9): nobody gets a session or links an iPhone before
+// agreeing on a page of ours. The age (16, below it a parent decides in some countries) is declared there; authentik already
+// keeps younger people out of the group. `/auth/consent` is where it is withdrawn, and withdrawing deletes the data.
+//
 // WHO GETS IN: the group `svc-peak`, checked again here on the `groups` claim. The application on authentik has no
 // policy on the group, on purpose: a normal user must not see authentik pages other than the sign-in.
 
@@ -33,6 +37,11 @@ const FLOW = 'peak_flow'
 const HOME = 'https://yrb4g.com/account'
 const APP_CALLBACK = 'peak://login'
 const CODE_MS = 60_000
+/** The text of the consent: change the date when its meaning changes, the database keeps which one the person saw. */
+const CONSENT_VERSION = '2026-12-15'
+/** iPhones linked before the consent existed keep working until here; then they get a 401 and, linking again, the question. */
+const CONSENT_GRACE_UNTIL = Date.parse('2027-02-01T00:00:00Z')
+const NOTICE = 'https://yrb4g.com/termini'
 
 const T = {
   it: {
@@ -44,6 +53,14 @@ const T = {
     confirmText: (n: string) => `«${n}» potrà leggere e scrivere i tuoi allenamenti. Lo puoi scollegare quando vuoi da yrb4g.com/account/peak.`,
     expired: 'Il collegamento è scaduto: riprova dall\'app.',
     out: 'Sei uscito da Peak', outText: 'Il tuo account yrb4g.com resta aperto.', again: 'Rientra',
+    consentTitle: 'Prima di iniziare', agree: 'Acconsento, continua', notice: 'Termini e privacy',
+    consentText: 'Peak salva quello che inserisci: allenamenti, peso, misure del corpo e foto. Alcuni di questi dati riguardano la tua salute, quindi serve il tuo consenso. Puoi ritirarlo quando vuoi da peak.yrb4g.com/auth/consent.',
+    consentCheck: 'Ho almeno 16 anni e acconsento al trattamento di questi dati per usare Peak.',
+    consentMissing: 'Senza il consenso Peak non può salvare i tuoi dati.',
+    withdrawTitle: 'Ritira il consenso', withdraw: 'Elimina i miei dati di Peak',
+    withdrawText: (d: string) => `Hai dato il consenso il ${d}. Se lo ritiri, Peak elimina subito tutti i tuoi dati dal server e scollega i tuoi iPhone. Per tenerne una copia, scarica prima il backup da yrb4g.com/account/peak. I dati nell'app restano sul telefono finché non la elimini.`,
+    withdrawCheck: 'Ho capito: i dati sul server vengono eliminati per sempre.',
+    withdrawn: 'I tuoi dati di Peak sono stati eliminati', withdrawnText: 'Il tuo account yrb4g.com resta aperto.',
   },
   en: {
     notConfigured: ['Sign-in is not configured', 'The yrb4g.com sign-in credentials are missing.'],
@@ -54,6 +71,14 @@ const T = {
     confirmText: (n: string) => `“${n}” will be able to read and write your workouts. You can disconnect it any time from yrb4g.com/account/peak.`,
     expired: 'The link expired: try again from the app.',
     out: 'You left Peak', outText: 'Your yrb4g.com account stays signed in.', again: 'Sign in again',
+    consentTitle: 'Before you start', agree: 'I agree, continue', notice: 'Terms and privacy',
+    consentText: 'Peak saves what you enter: workouts, weight, body measurements and photos. Some of this is data about your health, so your consent is needed. You can withdraw it any time from peak.yrb4g.com/auth/consent.',
+    consentCheck: 'I am at least 16 and I agree to the processing of this data to use Peak.',
+    consentMissing: 'Without your consent Peak cannot save your data.',
+    withdrawTitle: 'Withdraw your consent', withdraw: 'Delete my Peak data',
+    withdrawText: (d: string) => `You gave your consent on ${d}. If you withdraw it, Peak immediately deletes all your data from the server and disconnects your iPhones. To keep a copy, download the backup from yrb4g.com/account/peak first. The data in the app stays on the phone until you delete the app.`,
+    withdrawCheck: 'I understand: the data on the server is deleted for good.',
+    withdrawn: 'Your Peak data has been deleted', withdrawnText: 'Your yrb4g.com account stays open.',
   },
   es: {
     notConfigured: ['El inicio de sesión no está configurado', 'Faltan las credenciales de inicio de sesión de yrb4g.com.'],
@@ -64,6 +89,14 @@ const T = {
     confirmText: (n: string) => `«${n}» podrá leer y escribir tus entrenamientos. Puedes desconectarlo cuando quieras desde yrb4g.com/account/peak.`,
     expired: 'El enlace ha caducado: vuelve a intentarlo desde la app.',
     out: 'Has salido de Peak', outText: 'Tu cuenta de yrb4g.com sigue abierta.', again: 'Volver a entrar',
+    consentTitle: 'Antes de empezar', agree: 'Acepto, continuar', notice: 'Términos y privacidad',
+    consentText: 'Peak guarda lo que introduces: entrenamientos, peso, medidas corporales y fotos. Algunos de estos datos son sobre tu salud, así que hace falta tu consentimiento. Puedes retirarlo cuando quieras desde peak.yrb4g.com/auth/consent.',
+    consentCheck: 'Tengo al menos 16 años y acepto el tratamiento de estos datos para usar Peak.',
+    consentMissing: 'Sin tu consentimiento Peak no puede guardar tus datos.',
+    withdrawTitle: 'Retirar el consentimiento', withdraw: 'Eliminar mis datos de Peak',
+    withdrawText: (d: string) => `Diste tu consentimiento el ${d}. Si lo retiras, Peak elimina enseguida todos tus datos del servidor y desconecta tus iPhone. Para conservar una copia, descarga antes la copia de seguridad desde yrb4g.com/account/peak. Los datos de la app se quedan en el teléfono hasta que la elimines.`,
+    withdrawCheck: 'Lo entiendo: los datos del servidor se eliminan para siempre.',
+    withdrawn: 'Tus datos de Peak se han eliminado', withdrawnText: 'Tu cuenta de yrb4g.com sigue abierta.',
   },
 }
 
@@ -72,7 +105,7 @@ interface Claims {
   iss: string; aud: string | string[]; exp: number; nonce?: string; sub: string
   name?: string; preferred_username?: string; email?: string; groups?: string[]
 }
-interface Flow { state: string; nonce: string; verifier: string; app?: string; name?: string; exp: number }
+interface Flow { state: string; nonce: string; verifier: string; app?: string; name?: string; consent?: boolean; exp: number }
 
 const b64 = (b: Buffer) => b.toString('base64url')
 const challengeOk = (c: unknown): c is string => typeof c === 'string' && /^[A-Za-z0-9_-]{43}$/.test(c)
@@ -109,7 +142,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     `${name}=${encodeURIComponent(value)}; Path=${path}; HttpOnly; SameSite=Lax${secure ? '; Secure' : ''}; Max-Age=${maxAgeS}`
 
   function page(req: IncomingMessage, res: ServerResponse, status: number, title: string, text: string,
-    links: [string, string][], form?: { action: string; field: string; value: string; button: string }) {
+    links: [string, string][], form?: { action: string; field: string; value: string; button: string; check?: string }) {
     res.writeHead(status, {
       'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': PAGE_CSP, ...SECURITY_HEADERS,
     })
@@ -117,9 +150,9 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       + '<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0d14;color:#fff;font:16px/1.5 ui-rounded,system-ui,sans-serif}'
       + 'main{max-width:420px;padding:24px;text-align:center}h1{font-size:22px}p{color:#aab}'
       + 'a,button{display:inline-block;margin:6px;padding:10px 18px;border:0;border-radius:999px;background:#b8f04d;color:#0b0d14;font:600 16px ui-rounded,system-ui,sans-serif;text-decoration:none;cursor:pointer}'
-      + 'a+a{background:#2a2e3b;color:#fff}</style>'
+      + 'a+a{background:#2a2e3b;color:#fff}label{display:block;margin:16px 6px;text-align:left}label a{margin:0;padding:0;background:none;color:#b8f04d;font-weight:400}</style>'
       + `<main><h1>${escapeHtml(title)}</h1><p>${escapeHtml(text)}</p>`
-      + (form ? `<form method="post" action="${escapeHtml(form.action)}"><input type="hidden" name="${escapeHtml(form.field)}" value="${escapeHtml(form.value)}"><button>${escapeHtml(form.button)}</button></form>` : '')
+      + (form ? `<form method="post" action="${escapeHtml(form.action)}"><input type="hidden" name="${escapeHtml(form.field)}" value="${escapeHtml(form.value)}">${form.check ? `<label><input type="checkbox" name="agree" value="yes" required> ${escapeHtml(form.check)} <a href="${NOTICE}">${T[langOf(req)].notice}</a></label>` : ''}<button>${escapeHtml(form.button)}</button></form>` : '')
       + links.map(([href, label]) => `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`).join('') + '</main></html>')
   }
 
@@ -157,17 +190,19 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
   /** state already answered, to the code waiting for it. Safari can load the callback twice: the second load
    *  would spend authentik's code again and fail, covering the confirmation page. */
   const answered = new Map<string, string>()
-  function newCode(userId: number, challenge: string, name: string, confirmed: boolean, now = Date.now()): string {
+  function newCode(userId: number, challenge: string, name: string, confirmed: boolean, ttl = CODE_MS, now = Date.now()): string {
     for (const [k, v] of codes) if (v.exp < now || v.userId === userId) codes.delete(k) // one code per user
     if (codes.size >= 1000) codes.delete(codes.keys().next().value!)
     const code = b64(randomBytes(32))
-    codes.set(code, { userId, challenge, name, confirmed, exp: now + CODE_MS })
+    codes.set(code, { userId, challenge, name, confirmed, exp: now + ttl })
     return code
   }
-  const confirmPage = (req: IncomingMessage, res: ServerResponse, name: string, code: string) => {
+  const confirmPage = (req: IncomingMessage, res: ServerResponse, name: string, code: string, agreed: boolean) => {
     const t = T[langOf(req)]
-    page(req, res, 200, t.confirm, t.confirmText(name), [[HOME, t.cancel]], { action: '/auth/app/confirm', field: 'code', value: code, button: t.connect })
+    page(req, res, 200, t.confirm, agreed ? t.confirmText(name) : `${t.confirmText(name)} ${t.consentText}`, [[HOME, t.cancel]],
+      { action: '/auth/app/confirm', field: 'code', value: code, button: t.connect, ...(agreed ? {} : { check: t.consentCheck }) })
   }
+  const formOf = async (req: IncomingMessage) => new URLSearchParams((await readBody(req, 4096)).toString('utf8'))
 
   const redirect = (res: ServerResponse, to: string, setCookies: string[] = []) => {
     res.writeHead(302, { location: to, 'cache-control': 'no-store', 'set-cookie': setCookies, ...SECURITY_HEADERS })
@@ -199,6 +234,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         const flow: Flow = { state: b64(randomBytes(16)), nonce: b64(randomBytes(16)), verifier: b64(randomBytes(32)), exp: Date.now() + 10 * 60_000 }
         const app = query.get('app')
         if (challengeOk(app)) { flow.app = app; flow.name = deviceName(query.get('name')) }
+        if (query.get('then') === 'consent') flow.consent = true
         const url = new URL(d.authorization_endpoint)
         url.search = new URLSearchParams({
           response_type: 'code', client_id: cfg.clientId, redirect_uri: redirectUri(), scope: 'openid profile email',
@@ -223,7 +259,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       const again = flow.app ? answered.get(flow.state) : undefined
       const pending = again ? codes.get(again) : undefined
       if (again && pending && pending.challenge === flow.app && !pending.confirmed && pending.exp > Date.now()) {
-        res.setHeader('set-cookie', clear); confirmPage(req, res, pending.name, again); return true
+        res.setHeader('set-cookie', clear); confirmPage(req, res, pending.name, again, !!store.userById(pending.userId)?.consent_at); return true
       }
       try {
         const claims = await exchange(query.get('code') ?? '', flow.verifier, flow.nonce)
@@ -236,15 +272,21 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         if (flow.app) {
           // Always ask, never silently: any app can start this flow on a phone where the sign-in is already open.
           const name = flow.name ?? 'iPhone'
-          const code = newCode(user.id, flow.app, name, false)
+          const code = newCode(user.id, flow.app, name, false, user.consent_at ? CODE_MS : 10 * 60_000) // time to read the consent
           for (const [k, v] of answered) if (!codes.has(v)) answered.delete(k)
           answered.set(flow.state, code)
           res.setHeader('set-cookie', clear)
-          confirmPage(req, res, name, code)
+          confirmPage(req, res, name, code, !!user.consent_at)
+          return true
+        }
+        if (!user.consent_at) {
+          res.setHeader('set-cookie', clear)
+          page(req, res, 200, t.consentTitle, t.consentText, [[HOME, t.cancel]],
+            { action: '/auth/consent', field: 'who', value: seal({ consentOf: user.id, exp: Date.now() + 30 * 60_000 }), button: t.agree, check: t.consentCheck })
           return true
         }
         const token = store.createSession(user.id, cfg.sessionDays)
-        redirect(res, '/', [clear, cookie(SESSION, token, '/', Math.round(cfg.sessionDays * 86_400))])
+        redirect(res, flow.consent ? '/auth/consent' : '/', [clear, cookie(SESSION, token, '/', Math.round(cfg.sessionDays * 86_400))])
       } catch (err) {
         // not 502: Cloudflare would show its own page instead of ours
         fail(err instanceof OidcError ? err.message : t.down[1], err instanceof OidcError ? 400 : 503)
@@ -252,15 +294,45 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       return true
     }
 
+    if (path === '/auth/consent' && cfg) {
+      const me = userOf(req, 'page')?.user
+      if (method === 'GET') {
+        if (!me) redirect(res, '/auth/login?then=consent')
+        else page(req, res, 200, t.withdrawTitle, t.withdrawText(new Date(me.consent_at!).toLocaleDateString(langOf(req), { dateStyle: 'long' })), [['/', t.cancel]],
+          { action: '/auth/consent', field: 'withdraw', value: 'yes', button: t.withdraw, check: t.withdrawCheck })
+        return true
+      }
+      if (method !== 'POST') return false
+      const form = await formOf(req)
+      if (req.headers['sec-fetch-site'] !== 'same-origin') { page(req, res, 400, t.failed, t.expired, [[HOME, t.back]]); return true }
+      if (form.get('agree') !== 'yes') { page(req, res, 400, t.failed, t.consentMissing, [['/auth/login', t.retry], [HOME, t.back]]); return true }
+      if (form.has('withdraw')) {
+        if (me) store.deleteUser(me.id)
+        res.setHeader('set-cookie', cookie(SESSION, '', '/', 0))
+        page(req, res, 200, t.withdrawn, t.withdrawnText, [[HOME, t.back]])
+        return true
+      }
+      const who = unseal<{ consentOf: number; exp: number }>(form.get('who') ?? undefined)
+      const user = who?.consentOf ? store.userById(who.consentOf) : undefined
+      if (!user) { redirect(res, '/auth/login'); return true }
+      store.setConsent(user.id, CONSENT_VERSION)
+      redirect(res, '/', [cookie(SESSION, store.createSession(user.id, cfg.sessionDays), '/', Math.round(cfg.sessionDays * 86_400))])
+      return true
+    }
+
     // the button of the confirmation page: only a form sent from this site
     if (path === '/auth/app/confirm' && method === 'POST') {
-      const form = new URLSearchParams((await readBody(req, 4096)).toString('utf8'))
+      const form = await formOf(req)
       const code = form.get('code') ?? ''
       const entry = codes.get(code)
       codes.delete(code)
       if (req.headers['sec-fetch-site'] !== 'same-origin' || !entry || entry.confirmed || entry.exp < Date.now()) {
         page(req, res, 400, t.failed, t.expired, [[HOME, t.back]])
         return true
+      }
+      if (!store.userById(entry.userId)?.consent_at) {
+        if (form.get('agree') !== 'yes') { page(req, res, 400, t.failed, t.consentMissing, [[HOME, t.back]]); return true }
+        store.setConsent(entry.userId, CONSENT_VERSION)
       }
       redirect(res, `${APP_CALLBACK}?code=${newCode(entry.userId, entry.challenge, entry.name, true)}`)
       return true
@@ -304,12 +376,13 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     const bearer = /^Bearer (.+)$/.exec(String(req.headers.authorization ?? ''))
     if (bearer && mode === 'api') {
       const r = store.deviceUser(bearer[1])
-      return r ? { user: r.user, via: 'device', deviceId: r.deviceId } : null
+      return r && (!cfg || r.user.consent_at || Date.now() < CONSENT_GRACE_UNTIL) ? { user: r.user, via: 'device', deviceId: r.deviceId } : null
     }
     if (mode === 'api' && req.headers['sec-fetch-site'] !== 'same-origin') return null
     const token = cookies(req)[SESSION]
     const user = token ? store.sessionUser(token) : undefined
-    return user ? { user, via: 'cookie' } : null
+    // a session from before the consent existed: signing in again asks for it
+    return user && (!cfg || user.consent_at) ? { user, via: 'cookie' } : null
   }
 
   return { handle, userOf, configured: !!cfg, cookie }

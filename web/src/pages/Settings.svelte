@@ -201,6 +201,7 @@
 	<div class="card list">
 		<a class="item" href="https://yrb4g.com/account" target="_blank" rel="noopener"><Icon name="cloud" size={22} /><div class="grow"><b>{t('Il tuo account yG')}</b><div class="small muted">{t('Profilo, password, accessi e le altre app')}</div></div><Icon name="right" size={20} /></a>
 		<a class="item" href="https://yrb4g.com/account/peak" target="_blank" rel="noopener"><Icon name="phone" size={22} /><div class="grow"><b>{t('Accessi di Peak')}</b><div class="small muted">{t('Dispositivi collegati e dati salvati')}</div></div><Icon name="right" size={20} /></a>
+		<a class="item" href="/auth/consent" rel="external"><Icon name="user" size={22} /><div class="grow"><b>{t('Consenso ai dati')}</b><div class="small muted">{t('Ritiralo ed elimina i dati di Peak')}</div></div><Icon name="right" size={20} /></a>
 	</div>
 
 	{:else if cat.id === 'backup'}
