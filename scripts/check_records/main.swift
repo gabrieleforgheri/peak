@@ -305,4 +305,13 @@ for c in load(argument(27, "common/fixtures/medals.json"))["cases"] as! [[String
 }
 print(medalFailed == 0 ? "\n\(medalTotal) controlli delle medaglie passati." : "\n\(medalFailed) controlli delle medaglie falliti.")
 
-exit(medalFailed + stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
+// Uno o due arti di base, dal catalogo o dal nome (common/domain.ts, fixture condivisa).
+var limbsTotal = 0, limbsFailed = 0
+for c in try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: argument(28, "common/fixtures/limbs.json")))) as! [[String: String]] {
+    let got = Limbs.defaultLimbs(catalog: c["catalog"]!, name: c["exercise"]!, muscleGroup: c["group"]!)
+    limbsTotal += 1
+    if got.rawValue == c["expected"]! { print("  ok  arti: \(c["name"]!)") } else { limbsFailed += 1; print("FAIL  arti: \(c["name"]!): \(got.rawValue)") }
+}
+print(limbsFailed == 0 ? "\n\(limbsTotal) controlli di «uno o due arti» passati." : "\n\(limbsFailed) controlli di «uno o due arti» falliti.")
+
+exit(limbsFailed + medalFailed + stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)

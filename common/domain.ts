@@ -141,13 +141,14 @@ export const LIMBS: readonly Limbs[] = ['both', 'one', 'either']
 const EITHER = new Set([
   'leg-extension', 'seated-leg-curl', 'lying-leg-curl', 'standing-leg-curl',
   'leg-press-45', 'leg-press-horizontal', 'leg-press-vertical', 'leg-press-plate-loaded',
+  'leg-press-calf-raise', 'standing-calf-machine', 'seated-calf-machine', 'hip-thrust-machine', 'glute-machine', 'hack-squat',
   'preacher-curl-machine', 'curl-machine',
 ])
 /** Sempre un arto, anche se il nome non lo dice (manubri e cavi: il peso è già quello di un manico, nessun selettore). */
 const ONE = new Set(['dumbbell-row', 'triceps-kickback-dumbbell', 'cable-kickback', 'glute-kickback-cable', 'leg-curl-cable'])
 const ONE_NAME = /single|one[- ]?(arm|leg)|unilateral|singol|un braccio|una gamba/i
 
-/** Come si fa di base: dal catalogo, per i personalizzati dal nome. Core sempre insieme. */
+/** Come si fa di base: dal catalogo, per i personalizzati dal nome. Core sempre insieme. Fixture: fixtures/limbs.json. */
 export function defaultLimbs(e: { catalog: string; name: string; muscleGroup: string }): Limbs {
   if (e.muscleGroup === 'core') return 'both'
   if (e.catalog) return /single/.test(e.catalog) || e.catalog === 'concentration-curl' || e.catalog === 'meadows-row' || ONE.has(e.catalog) ? 'one' : EITHER.has(e.catalog) ? 'either' : 'both'

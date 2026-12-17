@@ -405,6 +405,12 @@ test('uno o due arti: di base dal catalogo, come nei dati veri', () => {
   assert.equal(limbsOf({ ...ex('bench-press-barbell'), isUnilateral: true }), 'one')
 })
 
+test('uno o due arti di base (fixture condivisa con Swift)', () => {
+  const vectors: { name: string; catalog: string; exercise: string; group: string; expected: string }[] =
+    JSON.parse(readFileSync(new URL('./fixtures/limbs.json', import.meta.url), 'utf8'))
+  for (const v of vectors) assert.equal(defaultLimbs({ catalog: v.catalog, name: v.exercise, muscleGroup: v.group }), v.expected, v.name)
+})
+
 test('due manici: manubri e cavi non si dimezzano, la pila unica sì', () => {
   assert.equal(twoHandles({ catalog: 'dumbbell-curl', name: '', glyph: '' }), true)
   assert.equal(twoHandles({ catalog: 'cable-curl', name: '', glyph: '' }), true)

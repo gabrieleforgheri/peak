@@ -1,6 +1,7 @@
 import Foundation
 
-/// Uno o due arti. Gemello di «uno o due arti» in common/domain.ts: stesse regole, stesso catalogo.
+/// Uno o due arti. Gemello di «uno o due arti» in common/domain.ts: stesse regole, stesso catalogo (fixture common/fixtures/limbs.json,
+/// provata da scripts/check_records.sh: per questo qui niente modelli, le estensioni sono in LimbsModel.swift).
 /// Il peso scritto è sempre quello sull'attrezzo (un manubrio, il perno della pila, il bilanciere intero).
 /// Il macchinario dice come si fa: sempre insieme, sempre un arto alla volta, oppure tutti e due con il selettore
 /// sulla serie. Solo nel terzo caso il flag `singleArm` della serie conta: apre la linea di massimali a parte.
@@ -11,6 +12,7 @@ enum Limbs: String, CaseIterable {
     private static let eitherIDs: Set<String> = [
         "leg-extension", "seated-leg-curl", "lying-leg-curl", "standing-leg-curl",
         "leg-press-45", "leg-press-horizontal", "leg-press-vertical", "leg-press-plate-loaded",
+        "leg-press-calf-raise", "standing-calf-machine", "seated-calf-machine", "hip-thrust-machine", "glute-machine", "hack-squat",
         "preacher-curl-machine", "curl-machine"
     ]
     /// Sempre un arto, anche se il nome non lo dice (manubri e cavi: il peso è già quello di un manico, nessun selettore).
@@ -27,7 +29,7 @@ enum Limbs: String, CaseIterable {
 
     /// Come si fa di base: dal catalogo, per i personalizzati dal nome. Core sempre insieme.
     static func defaultLimbs(catalog: String, name: String, muscleGroup: String) -> Limbs {
-        if muscleGroup == MuscleGroup.core.rawValue { return .both }
+        if muscleGroup == "core" { return .both }
         if !catalog.isEmpty {
             if catalog.contains("single") || catalog == "concentration-curl" || catalog == "meadows-row" || oneIDs.contains(catalog) { return .one }
             return eitherIDs.contains(catalog) ? .either : .both
@@ -49,33 +51,4 @@ enum Limbs: String, CaseIterable {
         if catalog.contains("dumbbell") || catalog.contains("cable") || catalog.contains("kettlebell") || handleGlyphs.contains(glyph) { return true }
         return catalog.isEmpty && matches(handleName, name)
     }
-}
-
-extension Exercise {
-    /// Come si fa questo macchinario (vedi `Limbs`).
-    var limbs: Limbs {
-        Limbs.limbsOf(saved: limbsRaw, isUnilateral: isUnilateral, catalog: catalogID, name: name, muscleGroup: muscleGroupRaw)
-    }
-
-    /// Il peso non si dimezza passando a un arto (manubri, cavi).
-    var twoHandles: Bool { Limbs.twoHandles(catalog: catalogID, name: name, glyph: glyph?.rawValue ?? "") }
-
-    /// Salva la scelta; `isUnilateral` la segue (è il segno che leggono i client vecchi).
-    func setLimbs(_ value: Limbs) {
-        if limbsRaw != value.rawValue { limbsRaw = value.rawValue }
-        let one = value == .one
-        if isUnilateral != one { isUnilateral = one }
-    }
-
-    /// La serie o il massimale con questo flag stanno sulla linea a un arto di questo macchinario?
-    func isOneLimbLine(_ singleArm: Bool) -> Bool { Limbs.lineArm(limbs, singleArm) }
-}
-
-extension WorkoutSet {
-    /// Sulla linea a un arto, secondo il macchinario. Senza macchinario (eliminato) mai.
-    var isOneLimbLine: Bool { exercise?.isOneLimbLine(singleArm) ?? false }
-}
-
-extension MaxRecord {
-    var isOneLimbLine: Bool { exercise?.isOneLimbLine(singleArm) ?? false }
 }

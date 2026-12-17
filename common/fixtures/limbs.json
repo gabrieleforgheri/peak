@@ -1,0 +1,21 @@
+[
+  { "name": "cable fly: sempre insieme", "catalog": "cable-fly", "exercise": "", "group": "petto", "expected": "both" },
+  { "name": "alzate a un braccio al cavo: sempre un arto", "catalog": "lateral-raise-single-arm-cable", "exercise": "", "group": "spalle", "expected": "one" },
+  { "name": "leg extension: a due o a una gamba", "catalog": "leg-extension", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "pressa per i polpacci: a due o a una gamba", "catalog": "leg-press-calf-raise", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "calf machine in piedi: a due o a una gamba", "catalog": "standing-calf-machine", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "calf machine seduto: a due o a una gamba", "catalog": "seated-calf-machine", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "hip thrust machine: a due o a una gamba", "catalog": "hip-thrust-machine", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "glute machine: a due o a una gamba", "catalog": "glute-machine", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "hack squat: a due o a una gamba", "catalog": "hack-squat", "exercise": "", "group": "gambe", "expected": "either" },
+  { "name": "adductor: sempre insieme", "catalog": "adductor-machine", "exercise": "", "group": "gambe", "expected": "both" },
+  { "name": "squat con bilanciere: sempre insieme", "catalog": "squat-barbell", "exercise": "", "group": "gambe", "expected": "both" },
+  { "name": "pressa a una gamba: sempre un arto", "catalog": "leg-press-single-leg", "exercise": "", "group": "gambe", "expected": "one" },
+  { "name": "rematore con manubrio: sempre un arto", "catalog": "dumbbell-row", "exercise": "", "group": "schiena", "expected": "one" },
+  { "name": "kickback al cavo: sempre un arto", "catalog": "cable-kickback", "exercise": "", "group": "braccia", "expected": "one" },
+  { "name": "curl al cavo: niente selettore", "catalog": "cable-curl", "exercise": "", "group": "braccia", "expected": "both" },
+  { "name": "curl con manubri: niente selettore", "catalog": "dumbbell-curl", "exercise": "", "group": "braccia", "expected": "both" },
+  { "name": "core sempre insieme", "catalog": "crunch", "exercise": "", "group": "core", "expected": "both" },
+  { "name": "personalizzato a un braccio, dal nome", "catalog": "", "exercise": "Curl a un braccio", "group": "braccia", "expected": "one" },
+  { "name": "personalizzato senza segni", "catalog": "", "exercise": "Panca mia", "group": "petto", "expected": "both" }
+]
