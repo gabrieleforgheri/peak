@@ -14,7 +14,9 @@
 	const max = $derived(Math.max(1, ...current, ...previous))
 	const angle = (i: number) => -Math.PI / 2 + (2 * Math.PI * i) / n
 	const at = (i: number, frac: number, r = R) => ({ x: CX + Math.cos(angle(i)) * r * frac, y: CY + Math.sin(angle(i)) * r * frac })
-	const poly = (vals: number[]) => axes.map((_, i) => { const p = at(i, Math.min(1, (vals[i] ?? 0) / max)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}` }).join(' ')
+	// uno zero non va al centro: con più assi a zero la forma collasserebbe in spigoli che passano dal centro
+	const frac = (vals: number[], i: number) => Math.max(0.08, Math.min(1, (vals[i] ?? 0) / max))
+	const poly = (vals: number[]) => axes.map((_, i) => { const p = at(i, frac(vals, i)); return `${p.x.toFixed(1)},${p.y.toFixed(1)}` }).join(' ')
 	const ring = (f: number) => axes.map((_, i) => { const p = at(i, f); return `${p.x.toFixed(1)},${p.y.toFixed(1)}` }).join(' ')
 	const anchor = (i: number) => { const c = Math.cos(angle(i)); return c > 0.25 ? 'start' : c < -0.25 ? 'end' : 'middle' }
 </script>
@@ -25,9 +27,9 @@
 	{#if previous.length}<polygon class="shape" points={poly(previous)} fill="var(--card)" stroke="var(--text-3)" stroke-width="2" stroke-dasharray="5 4" stroke-linejoin="round" />{/if}
 	<polygon class="shape" points={poly(current)} fill="var(--accent)" fill-opacity="0.22" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" />
 	{#each axes as name, i}
-		{@const v = at(i, Math.min(1, (current[i] ?? 0) / max))}
+		{@const v = at(i, frac(current, i))}
 		{@const l = at(i, 1, R + 14)}
-		<circle class="dot" cx={v.x} cy={v.y} r="4" fill={colors[i] ?? 'var(--accent)'} stroke="var(--bg)" stroke-width="1.5" />
+		{#if (current[i] ?? 0) > 0}<circle class="dot" cx={v.x} cy={v.y} r="4" fill={colors[i] ?? 'var(--accent)'} stroke="var(--bg)" stroke-width="1.5" />{/if}
 		<text x={l.x} y={l.y + 4} text-anchor={anchor(i)} font-size="12" font-weight="600" fill="var(--text-2)">{name}</text>
 	{/each}
 </svg>

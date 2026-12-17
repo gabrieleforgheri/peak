@@ -12,6 +12,9 @@ struct RadarChart: View {
 
     private var top: Double { max(1, (current + previous).max() ?? 1) }
 
+    /// Uno zero non va al centro: con più assi a zero la forma collasserebbe in spigoli che passano dal centro.
+    private func frac(_ values: [Double], _ i: Int) -> Double { max(0.08, min(1, (i < values.count ? values[i] : 0) / top)) }
+
     private func angle(_ i: Int) -> Double { -.pi / 2 + 2 * .pi * Double(i) / Double(max(axes.count, 1)) }
 
     private func at(_ i: Int, _ frac: Double, center: CGPoint, radius: CGFloat) -> CGPoint {
@@ -21,7 +24,7 @@ struct RadarChart: View {
     private func polygon(_ values: [Double], center: CGPoint, radius: CGFloat) -> Path {
         var path = Path()
         for i in axes.indices {
-            let p = at(i, min(1, (i < values.count ? values[i] : 0) / top), center: center, radius: radius)
+            let p = at(i, frac(values, i), center: center, radius: radius)
             if i == 0 { path.move(to: p) } else { path.addLine(to: p) }
         }
         path.closeSubpath()
@@ -51,10 +54,11 @@ struct RadarChart: View {
                 polygon(current, center: center, radius: radius).fill(tint.opacity(0.22))
                 polygon(current, center: center, radius: radius).stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineJoin: .round))
                 ForEach(axes.indices, id: \.self) { i in
-                    let v = at(i, min(1, (i < current.count ? current[i] : 0) / top), center: center, radius: radius)
-                    Circle().fill(i < colors.count ? colors[i] : tint).frame(width: 9, height: 9)
-                        .overlay(Circle().strokeBorder(Theme.bg, lineWidth: 1.5))
-                        .position(v)
+                    if i < current.count, current[i] > 0 {
+                        Circle().fill(i < colors.count ? colors[i] : tint).frame(width: 9, height: 9)
+                            .overlay(Circle().strokeBorder(Theme.bg, lineWidth: 1.5))
+                            .position(at(i, frac(current, i), center: center, radius: radius))
+                    }
                     let c = cos(angle(i))
                     let l = at(i, 1, center: center, radius: radius + 22)
                     Text(axes[i]).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
