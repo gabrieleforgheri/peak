@@ -23,8 +23,8 @@ settings:
     DEVELOPMENT_TEAM: HKR6AKCLPA
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
     # Qui e non nei target: app ed estensione devono avere la stessa versione.
-    MARKETING_VERSION: "3.4"
-    CURRENT_PROJECT_VERSION: "16"
+    MARKETING_VERSION: "3.5"
+    CURRENT_PROJECT_VERSION: "17"
 
 targets:
   Peak:
