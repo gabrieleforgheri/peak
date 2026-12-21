@@ -13,6 +13,14 @@
       "tintColor": "34C759",
       "versions": [
         {
+          "version": "3.5",
+          "date": "2026-12-21T21:18:44Z",
+          "localizedDescription": "Peak 3.5 (build 17): nuovo primo avvio e allenatore, amici con mi piace e commenti, animazioni degli esercizi, spagnolo, riepilogo a fine allenamento, medaglie nuove",
+          "downloadURL": "https://github.com/gabrieleforgheri/peak/releases/download/v3.5/Peak.ipa",
+          "size": 4632726,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "3.4",
           "date": "2026-10-29T07:09:12Z",
           "localizedDescription": "Peak 3.4 (build 16): benvenuto nuovo, tutorial, medaglie, animazioni, zoom muscoli",
