@@ -314,4 +314,15 @@ for c in try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWith
 }
 print(limbsFailed == 0 ? "\n\(limbsTotal) controlli di «uno o due arti» passati." : "\n\(limbsFailed) controlli di «uno o due arti» falliti.")
 
-exit(limbsFailed + medalFailed + stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)
+// I link peak:// che aprono l'app: solo invito e scheda condivisa, con codici della forma giusta.
+let code = String(repeating: "a", count: 43)
+let linkChecks: [(String, DeepLink?)] = [
+    ("peak://invite/\(code)", .invite(code)), ("PEAK://invite/\(code)", .invite(code)), ("peak://shared/12.\(code)", .shared("12.\(code)")),
+    ("peak://login?code=\(code)", nil), ("peak://invite/corto", nil), ("peak://invite/\(code)%0A", nil), ("peak://invite/\(code)/import", nil),
+    ("peak://shared/\(code)", nil), ("https://invite/\(code)", nil), ("peak://", nil)
+]
+let linksFailed = linkChecks.filter { DeepLink(URL(string: $0.0)!) != $0.1 }
+for c in linksFailed { print("FAIL  link: \(c.0)") }
+print("\n\(linkChecks.count - linksFailed.count) di \(linkChecks.count) controlli dei link peak:// passati.")
+
+exit(linksFailed.count + limbsFailed + medalFailed + stillFailed + muscleEdit.failed + coach.failed + failed + progressionFailed + statsFailed + planFailed + statisticsFailed + live.failed + profile.failed + lift.failed == 0 ? 0 : 1)

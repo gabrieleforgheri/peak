@@ -10,7 +10,7 @@ import { createApi } from './api.ts'
 import { createAuth, loadAuthConfig } from './auth.ts'
 import { createPortal } from './portal.ts'
 import { createPush, type Send } from './push.ts'
-import { APP_CSP, cookies, HttpError, SECURITY_HEADERS, sendJson } from './http.ts'
+import { APP_CSP, cookies, HttpError, langOf, SECURITY_HEADERS, sendJson } from './http.ts'
 import { modernize } from './legacy.ts'
 import { openStore } from './store.ts'
 import { CATALOG_BODY, CATALOG_ETAG } from './catalog.ts'
@@ -78,6 +78,12 @@ function versionLinks(files: Map<string, { body: Buffer; type: string; cache: st
   }
 }
 
+const OPEN_APP = {
+  it: { title: 'Apri il link in Peak', text: 'Se hai l\'app su questo iPhone, aprilo lì. Altrimenti continua sul web.', open: 'Apri in Peak', web: 'Continua sul web' },
+  en: { title: 'Open the link in Peak', text: 'If you have the app on this iPhone, open it there. Otherwise continue on the web.', open: 'Open in Peak', web: 'Continue on the web' },
+  es: { title: 'Abre el enlace en Peak', text: 'Si tienes la app en este iPhone, ábrelo ahí. Si no, continúa en la web.', open: 'Abrir en Peak', web: 'Continuar en la web' },
+}
+
 export interface AppOptions {
   dataDir: string; env?: NodeJS.ProcessEnv; staticDir?: string
   /** For the tests: instead of the real call to the push service. */ send?: Send
@@ -109,9 +115,17 @@ export function createApp({ dataDir, env = process.env, staticDir = join(ROOT, '
       res.writeHead(302, { location: to, 'cache-control': 'no-store', ...(setCookie ? { 'set-cookie': setCookie } : {}), ...SECURITY_HEADERS })
       res.end()
     }
+    // Links on an iPhone: a page that offers the app first (`peak://`, `Peak/Model/DeepLink.swift`). It must come before the web app, which
+    // uses up an invite as soon as it opens. No automatic jump: without the app Safari would show an error. `?web=1` goes on as elsewhere.
+    const link = /^\/(invite\/[A-Za-z0-9_-]{20,64}|shared\/\d{1,12}\.[A-Za-z0-9_-]{43})$/.exec(path)
+    if (link && !query.has('web') && /iPhone|iPod/.test(req.headers['user-agent'] ?? '')) {
+      const t = OPEN_APP[langOf(req)]
+      return auth.page(req, res, 200, t.title, t.text, [[`peak://${link[1]}`, t.open], [`/${link[1]}?web=1`, t.web]])
+    }
     // the invite link: with a session it goes straight to the app, without one the code is remembered (an hour) and picked up after the sign-in
     const invite = /^\/invite\/([A-Za-z0-9_-]{20,64})$/.exec(path)
     if (invite) return me ? go(`/#/invite/${invite[1]}`) : go('/welcome.html', auth.cookie('peak_invite', invite[1], '/', 3600))
+    if (/^\/(invite|shared)\//.test(path) && !/^\/shared\/\d{1,12}\.[A-Za-z0-9_-]{43}$/.test(path)) return go(me ? `/#/${path.startsWith('/invite') ? 'invite' : 'shared'}/x` : '/welcome.html') // a cut-off link: the app says it is no longer valid
     // the link of a shared program: same way (with a session to the app, without one it is remembered for an hour); the plan can be read without an account from /api/c/<token>
     const SHARE_TOKEN = /^\d{1,12}\.[A-Za-z0-9_-]{43}$/
     const shared = /^\/shared\/([^/]{1,80})$/.exec(path)

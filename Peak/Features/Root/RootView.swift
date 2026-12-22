@@ -20,7 +20,13 @@ struct RootView: View {
 
     /// Il tutorial parte da solo (dopo il primo avvio, o da «Rivedi il tutorial») e resta finché non lo chiudi, anche se intanto le impostazioni cambiano.
     private var wantTutorial: Bool {
-        synced && settings.didSeeWelcome && settings.weeklyGoal > 0 && (!settings.tutorialDone || settings.tourSeen < 2) && !AppStore.isFallback
+        synced && settings.didSeeWelcome && settings.weeklyGoal > 0 && (!settings.tutorialDone || settings.tourSeen < 2) && !AppStore.isFallback && nav.link == nil
+    }
+
+    /// Il link da mostrare adesso: durante il primo avvio, la scelta dell'obiettivo e il giro aspetta.
+    private var openLink: Binding<DeepLink?> {
+        let ready = decided && !onboarding && settings.weeklyGoal > 0 && !tour.running
+        return Binding(get: { ready ? nav.link : nil }, set: { if $0 == nil { nav.link = nil } })
     }
 
     var body: some View {
@@ -28,7 +34,11 @@ struct RootView: View {
             tabs.accessibilityHidden(onboarding)
             // il primo avvio, a tutto schermo; chi ha già dei dati (un aggiornamento, un account ritrovato) non lo vede
             if onboarding {
-                OnboardingView { settings.didSeeWelcome = true; onboarding = false }
+                OnboardingView {
+                    settings.didSeeWelcome = true
+                    onboarding = false
+                    UserDefaults.standard.removeObject(forKey: OnboardingView.stepKey)
+                }
                     .transition(.opacity)
                     .zIndex(1)
             } else if !decided && !settings.didSeeWelcome {
@@ -72,6 +82,8 @@ struct RootView: View {
         .sheet(item: $summaryWorkout) { workout in
             WorkoutSummaryView(workout: workout) { summaryWorkout = nil }
         }
+        .onOpenURL { url in if let link = DeepLink(url) { nav.link = link } }
+        .sheet(item: openLink) { DeepLinkSheet(link: $0) }
         .onChange(of: nav.pendingSummary, initial: true) { presentPendingSummary() }
         .task {
             WorkoutActivity.reconcile(context: context)
@@ -108,7 +120,9 @@ struct RootView: View {
     private func decide() {
         guard !decided else { return }
         if !settings.didSeeWelcome, !AppStore.isFallback {
-            if Onboarding.hasData(context) { settings.didSeeWelcome = true }
+            let halfway = UserDefaults.standard.string(forKey: OnboardingView.stepKey) != nil && !Onboarding.hasPlan(context)
+            if halfway { onboarding = true } // chiusa a metà: c'è al massimo la pesata
+            else if Onboarding.hasData(context) { settings.didSeeWelcome = true }
             else if SyncService.shared.isConnected, !synced { return }
             else { onboarding = true }
         }

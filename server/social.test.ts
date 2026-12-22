@@ -154,6 +154,8 @@ test('invito: monouso, non il proprio, e il link rimanda al login e poi all\'app
   assert.ok(rows.every((r) => r.code_hash !== code))
 
   // il link: senza sessione ricorda il codice e va al benvenuto; col cookie, dopo il login, riporta all'app
+  const cut = await fetch(`${base}/invite/short`, { redirect: 'manual' })
+  assert.deepEqual([cut.status, cut.headers.get('location')], [302, '/welcome.html'], 'link tagliato: nessun JSON')
   const guest = await fetch(`${base}/invite/${code}`, { redirect: 'manual' })
   assert.equal(guest.status, 302)
   assert.equal(guest.headers.get('location'), '/welcome.html')
@@ -162,6 +164,22 @@ test('invito: monouso, non il proprio, e il link rimanda al login e poi all\'app
   assert.equal(back.headers.get('location'), `/#/invite/${code}`)
   const member = await fetch(`${base}/invite/${code}`, { redirect: 'manual', headers: { cookie: `peak=${app.store.createSession(nia.user.id, 1)}` } })
   assert.equal(member.headers.get('location'), `/#/invite/${code}`)
+})
+
+test('link su iPhone: prima la pagina con «Apri in Peak», che non consuma l\'invito; ?web=1 e gli altri dispositivi come sempre', async () => {
+  const ivo = login('ivo'), zoe = login('zoe')
+  const { code } = app.store.createInvite(ivo.user.id)
+  const iphone = { ...zoe.h, 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }
+  for (const path of [`invite/${code}`, `shared/12.${'a'.repeat(43)}`]) {
+    const res = await call(`/${path}`, iphone)
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('set-cookie'), null)
+    const html = await res.text()
+    assert.ok(html.includes(`href="peak://${path}"`) && html.includes(`href="/${path}?web=1"`), path)
+    assert.equal((await call(`/${path}?web=1`, iphone)).headers.get('location'), `/#/${path}`)
+    assert.equal((await call(`/${path}`, zoe.h)).headers.get('location'), `/#/${path}`)
+  }
+  assert.equal((await call(`/api/invites/${code}`, zoe.h, { method: 'POST' })).status, 200, 'ancora valido')
 })
 
 test('gli inviti per utente sono al massimo 20', () => {

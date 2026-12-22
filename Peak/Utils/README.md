@@ -5,7 +5,7 @@ Utilità trasversali: preferenze, navigazione, formati, lingua, statistiche, suo
 
 ## Interface
 - `AppSettings` (`@Observable`, su UserDefaults), `WeightUnit`, `AccentPalette`.
-- `AppNav` (`Tab`, `templateToStart`, `resumeActive`).
+- `AppNav` (`Tab`, `templateToStart`, `resumeActive`, `link`).
 - `Fmt` (pesi, volumi, durate, date), `PeakDates` (ISO 8601).
 - `Lang` e `String.tr`; estensioni `Localized.swift` su `Text`, `Label`, `Button`, `Toggle`, `Picker`, `TextField`.
 - `Stats` (`WeeklyVolume`, `GroupVolume`, `Mover`, serie settimanali, obiettivo), `ChartRange`.

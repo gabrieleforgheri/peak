@@ -163,6 +163,7 @@ func runSessionChecks(sessionPath: String, planPath: String) throws -> (total: I
         }
         let got: [TemplateItem]
         if let join = c["join"] as? [String] { got = Plan.joiningSuperset(items("items"), join.map(id)) }
+        else if let gone = c["remove"] as? String { got = Plan.removing(items("items"), id(gone)) }
         else { got = Plan.leavingSuperset(items("items"), id(c["leave"] as! String)) }
         let want = (c["expected"] as! [[Any]]).map { (id($0[0] as! String), ($0[1] as? NSNumber)?.intValue) }
         check("superset", str(c, "name")!, got.count == want.count && zip(got, want).allSatisfy { $0.exercise == $1.0 && $0.superset == $1.1 }, "\(got.map(\.superset))")

@@ -242,17 +242,12 @@ struct FriendProfileView: View {
                     HStack {
                         Text(verbatim: Catalog.entry(id: r.catalog)?.name ?? r.name).font(Theme.Text.footnote.weight(.medium)).lineLimit(1)
                         Spacer()
-                        Text(target(r)).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
+                        Text(r.target).font(Theme.Text.caption).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Button("Copia nelle mie schede") { copy(t) }.buttonStyle(SecondaryButtonStyle())
             }
         }
-    }
-
-    private func target(_ r: SharedRow) -> String {
-        let reps = r.repsMax == 0 ? "" : (r.repsMin == r.repsMax ? "\(r.repsMax)" : "\(r.repsMin)–\(r.repsMax)")
-        return (r.sets > 0 ? "\(r.sets)×" : "") + reps
     }
 
     private func copy(_ shared: SharedTemplate) {

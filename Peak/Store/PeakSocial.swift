@@ -45,6 +45,22 @@ struct SharedRow: Decodable {
     let sets: Int
     let repsMin: Int
     let repsMax: Int
+
+    /// «3×8–12».
+    var target: String {
+        let reps = repsMax == 0 ? "" : (repsMin == repsMax ? "\(repsMax)" : "\(repsMin)–\(repsMax)")
+        return (sets > 0 ? "\(sets)×" : "") + reps
+    }
+}
+
+/// Il piano di un link condiviso (`GET /api/c/<token>`): solo esercizi, serie e ripetizioni.
+struct SharedPlan: Decodable {
+    struct Day: Decodable { let name: String; let rows: [SharedRow] }
+    /// "template" (un giorno) o "program" (una scheda).
+    let kind: String
+    let name: String
+    let from: String
+    let days: [Day]
 }
 
 struct SharedTemplate: Identifiable {
@@ -127,6 +143,20 @@ extension PeakAPI {
         guard let code = o["code"] as? String else { throw PeakAPIError.invalidAnswer }
         return code
     }
+
+    /// Usa un invito: tu e chi l'ha fatto diventate amici e il codice è consumato. 404 se non vale più o è il tuo.
+    func useInvite(_ code: String) async throws -> FriendPerson {
+        let o = try dict(await send("api/invites/\(code)", method: "POST", body: Data()))
+        guard let friend = (o["friend"] as? [String: Any]).flatMap(person) else { throw PeakAPIError.invalidAnswer }
+        return friend
+    }
+
+    func sharedPlan(_ token: String) async throws -> SharedPlan {
+        do { return try JSONDecoder().decode(SharedPlan.self, from: await send("api/c/\(token)")) } catch is DecodingError { throw PeakAPIError.invalidAnswer }
+    }
+
+    /// Copia il piano fra i tuoi documenti, sul server: poi serve un giro di sincronizzazione.
+    func importSharedPlan(_ token: String) async throws { _ = try await send("api/c/\(token)/import", method: "POST", body: Data()) }
 
     static func inviteLink(_ code: String) -> URL { base.appendingPathComponent("invite/\(code)") }
 

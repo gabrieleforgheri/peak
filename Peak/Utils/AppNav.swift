@@ -23,4 +23,6 @@ final class AppNav {
     /// Un allenamento chiuso dal Watch di cui va mostrato il riepilogo. Lo prende la sessione se è a schermo,
     /// altrimenti la radice (`RootView`) con il foglio del riepilogo.
     var pendingSummary: UUID?
+    /// Un link `peak://` da aprire: lo mostra la radice (`RootView`) appena primo avvio e giro sono finiti.
+    var link: DeepLink?
 }
