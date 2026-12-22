@@ -459,7 +459,7 @@ struct Podium: View {
             ForEach(slots, id: \.entry.id) { slot in
                 let c = colors(slot.rank)
                 // proporzionale al primo, con un minimo perché la barra contenga ancora il numero
-                let height = max(28, 112 * CGFloat(Self.barFraction(slot.entry.amount, top: entries.first?.amount ?? 0)))
+                let height = max(40, 112 * CGFloat(Self.barFraction(slot.entry.amount, top: entries.first?.amount ?? 0)))
                 Button { if !slot.entry.isMe { onPick(slot.entry.id) } } label: {
                     VStack(spacing: Theme.Space.xs) {
                         Text(String(slot.entry.initial.prefix(1)).uppercased())

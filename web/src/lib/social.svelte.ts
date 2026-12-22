@@ -71,7 +71,13 @@ async function attempt<T>(path: string, init?: RequestInit): Promise<{ ok: true;
 }
 const post = (body: unknown): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
 
-export async function loadFriends() { const r = await json<Friends>('/api/friends'); if (r) F.friends = r }
+const idsOf = (f: Friends | null) => f?.friends.map((p) => p.id).sort((a, b) => a - b).join()
+export async function loadFriends() {
+	const r = await json<Friends>('/api/friends')
+	if (!r) return
+	if (F.friends && idsOf(F.friends) !== idsOf(r)) { F.feed = null; F.feedNext = null } // amici diversi: anche le pagine già scaricate cambiano
+	F.friends = r
+}
 export async function loadNews() { const r = await json<{ events: NewsEvent[] }>('/api/news'); if (r) F.news = r.events }
 export const searchUsers = async (q: string) => (await json<{ users: (Person & { status: FriendState })[] }>(`/api/friends/search?q=${encodeURIComponent(q)}`))?.users ?? []
 export const requestFriend = async (id: number) => { const r = await json<{ status: FriendState }>('/api/friends', post({ id })); await loadFriends(); return r?.status ?? null }
@@ -88,14 +94,17 @@ export const getBoards = async (days = 0) => (await json<{ exercises: BoardItem[
 
 // ---- il feed: la lista resta in `F` così tornando da un allenamento si ritrova dov'era ----
 const feedUrl = (cursor: string | null) => `/api/feed${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`
-/** Riparte dall'alto: i nuovi si mettono in testa, quelli già visti si aggiornano (mi piace, commenti), gli altri restano. */
+/**
+ * Riparte dall'alto: la prima pagina è quella del server (così chi non è più amico e ciò che è tornato privato spariscono), le pagine già
+ * scaricate restano solo se la prosecuzione è la stessa.
+ */
 export async function refreshFeed(): Promise<boolean> {
 	const r = await json<{ workouts: FeedItem[]; next: string | null }>(feedUrl(null))
 	if (!r) return F.feed !== null
-	if (!F.feed) { F.feed = r.workouts; F.feedNext = r.next; return true }
-	const fresh = new Map(r.workouts.map((x) => [x.uuid, x]))
-	const old = new Set(F.feed.map((x) => x.uuid))
-	F.feed = [...r.workouts.filter((x) => !old.has(x.uuid)), ...F.feed.map((x) => fresh.get(x.uuid) ?? x)]
+	const last = r.workouts.at(-1)?.uuid
+	const at = F.feed && r.next ? F.feed.findIndex((x) => x.uuid === last) : -1
+	if (at >= 0) F.feed = [...r.workouts, ...F.feed!.slice(at + 1)]
+	else { F.feed = r.workouts; F.feedNext = r.next }
 	return true
 }
 export async function moreFeed(): Promise<void> {

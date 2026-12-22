@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte'
+	import { onMount, untrack } from 'svelte'
 	import { entryName, loadCatalog } from '../lib/catalog.ts'
 	import { V, W, barFraction, relDay } from '../lib/fmt.ts'
 	import { t, tn } from '../lib/i18n.ts'
@@ -24,12 +24,23 @@
 	let commenting = $state<FeedItem | null>(null)
 	let loadingMore = $state(false)
 	let feedReady = $state(false)
+	let asked = $state(false)
 	onMount(() => {
-		void loadFriends(); void loadNews()
-		void refreshFeed().then(() => (feedReady = true))
+		void loadFriends().then(() => (asked = true))
 		void getNotices().then((n) => (notices = (n ?? []).reduce((a, g) => a + g.likes + g.comments, 0)))
-		void getLeague().then((r) => (league = r))
 		void loadCatalog().then((c) => (names = new Map(c.map((e) => [e.id, entryName(e)]))))
+	})
+
+	// lega, novità e attività dipendono da chi sono gli amici: si richiedono all'apertura e quando se ne aggiunge o toglie uno
+	const friendIds = $derived((F.friends?.friends ?? []).map((p) => p.id).sort((a, b) => a - b).join())
+	$effect(() => {
+		void friendIds
+		if (!asked && !F.friends) return // il primo elenco deve ancora arrivare
+		untrack(() => {
+			void loadNews()
+			void getLeague().then((r) => { if (r) league = r })
+			void refreshFeed().then(() => (feedReady = true))
+		})
 	})
 
 	// ---- l'attività: la lista a pagine, la pagina dopo si chiede quando il fondo si avvicina ----

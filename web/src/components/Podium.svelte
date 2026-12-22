@@ -8,7 +8,7 @@
 	// ordine di disegno: secondo, primo, terzo
 	const order = $derived([rows[1], rows[0], rows[2]].map((r, i) => (r ? { r, rank: [2, 1, 3][i] as 1 | 2 | 3 } : null)).filter((x) => x !== null))
 	// altezza proporzionale al primo, con un minimo perché la barra contenga ancora il numero
-	const h = (amount: number) => Math.max(28, Math.round(112 * barFraction(amount, rows[0]?.amount ?? 0)))
+	const h = (amount: number) => Math.max(40, Math.round(112 * barFraction(amount, rows[0]?.amount ?? 0)))
 </script>
 
 <div class="podium" use:inview>
