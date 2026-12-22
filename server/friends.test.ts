@@ -31,7 +31,8 @@ before(async () => {
   await new Promise<void>((ok) => app.server.listen(0, '127.0.0.1', ok))
   base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`
 })
-after(() => { app.server.close(); app.store.close(); rmSync(dir, { recursive: true, force: true }) })
+// a social notice still waiting would read the database after it is closed
+after(async () => { await sleep(SOCIAL.delay + SOCIAL.cooldown); app.server.close(); app.store.close(); rmSync(dir, { recursive: true, force: true }) })
 
 const login = (name: string) => {
   const user = app.store.upsertUser(name, `${name}@x.it`, name, name.toUpperCase())
