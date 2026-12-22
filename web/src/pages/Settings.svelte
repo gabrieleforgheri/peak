@@ -80,7 +80,7 @@
 			const res = await call(`/api/import?mode=${mode}`, { signal: AbortSignal.timeout(600_000), method: 'POST', headers: { 'content-type': 'application/json' }, body: importing })
 			// una risposta non JSON (proxy, errore del server) non è un problema di rete
 			const out = await res.json().catch(() => ({}))
-			if (res.status === 422) result = out.error === 'version' ? t('Backup in versione {0}: serve una versione più recente di Peak.', out.version)
+			if (res.status === 422 || res.status === 400) result = out.error === 'version' ? t('Backup in versione {0}: serve una versione più recente di Peak.', out.version)
 				: out.error === 'dropped' ? tn(out.dropped, '1 elemento del file non è valido: non è stato sostituito nulla.', '{0} elementi del file non sono validi: non è stato sostituito nulla.')
 				: t('Il file non è un backup di Massimali valido.')
 			else if (res.status === 409 && out.error === 'too many photos') result = t('Troppe foto: non è stato importato nulla.')

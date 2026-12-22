@@ -8,6 +8,15 @@
 
 	/** Tutti i simboli per una scheda: i muscoli, gli attrezzi, le icone generali. */
 	let { current = '', onpick, onclose }: { current?: '' | TemplateIcon; onpick: (icon: TemplateIcon) => void; onclose: () => void } = $props()
+	/** Il nome letto dallo screen reader. */
+	const names: Record<string, string> = $derived({
+		dumbbell: t('Manubrio'), flame: t('Fiamma'), bolt: t('Fulmine'), mountain: t('Montagna'), trophy: t('Trofeo'),
+		star: t('Stella'), timer: t('Cronometro'), repeat: t('Ripetizione'), compass: t('Bussola'), scale: t('Bilancia'),
+		target: t('Bersaglio'), heart: t('Cuore'), weight: t('Peso'), medal: t('Medaglia'), bike: t('Bicicletta'),
+		fist: t('Pugno'), pulse: t('Battito'), rocket: t('Razzo'), crown: t('Corona'), person: t('Persona'),
+		torso: t('Busto'), abs: t('Addome'), shoulders: t('Spalle'), biceps: t('Bicipite'), forearm: t('Avambraccio'),
+		leg: t('Gamba'), ribcage: t('Gabbia toracica'), flex: t('Braccio flesso'), flex2: t('Braccia flesse'), balance: t('Equilibrio'),
+	})
 	const pick = (i: TemplateIcon) => { onpick(i); onclose() }
 </script>
 
@@ -22,7 +31,7 @@
 		<div class="sec-title" style="margin:8px 4px 0">{t('Corpo')}</div>
 		<div class="grid">
 			{#each BODY_ICONS as b}
-				<button class="cell" class:on={current === `body:${b}`} onclick={() => pick(`body:${b}`)} aria-label={b}><TemplateIconView icon={`body:${b}`} size={34} /></button>
+				<button class="cell" class:on={current === `body:${b}`} onclick={() => pick(`body:${b}`)} aria-label={names[b]}><TemplateIconView icon={`body:${b}`} size={34} /></button>
 			{/each}
 		</div>
 		<div class="sec-title" style="margin:8px 4px 0">{t('Attrezzi')}</div>
@@ -34,7 +43,7 @@
 		<div class="sec-title" style="margin:8px 4px 0">{t('Generali')}</div>
 		<div class="grid">
 			{#each TEMPLATE_ICONS as i}
-				<button class="cell" class:on={(current || 'dumbbell') === i} onclick={() => pick(i)} aria-label={i}><TemplateIconView icon={i} size={30} /></button>
+				<button class="cell" class:on={(current || 'dumbbell') === i} onclick={() => pick(i)} aria-label={names[i]}><TemplateIconView icon={i} size={30} /></button>
 			{/each}
 		</div>
 	</div>

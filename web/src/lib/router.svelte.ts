@@ -7,9 +7,12 @@ export const route = $state({ parts: [] as string[], dir: 'tab' as 'tab' | 'fwd'
 // quanto «in fondo» è una pagina: le schede e il loro dettaglio (macchinari/UUID, allenamento/UUID/riepilogo…); le impostazioni stanno un livello sopra la scheda Me
 const depth = (parts: string[]) => Math.max(1, parts.length) + (parts[0] === 'impostazioni' ? 1 : 0)
 
+// un link rovinato (#/%E0%A4%A) non deve fermare la pagina
+const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+
 function parse() {
 	const h = location.hash.replace(/^#\/?/, '')
-	const parts = h ? h.split('/').map(decodeURIComponent) : []
+	const parts = h ? h.split('/').map(decode) : []
 	// i nomi di prima della 3.0 (segnalibri, schermata aggiunta alla Home)
 	const renamed: Record<string, string> = { massimali: 'macchinari', allenamenti: 'allenamento', progressi: 'me', home: 'allenamento' }
 	if (parts[0] && renamed[parts[0]]) parts[0] = renamed[parts[0]]

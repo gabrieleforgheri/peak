@@ -17,7 +17,7 @@
 	 * fuori dal catalogo. `stats`: accanto a quelli che hai già, l'icona che apre la pagina dell'esercizio (solo dove andarsene non perde nulla).
 	 */
 	let { title = t('Scegli il macchinario'), custom = true, group = null, wizard = false, stats = false, onpick, onclose }: {
-		title?: string; custom?: boolean; group?: MuscleGroup | null; wizard?: boolean; stats?: boolean; onpick: (entry: CatalogEntry | null, group: MuscleGroup) => void; onclose: () => void
+		title?: string; custom?: boolean; group?: MuscleGroup | null; wizard?: boolean; stats?: boolean; onpick: (entry: CatalogEntry | null, group: MuscleGroup, typed?: string) => void; onclose: () => void
 	} = $props()
 	let grp = $state<MuscleGroup | null>(group)
 
@@ -95,7 +95,7 @@
 				</div>
 			{/if}
 			{#if custom}
-				<button class="btn block" onclick={() => onpick(null, grp!)}>{t('Non c\'è: crea un macchinario personalizzato')}</button>
+				<button class="btn block" onclick={() => onpick(null, grp!, query.trim().slice(0, 80))}>{t('Non c\'è: crea un macchinario personalizzato')}</button>
 				<p class="small faint">{t('Scegli il più vicino se puoi: solo i macchinari del catalogo entrano nelle classifiche con gli amici.')}</p>
 			{/if}
 		{/if}

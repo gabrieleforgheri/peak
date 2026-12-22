@@ -57,7 +57,8 @@
 
 <style>
 	.mg { display: flex; flex-direction: column; gap: var(--s-xs); }
-	.title { text-transform: capitalize; font-weight: 700; font-size: var(--fs-subhead); text-align: left; background: none; border: 0; padding: 0; color: var(--text); }
+	.title { font-weight: 700; font-size: var(--fs-subhead); text-align: left; background: none; border: 0; padding: 0; color: var(--text); }
+	.title::first-letter { text-transform: uppercase; }
 	button.title { min-height: 32px; }
 	.wd, .row7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
 	.wd { font-size: var(--fs-micro); color: var(--text-3); text-align: center; }

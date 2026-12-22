@@ -25,6 +25,7 @@
 	const reps = (r: { repsMin: number; repsMax: number }) => (!r.repsMax ? '' : r.repsMin === r.repsMax ? String(r.repsMax) : `${r.repsMin}–${r.repsMax}`)
 
 	async function add() {
+		if (importing) return
 		importing = true
 		const r = await importSharedPlan(token)
 		if (!r.ok) {
@@ -33,7 +34,6 @@
 		}
 		// i documenti nuovi sono sul server: si scaricano ora, così le schede ci sono subito
 		await syncNow().catch(() => {})
-		importing = false
 		toast(t('Aggiunto alle tue schede.'))
 		go('allenamento', true)
 	}

@@ -11,6 +11,8 @@ struct CatalogPickerSheet: View {
     var allowsCustom = true
     /// La voce scelta (o `nil` = personalizzato) e il gruppo da cui si veniva, se ce n'era uno.
     let onPick: (CatalogEntry?, MuscleGroup?) -> Void
+    /// Il testo cercato e non trovato, quando si sceglie «crea un macchinario personalizzato»: arriva prima di `onPick(nil, …)`.
+    var onTyped: (String) -> Void = { _ in }
     /// Chiamata se si chiude senza scegliere nulla.
     var onCancel: () -> Void = {}
     /// Passi 1 e 2 della creazione di un macchinario: sta dentro la NavigationStack di chi lo usa, non si chiude da solo
@@ -112,6 +114,7 @@ struct CatalogPickerSheet: View {
                 Section {
                     Button {
                         picked = true
+                        onTyped(String(query.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)))
                         onPick(nil, group)
                         if !wizard { dismiss() }
                     } label: {

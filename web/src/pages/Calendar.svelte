@@ -152,7 +152,8 @@
 	.ov b { display: block; font-size: var(--fs-title); color: var(--text); letter-spacing: -0.02em; }
 	.ov span { display: block; }
 	.nav { margin: var(--s-m) 0; }
-	.cap { text-transform: capitalize; font-size: var(--fs-subhead); }
+	.cap { display: inline-block; font-size: var(--fs-subhead); }
+	.cap::first-letter { text-transform: uppercase; }
 	.icon-btn[disabled] { opacity: 0.35; pointer-events: none; }
 	.year { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-s); }
 	.year .mini { padding: var(--s-s); margin: 0; }

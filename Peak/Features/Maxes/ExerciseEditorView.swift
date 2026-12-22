@@ -63,6 +63,7 @@ struct ExerciseEditorView: View {
     @State private var linking = false
     /// Creazione passo per passo: il passo 3 (essenziale) è aperto; «Altro» è chiuso finché non lo apri.
     @State private var showingEssentials = false
+    @State private var typedName = ""
     @State private var showMore = false
     @State private var tipDone = false
     private var linkedEntry: CatalogEntry? { catalogID.isEmpty ? nil : Catalog.entry(id: catalogID) }
@@ -407,7 +408,7 @@ struct ExerciseEditorView: View {
             CatalogPickerSheet(title: "Nuovo macchinario", onPick: { entry, picked in
                 chosen(entry, group: picked)
                 showingEssentials = true
-            }, wizard: true)
+            }, onTyped: { typedName = $0 }, wizard: true)
             .navigationDestination(isPresented: $showingEssentials) { essentials }
         }
         .onAppear(perform: load)
@@ -537,6 +538,8 @@ struct ExerciseEditorView: View {
             isCustom = true
             if let picked { group = picked }
             if wasLinked { name = ""; notes = ""; step = 2.5; barWeight = 0; plateLoaded = false }
+            // cercato e non trovato: quello che hai scritto è già il nome
+            if name.trimmingCharacters(in: .whitespaces).isEmpty { name = typedName }
             return
         }
         isCustom = false

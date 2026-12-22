@@ -68,7 +68,7 @@
 	let linked = $state<CatalogEntry | null>(null)
 	$effect(() => { const c = catalog; if (!c) { linked = null; return } void loadCatalog().then((l) => { if (catalog === c) linked = l.find((e) => e.id === c) ?? null }) })
 
-	function chosen(e: CatalogEntry | null, g: MuscleGroup) {
+	function chosen(e: CatalogEntry | null, g: MuscleGroup, typed = '') {
 		const wasNew = picking === 'new'
 		picking = null
 		chosenOnce = true
@@ -79,6 +79,8 @@
 				group = g; own = true
 				// tornato indietro da una voce del catalogo: via quello che aveva messo
 				if (wasLinked) { name = startName; notes = ''; step = 2.5; barWeight = 0; plateLoaded = guessPlateLoaded('', startName) }
+				// cercato e non trovato: quello che hai scritto è già il nome
+				if (!name.trim() && typed) { name = typed; plateLoaded = guessPlateLoaded('', typed) }
 			}
 			return
 		}

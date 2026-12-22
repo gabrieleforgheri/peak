@@ -243,7 +243,8 @@
 
 <style>
 	.nav { margin: var(--s-xs) 0; }
-	.cap { text-transform: capitalize; font-size: var(--fs-subhead); }
+	.cap { display: inline-block; font-size: var(--fs-subhead); }
+	.cap::first-letter { text-transform: uppercase; }
 	.icon-btn[disabled] { opacity: 0.35; pointer-events: none; }
 	.tile2 { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; padding: var(--s-m); border-radius: var(--r-s); background: var(--card); border: 1px solid var(--stroke); }
 	.tile2 b { font-size: var(--fs-title); letter-spacing: -0.02em; }

@@ -88,7 +88,7 @@
 	</button>
 
 	<div class="foot">
-		<span class="pill"><b use:countUp={{ value: streak, from: roll?.from, delay: roll?.delay }}></b> {t('settimane di fila')}</span>
+		<span class="pill"><b use:countUp={{ value: streak, from: roll?.from, delay: roll?.delay }}></b> {streak === 1 ? t('settimana di fila') : t('settimane di fila')}</span>
 		{#if weekSessions > goal}<span class="pill">{tn(weekSessions - goal, '+1 oltre l\'obiettivo', '+{0} oltre l\'obiettivo')}</span>{/if}
 	</div>
 </section>

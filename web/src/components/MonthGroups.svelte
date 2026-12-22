@@ -28,7 +28,8 @@
 	.month + .month { margin-top: 4px; }
 	summary { display: flex; align-items: center; gap: 8px; padding: 10px 4px; cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; color: var(--text-2); user-select: none; }
 	summary::-webkit-details-marker { display: none; }
-	summary > .grow { flex: 1; text-transform: capitalize; }
+	summary > .grow { flex: 1; }
+	summary > .grow::first-letter { text-transform: uppercase; }
 	summary > .muted { font-weight: 500; font-size: 12px; }
 	summary > :global(svg) { transition: transform var(--dur-2) var(--ease-out); }
 	/* .closing lo mette fx.disclosure mentre l'altezza si chiude: la freccia torna subito, non a fine corsa */

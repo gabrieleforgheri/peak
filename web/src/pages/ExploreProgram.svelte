@@ -30,8 +30,8 @@
 		try {
 			const r = await savePreset(p)
 			toast(tn(r.days.length, 'Programma salvato: 1 giorno.', 'Programma salvato: {0} giorni.'), 2600, 'check')
-			go('allenamento')
-		} finally { saving = false }
+			go('allenamento') // `saving` resta acceso: un secondo tocco prima del cambio pagina creerebbe una scheda doppia
+		} catch (e) { saving = false; throw e }
 	}
 	async function saveDay(i: number) {
 		if (!p || saving) return
