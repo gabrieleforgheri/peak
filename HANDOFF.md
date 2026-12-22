@@ -1,3 +1,13 @@
+# Notte di prove su Peak (22 dicembre 2026) — rilasciata come 3.5.1 (build 18)
+
+- **Corretto e provato nel browser** (utenti e DB finti): primo avvio (doppio tocco, ricarica a meta', ritorno indietro dopo l'allenatore, dati gia' presenti su un altro dispositivo, due persone sullo stesso browser), login yG (cookie bloccati, corpo `null`, testi tradotti), pesi oltre 2000 kg, tempi `h:mm:ss`, numero di superset rimasto solo, massimali a tempo/distanza (`setText`, `ExerciseText.max`).
+- **Corretto, provato solo con i test**: `editTimes` (inizio dopo la fine, fine nel futuro; fixture `duration.json`). Tutta la parte iPhone ha solo typecheck e `check_records`.
+- **Amici**: classifica, novita' e attivita' si aggiornano subito quando cambia l'elenco degli amici; gli allenamenti tornati privati e quelli di chi non e' piu' amico spariscono dal feed (web e `SocialStore` su iPhone).
+- **Altro corretto**: doppio tocco su «Salva il programma» (Esplora, allenatore, scheda condivisa), backup rotto riconosciuto come non valido, link di invito tagliati, etichette tradotte delle icone, nome cercato nel catalogo riportato nel macchinario personalizzato (web e iPhone), numero tagliato sul podio basso.
+- **Provato senza difetti**: login con yG spento e lento, commenti e mi piace (raffica, senza rete, eliminazione), avvisi silenziati, confronto, schede condivise e revocate, calendario, report e immagini, pesate, foto, timer di recupero, «Stai ancora allenandoti?», allenatore rifatto, nomi lunghi a 320 px in spagnolo, 1280 px.
+- **Non provato**: niente su un iPhone vero ne' nel simulatore; Watch, Salute, notifiche push reali, pagina «Accessi di Peak» (sta su yrb4g.com).
+- **Prossimo passo**: provare sull'iPhone vero i link `peak://`, la ripresa del primo avvio e il peso chiesto una volta sola: l'app esce senza essere stata provata su un telefono.
+
 # Radar e selettore delle gambe (18 dicembre 2026) — in produzione
 
 - **Radar**: gli assi a zero stanno su un anello all'8% invece che al centro (la forma non collassa piu' in spigoli), niente pallino sugli zeri. Web `Radar.svelte`, iPhone `RadarChart.swift`.
@@ -486,7 +496,7 @@ Da sapere:
 - Versione 3.0 (build 9) in `project.yml` e `web/package.json`: tenerle uguali.
 
 Da fare, con il via libera dell'utente: **riavviare il server prima di installare l'iPhone** (il server vecchio rifiuta i nomi dei pittogrammi nuovi); provare l'app sul telefono vero **dopo un backup** (migrazione SwiftData con i nuovi campi, sopra quella delle schede mai provata), installare (e rimettere il Watch senza conteggio), deploy/riavvio su Pelican, tag `v3.0` e AltStore.
-Non fatto di proposito: link `peak://invito/` nell'app (il link d'invito è https e passa dal web), pagina `/portale` invariata.
+Non fatto di proposito: pagina `/portale` invariata. (Il link `peak://` nell'app c'è dal 21 dicembre 2026: vedi `DeepLink`.)
 
 ---
 
