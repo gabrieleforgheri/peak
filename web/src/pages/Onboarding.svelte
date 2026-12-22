@@ -13,6 +13,7 @@
 	import { getModel } from '../lib/store.svelte.ts'
 	import { createInvite, inviteLink } from '../lib/social.svelte.ts'
 	import { toast } from '../lib/toast.svelte.ts'
+	import { ONBOARDING_KEY } from '../lib/onboarding.ts'
 	import CoachQuestions from './CoachQuestions.svelte'
 	import Ideas from '../components/Ideas.svelte'
 	import ExerciseEditor from '../components/ExerciseEditor.svelte'
@@ -34,8 +35,24 @@
 	/** null = non ancora scelto; false = da solo; true = guidato (la scheda l'ha fatta l'allenatore). */
 	let guided = $state<boolean | null>(null)
 	let coaching = $state(false)
+	/** La scheda fatta dall'allenatore in questo primo avvio, e i macchinari creati con lei. */
+	let coached: { program: string; exercises: string[] } | null = null
+	let owned = new Set<string>()
+	function startCoach() { owned = new Set(getModel().exercises.map((e) => e.uuid)); coaching = true }
+	function coachDone() {
+		const m = getModel(), c = m.settings.coach
+		coaching = false
+		guided = true
+		if (c) { coached = { program: c.program, exercises: m.exercises.filter((e) => !owned.has(e.uuid)).map((e) => e.uuid) }; setSetting('weeklyGoal', c.days) }
+		dir = 1; step = 'friends'; movedAt = Date.now()
+	}
 	const flow = $derived<Step[]>(['welcome', 'intro', 'units', 'sex', 'birth', 'height', 'weight', 'heard', 'path', ...(guided === false ? (['days', 'groups', 'machines', 'plan'] as Step[]) : []), 'friends', 'ready'])
-	let step = $state<Step>('welcome')
+	/** Dove riprendere se la pagina si ricarica a meta': le scelte non salvate (giorni, gruppi, macchinari) si rifanno. Con una scheda o dei dati non si riprende (App.svelte). */
+	const saved = localStorage.getItem(ONBOARDING_KEY) as Step | null
+	const resumed: Step = !saved ? 'welcome' : ['days', 'groups', 'machines', 'plan', 'friends', 'ready'].includes(saved) ? 'path' : saved
+	let step = $state<Step>(resumed)
+	$effect(() => { try { localStorage.setItem(ONBOARDING_KEY, step) } catch { /* senza archivio si ricomincia da capo */ } })
+	function finish() { localStorage.removeItem(ONBOARDING_KEY); onfinish() }
 	const idx = $derived(flow.indexOf(step))
 	let dir = 1 // 1 = avanti, -1 = indietro: da che parte scorre lo schermo
 	let heroSeen = $state(false) // la montagna si disegna una volta sola; tornando al benvenuto è già finita
@@ -65,10 +82,12 @@
 	let movedAt = 0
 	const settled = () => Date.now() - movedAt > 400
 	function go(to: Step) { dir = flow.indexOf(to) > idx ? 1 : -1; step = to; movedAt = Date.now() }
-	const next = () => go(flow[idx + 1]!)
+	const next = () => { if (settled()) go(flow[idx + 1]!) }
 	function back() {
 		clearTimeout(timer)
 		if (step === 'plan' && plan) { undoStarterPlan(plan); plan = null }
+		// tornando a «Come vuoi cominciare?» la scheda dell'allenatore si toglie: chi ci ripensa non se ne ritrova due
+		if (step === 'friends' && guided && coached) { undoStarterPlan(coached); setSetting('coach', null); coached = null }
 		go(flow[idx - 1]!)
 	}
 
@@ -76,7 +95,7 @@
 	const HEARD_NAMES: Record<HeardFrom, () => string> = {
 		friend: () => t('Da un amico'), social: () => t('Dai social'), video: () => t('Da un video'), web: () => t('Cercando sul web'), altstore: () => t('Da AltStore'), other: () => t('Altro'),
 	}
-	function heard(id: HeardFrom) { setSetting('heardFrom', id); next() }
+	function heard(id: HeardFrom) { if (settled()) { setSetting('heardFrom', id); next() } }
 
 	// 11.5 da solo o guidato
 	function solo() { guided = false; dir = 1; step = 'days'; movedAt = Date.now() }
@@ -162,7 +181,7 @@
 </script>
 
 {#if coaching}
-	<CoachQuestions onback={() => (coaching = false)} ondone={() => { coaching = false; guided = true; if (!getModel().settings.weeklyGoal) setSetting('weeklyGoal', getModel().settings.coach?.days ?? 3); dir = 1; step = 'friends'; movedAt = Date.now() }} />
+	<CoachQuestions onback={() => (coaching = false)} ondone={coachDone} />
 {:else if step === 'intro'}
 	<Ideas onnext={next} onskip={next} cta={t('Continua')} />
 {:else}
@@ -209,7 +228,7 @@
 							<h1 class="ob-title" tabindex="-1" use:focusTitle>{t('Come vuoi cominciare?')}</h1>
 							<div class="list">
 								<button class="opt big" onclick={() => settled() && solo()}><b>{t('Costruisco da solo')}</b><span class="small muted">{t('Scegli i giorni, i gruppi e i macchinari: la scheda la componi tu.')}</span></button>
-								<button class="opt big" onclick={() => settled() && (coaching = true)}><b>{t('Voglio essere guidato')}</b><span class="small muted">{t('Qualche domanda e l\'allenatore prepara una scheda su misura.')}</span></button>
+								<button class="opt big" onclick={() => settled() && startCoach()}><b>{t('Voglio essere guidato')}</b><span class="small muted">{t('Qualche domanda e l\'allenatore prepara una scheda su misura.')}</span></button>
 							</div>
 						</div>
 					</div>
@@ -323,7 +342,7 @@
 							</div>
 						</div>
 					</div>
-					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => settled() && onfinish()}>{t('Entra')}</button></div></div>
+					<div class="ob-foot"><div class="ob-col"><button class="btn primary block ob-cta" onclick={() => settled() && finish()}>{t('Entra')}</button></div></div>
 				{/if}
 			</div>
 		{/key}

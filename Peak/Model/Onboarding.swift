@@ -24,6 +24,12 @@ enum Onboarding {
         let machines: [CatalogEntry]
     }
 
+    @MainActor
+    /// Macchinari o allenamenti: da qui in poi un primo avvio lasciato a metà non si riprende più.
+    static func hasPlan(_ context: ModelContext) -> Bool {
+        ((try? context.fetchCount(FetchDescriptor<Exercise>())) ?? 0) + ((try? context.fetchCount(FetchDescriptor<Workout>())) ?? 0) > 0
+    }
+
     /// L'app ha già qualcosa dell'utente (macchinari, allenamenti, massimali, pesate)? Allora il primo avvio non serve. Come `hasData` del web.
     @MainActor
     static func hasData(_ context: ModelContext) -> Bool {

@@ -30,6 +30,9 @@
 
 	const m = getModel()
 	const SUMMARY = 9
+	const WEIGHT = 2
+	// chi ha già una pesata (per esempio dalle pagine del primo avvio) non se la sente chiedere di nuovo; deciso all'apertura
+	const skipWeight = m.bodyweights.length > 0
 	const d = $state(draftOf(redo ? m.settings.coach : null, m.settings.weeklyGoal))
 	// l'ultima pesata (o 75 kg), nell'unità scelta; si salva solo se la tocchi
 	const lastKg = m.bodyweights.reduce<{ dateMs: number; weight: number } | null>((best, b) => (!best || b.dateMs > best.dateMs ? b : best), null)?.weight ?? 75
@@ -52,7 +55,9 @@
 
 	let movedAt = 0
 	const settled = () => Date.now() - movedAt > 400
-	function to(n: number) { dir = n > step ? 1 : -1; step = n; movedAt = Date.now() }
+	function to(n: number) { dir = n > step ? 1 : -1; step = skipWeight && n === WEIGHT ? n + dir : n; movedAt = Date.now() }
+	const total = SUMMARY + (skipWeight ? 0 : 1)
+	const shown = $derived(step + (skipWeight && step > WEIGHT ? 0 : 1))
 	const prev = () => (step === 0 ? (onback ? onback() : goBack('allenamento/allenatore')) : to(step - 1))
 
 	const toggleEquipment = (e: Equipment) => { d.equipment = d.equipment.includes(e) ? d.equipment.filter((x) => x !== e) : [...d.equipment, e] }
@@ -70,7 +75,7 @@
 			toast(t('Programma salvato e in uso.'), 2600, 'check')
 			if (ondone) ondone()
 			else go('allenamento/allenatore', true)
-		} finally { saving = false }
+		} catch (e) { saving = false; throw e } // riuscito: resta spento fino al cambio pagina
 	}
 
 	let timer: ReturnType<typeof setTimeout> | undefined
@@ -98,7 +103,7 @@
 <main class="ob" aria-label={t('Il tuo programma su misura')}>
 	<header class="ob-head ob-col">
 		<button class="ob-back" onclick={prev} aria-label={t('Indietro')}><Icon name="left" size={26} /></button>
-		<div class="ob-prog" role="progressbar" aria-label={t('Passo {0} di {1}', step + 1, SUMMARY + 1)} aria-valuemin="1" aria-valuemax={SUMMARY + 1} aria-valuenow={step + 1} style="--p:{(step + 1) / (SUMMARY + 1)}"><i></i></div>
+		<div class="ob-prog" role="progressbar" aria-label={t('Passo {0} di {1}', shown, total)} aria-valuemin="1" aria-valuemax={total} aria-valuenow={shown} style="--p:{shown / total}"><i></i></div>
 		<span class="end"></span>
 	</header>
 
@@ -125,7 +130,7 @@
 						</div>
 					</div></div>
 
-				{:else if step === 2}
+				{:else if step === WEIGHT}
 					<div class="ob-body"><div class="ob-col ob-mid">
 						{@render title(t('Quanto pesi?'), t('I tuoi dati sono privati e al sicuro.'))}
 						<div class="card minutes">

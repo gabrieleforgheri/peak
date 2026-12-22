@@ -281,7 +281,12 @@ struct CoachQuestionsView: View {
     @State private var weightKg = 75.0
     @State private var weightTouched = false
     @State private var showPlan = false
+    /// Chi ha già una pesata (per esempio dalle pagine del primo avvio) non se la sente chiedere di nuovo; deciso all'apertura.
+    @State private var skipWeight = false
+    private static let weightStep = 2
     private static let summaryStep = 9
+    private var totalSteps: Int { Self.summaryStep + (skipWeight ? 0 : 1) }
+    private var shownStep: Int { step + (skipWeight && step > Self.weightStep ? 0 : 1) }
     private static let pickable = Equipment.all.filter { $0 != "bodyweight" }
     private static let goalNames = ["muscle": "Aumentare la massa muscolare", "strength": "Diventare più forte", "fitness": "Perdere grasso"]
     private static let goalHints = ["muscle": "Più massa muscolare, ripetizioni medie e tante serie.", "strength": "Pesi più alti, poche ripetizioni sui movimenti principali.",
@@ -297,10 +302,10 @@ struct CoachQuestionsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ProgressView(value: Double(step + 1), total: Double(Self.summaryStep + 1))
+            ProgressView(value: Double(shownStep), total: Double(totalSteps))
                 .tint(settings.accentColor)
                 .padding(.horizontal, Theme.Space.l)
-                .accessibilityLabel(Text(verbatim: String(format: "Passo %@ di %@".tr, "\(step + 1)", "\(Self.summaryStep + 1)")))
+                .accessibilityLabel(Text(verbatim: String(format: "Passo %@ di %@".tr, "\(shownStep)", "\(totalSteps)")))
             ScrollView {
                 VStack(alignment: .leading, spacing: Theme.Space.l) { page }
                     .padding(Theme.Space.l)
@@ -312,7 +317,7 @@ struct CoachQuestionsView: View {
                     Button("Salva e usa questa scheda") { save() }.disabled(preview == nil)
                 } else {
                     Button(step == Self.summaryStep - 1 ? "Vedi il riepilogo" : "Continua") { go(step + 1) }
-                        .disabled(step == 2 && !OnboardingView.validWeight.contains(weightKg))
+                        .disabled(step == Self.weightStep && !OnboardingView.validWeight.contains(weightKg))
                 }
             }
             .buttonStyle(PrimaryButtonStyle(tint: settings.accentColor))
@@ -343,13 +348,14 @@ struct CoachQuestionsView: View {
                 a.minutes = Coach.recommendedMinutes
                 a.cardio = Coach.Cardio.none
             }
-            if let last = weights.first?.weight { weightKg = last }
+            if let last = weights.first?.weight { weightKg = last; skipWeight = true }
         }
     }
 
     private func go(_ n: Int) {
-        withAnimation(.snappy) { step = n }
-        if n == Self.summaryStep {
+        let target = skipWeight && n == Self.weightStep ? (n > step ? n + 1 : n - 1) : n
+        withAnimation(.snappy) { step = target }
+        if target == Self.summaryStep {
             var answers = a
             answers.excluded = settings.excludedExercises
             preview = Coach.generate(answers, catalog: Programs.coachCatalog, suggested: Set(Onboarding.suggested.values.flatMap { $0 }),
@@ -390,7 +396,7 @@ struct CoachQuestionsView: View {
             ForEach(Coach.Level.allCases, id: \.self) { v in
                 option((ProgramNames.level[v.rawValue] ?? "").tr, (Self.levelHints[v.rawValue] ?? "").tr, a.level == v) { a.level = v }
             }
-        case 2:
+        case Self.weightStep:
             title("Quanto pesi?", "I tuoi dati sono privati e al sicuro.")
             GlassCard(padding: Theme.Space.l, tint: settings.accentColor) {
                 WeightStepper(kilograms: Binding(get: { weightKg }, set: { weightKg = $0; weightTouched = true }), step: 0, unit: settings.unit, tint: settings.accentColor,

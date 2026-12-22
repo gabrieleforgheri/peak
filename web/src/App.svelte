@@ -7,6 +7,7 @@
 	import { pageIn, toastFx } from './lib/fx.ts'
 	import { adoptLooseTemplates } from './lib/actions.ts'
 	import { keepAwake } from './lib/wakelock.ts'
+	import { ONBOARDING_KEY } from './lib/onboarding.ts'
 	import ActiveBar from './components/ActiveBar.svelte'
 	import StillWorking from './components/StillWorking.svelte'
 	import Icon from './components/Icon.svelte'
@@ -64,13 +65,17 @@
 	// il primo avvio di un account vuoto: resta finché non finisce, anche se nel frattempo i dati ci sono (li crea lui)
 	let onboardHeld = $state(false)
 	let onboarded = $state(false)
-	const onboarding = $derived(!onboarded && (onboardHeld || (S.ready && S.synced && !m.hasData)))
+	// vuoto lo dice il server, non la copia locale: i dati possono essere nati su un altro dispositivo dopo l'ultima apertura
+	const checked = $derived(S.lastSync > 0 || !S.online || !!S.error || S.auth !== 'ok')
+	const onboarding = $derived(!onboarded && S.ready && (onboardHeld || (checked && ( (S.synced && !m.hasData) || (!!localStorage.getItem(ONBOARDING_KEY) && !m.exercises.length && !m.workouts.length)))))
 	$effect(() => { if (onboarding) onboardHeld = true })
 	// il tutorial parte da solo (dopo il primo avvio, o da «Rivedi il tutorial») e resta finché non lo chiudi, anche se intanto le impostazioni cambiano
 	let tutorialHeld = $state(false)
-	const wantTutorial = $derived(S.ready && S.synced && !onboarding && m.settings.weeklyGoal > 0 && (!m.settings.tutorialDone || m.settings.tourSeen < 2))
+	// chi arriva da un invito o da un link vede prima quello: il giro parte quando torna alle pagine principali
+	const linked = $derived(tab === 'invite' || tab === 'shared' || (tab === 'amici' && route.parts.length > 1))
+	const wantTutorial = $derived(!linked && S.ready && S.synced && !onboarding && m.settings.weeklyGoal > 0 && (!m.settings.tutorialDone || m.settings.tourSeen < 2))
 	$effect(() => { if (wantTutorial) tutorialHeld = true })
-	const loading = $derived(!S.ready || (!S.synced && !m.hasData && S.auth !== 'expired'))
+	const loading = $derived(!S.ready || (!checked && !m.hasData && !onboardHeld) || (!S.synced && !m.hasData && S.auth !== 'expired'))
 	// le schede (barra in basso o binario a sinistra) si vedono solo nelle pagine principali
 	const showNav = $derived(!deep && tab !== 'impostazioni')
 	const offline = $derived(S.error === 'offline' && !S.user)

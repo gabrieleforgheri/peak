@@ -13,7 +13,10 @@ struct OnboardingView: View {
 
     var onFinish: () -> Void
 
-    enum Step { case welcome, intro, units, health, sex, birth, height, weight, heard, path, days, groups, machines, plan, friends, ready }
+    /// Il passo in corso (UserDefaults): se l'app si chiude a metà si riprende da lì. Il peso già salvato, da solo, farebbe sembrare l'app avviata.
+    static let stepKey = "onboarding.step"
+
+    enum Step: String { case welcome, intro, units, health, sex, birth, height, weight, heard, path, days, groups, machines, plan, friends, ready }
 
     /// I passi di questo primo avvio: Salute solo dove esiste, gli amici solo con l'account yG collegato.
     private var flow: [Step] {
@@ -49,6 +52,9 @@ struct OnboardingView: View {
     @State private var searching = false
 
     @State private var plan: Onboarding.Made?
+    /// La scheda fatta dall'allenatore in questo primo avvio, con i macchinari creati insieme.
+    @State private var coached: Onboarding.Made?
+    @State private var ownedBefore: Set<UUID> = []
     @State private var made: [(group: MuscleGroup, name: String, count: Int)] = []
     @State private var composed = false
     @State private var pending: Task<Void, Never>?
@@ -92,7 +98,10 @@ struct OnboardingView: View {
                     coaching = false
                     guided = true
                     // i giorni li ha già scelti con l'allenatore: niente seconda domanda sull'obiettivo
-                    if settings.weeklyGoal == 0 { settings.weeklyGoal = settings.coach?.days ?? 3 }
+                    if let coach = settings.coach {
+                        settings.weeklyGoal = coach.days
+                        if let program = UUID(uuidString: coach.program) { coached = Onboarding.Made(program: program, exercises: exerciseIDs().filter { !ownedBefore.contains($0) }) }
+                    }
                     next()
                 }
             }
@@ -112,6 +121,8 @@ struct OnboardingView: View {
             try? await Task.sleep(for: .milliseconds(200))
             late = 3
         }
+        .onAppear(perform: resume)
+        .onChange(of: step) { UserDefaults.standard.set(current.rawValue, forKey: Self.stepKey) }
         .onDisappear { pending?.cancel() }
     }
 
@@ -182,6 +193,12 @@ struct OnboardingView: View {
             self.plan = nil
             composed = false
         }
+        // tornando a «Come vuoi cominciare?» la scheda dell'allenatore si toglie: chi ci ripensa non se ne ritrova due
+        if step > 0, flow[step - 1] == .path, guided == true, let coached {
+            Onboarding.undoPlan(coached, context: context, settings: settings)
+            settings.coach = nil
+            self.coached = nil
+        }
         Haptics.tap()
         go(step - 1)
     }
@@ -193,6 +210,18 @@ struct OnboardingView: View {
     }
 
     private func next() { go(step + 1) }
+
+    private func exerciseIDs() -> [UUID] { ((try? context.fetch(FetchDescriptor<Exercise>())) ?? []).map(\.uuid) }
+
+    /// Riprende il passo salvato: le scelte non salvate (giorni, gruppi, macchinari) si rifanno. Con una scheda non si riprende (`RootView.decide`).
+    private func resume() {
+        guard let raw = UserDefaults.standard.string(forKey: Self.stepKey), let saved = Step(rawValue: raw) else { return }
+        let target: Step = switch saved {
+        case .days, .groups, .machines, .plan, .friends, .ready: .path
+        default: saved
+        }
+        if let i = flow.firstIndex(of: target) { step = i; heroSeen = true; late = 3 }
+    }
 
     // MARK: - Gli schermi
 
@@ -628,7 +657,7 @@ struct OnboardingView: View {
                         guided = false
                         next()
                     }
-                    pathOption("Voglio essere guidato", "Qualche domanda e l'allenatore prepara una scheda su misura.") { coaching = true }
+                    pathOption("Voglio essere guidato", "Qualche domanda e l'allenatore prepara una scheda su misura.") { ownedBefore = Set(exerciseIDs()); coaching = true }
                 }
                 .padding(.top, Theme.Space.xl)
             }
