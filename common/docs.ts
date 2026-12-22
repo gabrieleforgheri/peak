@@ -37,6 +37,8 @@ export const floorSec = (ms: number): number => Math.floor(ms / 1000) * 1000
 export const isoSec = (ms: number): string => new Date(floorSec(ms)).toISOString().replace('.000Z', 'Z')
 
 const ISO_RE = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/
+/** Il carico massimo in kg di una serie, di una riga di scheda o di un massimale. */
+export const MAX_WEIGHT = 2000
 const MIN_MS = Date.UTC(2000, 0, 1)
 const MAX_MS = Date.UTC(2100, 0, 1)
 
@@ -404,7 +406,7 @@ function cleanRows(raw: unknown, seen: Set<string>): PlanRow[] | null {
     if (typeof r !== 'object' || r === null) return null
     const o = r as Record<string, unknown>
     const id = normUuid(o.id)
-    const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, 2000)
+    const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, MAX_WEIGHT)
     const repsMin = int(o.repsMin ?? 0, 0, 1000)
     const repsMax = int(o.repsMax ?? 0, 0, 1000)
     if (!id || seen.has(id) || !(ROW_TYPES as readonly unknown[]).includes(o.type)) return null
@@ -430,7 +432,7 @@ export function cleanItems(raw: unknown): TemplateItem[] | null {
     const sets = int(o.sets ?? 0, 0, 20)
     const repsMin = int(o.repsMin ?? 0, 0, 100)
     const repsMax = int(o.repsMax ?? 0, 0, 100)
-    const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, 2000)
+    const weight = o.weight === null || o.weight === undefined ? null : num(o.weight, 0, MAX_WEIGHT)
     if (!exercise || sets === null || repsMin === null || repsMax === null || repsMin > repsMax) return null
     if (o.weight != null && weight === null) return null
     const item: TemplateItem = { exercise, sets, repsMin, repsMax, weight }
@@ -462,7 +464,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
       const name = str(o.name, 80, 1)?.trim()
       if (!name) return fail('name')
       if (!(MUSCLE_GROUPS as readonly unknown[]).includes(o.muscleGroup)) return fail('muscleGroup')
-      const notes = str(o.notes ?? '', 2000)
+      const notes = str(o.notes ?? '', MAX_WEIGHT)
       const incrementStep = num(o.incrementStep, 0.01, 100)
       const sortIndex = int(o.sortIndex ?? 0, -1e6, 1e6)
       const createdAt = parseIso(o.createdAt)
@@ -507,7 +509,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
     case 'record': {
       const exercise = normUuid(o.exercise)
       const date = parseIso(o.date)
-      const weight = num(o.weight, 0.01, 2000)
+      const weight = num(o.weight, 0.01, MAX_WEIGHT)
       const reps = int(o.reps, 1, 1000)
       const note = str(o.note ?? '', 500)
       if (!exercise) return fail('exercise')
@@ -520,7 +522,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
     case 'workout': {
       const date = parseIso(o.date)
       const endedAt = o.endedAt === null || o.endedAt === undefined ? null : parseIso(o.endedAt)
-      const note = str(o.note ?? '', 2000)
+      const note = str(o.note ?? '', MAX_WEIGHT)
       const name = str(o.name ?? '', 80)
       const focus = cleanFocus(o.focus ?? '')
       const template = o.template == null || o.template === '' ? '' : normUuid(o.template)
@@ -553,7 +555,7 @@ export function parseDoc(kind: Kind, uuid: string, d: unknown): Parsed<DocDataMa
     case 'set': {
       const workout = normUuid(o.workout)
       const exercise = o.exercise === null || o.exercise === undefined ? null : normUuid(o.exercise)
-      const weight = num(o.weight, 0, 2000)
+      const weight = num(o.weight, 0, MAX_WEIGHT)
       const reps = int(o.reps, 0, 1000)
       const rpe = o.rpe === null || o.rpe === undefined ? null : num(o.rpe, 1, 10)
       const order = int(o.order ?? 0, 0, 1e6)

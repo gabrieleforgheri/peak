@@ -96,7 +96,8 @@ export function withNewRowIds(items: TemplateItem[], newId: () => string = newUu
 export const addItem = (list: TemplateItem[], exercise: string): TemplateItem[] =>
   list.some((i) => i.exercise === exercise) ? list : [...list, blankItem(exercise)]
 
-export const removeItem = (list: TemplateItem[], exercise: string): TemplateItem[] => list.filter((i) => i.exercise !== exercise)
+/** Il compagno rimasto da solo in un superset perde il numero. */
+export const removeItem = (list: TemplateItem[], exercise: string): TemplateItem[] => dropLoneSupersets(list.filter((i) => i.exercise !== exercise))
 
 /** Al posto di `from` mette `to`: stesse serie e ripetizioni, il peso torna "ultimo usato" (era per l'altro macchinario), anche nelle serie previste. */
 export const replaceItem = (list: TemplateItem[], from: string, to: string): TemplateItem[] =>

@@ -87,7 +87,7 @@ struct WorkoutHero: View {
                 goalBar
 
                 HStack(spacing: 8) {
-                    pill("\(shownStreak)", "settimane di fila", symbol: "flame.fill")
+                    pill("\(shownStreak)", shownStreak == 1 ? "settimana di fila" : "settimane di fila", symbol: "flame.fill")
                     if weekSessions > goal { pill(nil, "+\(weekSessions - goal) oltre l'obiettivo") }
                 }
                 .padding(.top, 8)

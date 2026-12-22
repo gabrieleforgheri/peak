@@ -430,7 +430,7 @@ struct WorkoutSummaryView: View {
     }
 
     private func recordLine(_ set: WorkoutSet) -> String {
-        Fmt.setLine(weight: set.weight, reps: set.reps, unit: settings.unit(for: set.exercise), singleArm: set.isOneLimbLine, group: set.exercise?.muscleGroup)
+        workout.setText(set, settings)
     }
 
     /// Una scheda: titolo, tasto di condivisione, contenuto. Larga quasi quanto la pagina, così si vede che ce n'è un'altra.

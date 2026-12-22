@@ -38,7 +38,7 @@ test('superset: raggruppare e togliere (fixture plan.json)', () => {
   const mk = (l: [string, number | null][]) => l.map(([e, s]) => ({ ...item(e), ...(s === null ? {} : { superset: s }) }))
   const pairs = (l: { exercise: string; superset?: number }[]) => l.map((i) => [i.exercise, i.superset ?? null])
   for (const c of F.superset) {
-    const out = 'join' in c ? joinSuperset(mk(c.items), c.join) : leaveSuperset(mk(c.items), c.leave)
+    const out = 'join' in c ? joinSuperset(mk(c.items), c.join) : 'remove' in c ? removeItem(mk(c.items), c.remove) : leaveSuperset(mk(c.items), c.leave)
     assert.deepEqual(pairs(out), c.expected, c.name)
   }
 })

@@ -42,8 +42,11 @@ export function metricText(metric: Metric, v: number, u?: Unit): string {
 	}
 }
 
-/** Una serie in una riga, secondo il tipo di misura dell'esercizio (a peso x ripetizioni: come sempre, con il segno dell'arto e il peso sopra la sbarra). */
-export function setText(ex: Ex, s: SetItem): string {
+/** Un massimale si scrive a mano solo dove conta il peso: `record` non ha secondi ne' metri. */
+export const manualMax = (ex: Ex): boolean => ex.measure === undefined || ex.measure === 'weighted' || ex.measure === 'assisted'
+
+/** Una serie (o un massimale) in una riga, secondo il tipo di misura dell'esercizio (a peso x ripetizioni: come sempre, con il segno dell'arto e il peso sopra la sbarra). */
+export function setText(ex: Ex, s: Pick<SetItem, 'weight' | 'reps' | 'seconds' | 'distance' | 'singleArm'>): string {
 	const u = unitOf(ex)
 	const w = s.weight, reps = s.reps, sec = s.seconds ?? 0, dist = s.distance ?? 0
 	switch (ex.measure) {

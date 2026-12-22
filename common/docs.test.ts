@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { cleanItems, EQUIPMENT, FIELD_FORMAT, FORMAT, KIND_FORMAT, KINDS, kindsNewerThan, LENGTH_FIELDS, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
+import { newUuid, MAX_WEIGHT, cleanItems, EQUIPMENT, FIELD_FORMAT, FORMAT, KIND_FORMAT, KINDS, kindsNewerThan, LENGTH_FIELDS, parseDoc, parseIso, upgradeDoc, KEEP_IF_ABSENT, LEGACY_SETTINGS, SETTING_DEFAULTS } from './docs.ts'
 
 const U = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`
 const item = { exercise: U(1), sets: 4, repsMin: 8, repsMax: 10, weight: 60 }
@@ -354,4 +354,10 @@ test('formato per campo: ogni campo opzionale che parseDoc legge ha la sua voce 
 
 test('formato per campo: quali tipi un client non conosce', () => {
   assert.deepEqual([kindsNewerThan(0), kindsNewerThan(1), kindsNewerThan(2), kindsNewerThan(FORMAT)], [['measurement'], ['measurement'], [], []])
+})
+
+test('un allenamento con un carico oltre MAX_WEIGHT si rifiuta: i campi del client si fermano prima', () => {
+  const doc = (weight: number) => ({ date: '2026-01-01T10:00:00Z', endedAt: null, note: '', name: 'x', focus: '', template: '', plan: [{ exercise: newUuid(), sets: 1, repsMin: 5, repsMax: 5, weight }] })
+  assert.ok('data' in parseDoc('workout', newUuid(), doc(MAX_WEIGHT)))
+  assert.ok('error' in parseDoc('workout', newUuid(), doc(MAX_WEIGHT + 1)))
 })

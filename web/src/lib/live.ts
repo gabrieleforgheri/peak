@@ -2,7 +2,7 @@
 // sta in common/session.ts; qui si scrivono i documenti. Ogni funzione rilegge il modello da sola, e dentro un batch() non lo rilegge
 // più: il modello si aggiorna solo a batch finito. Tutto locale e sincrono, così la spunta è immediata anche senza rete.
 
-import { MAX_ROWS, isoSec, newUuid, type PlanRow, type RowType, type SetDoc, type TemplateItem } from '@common/docs.ts'
+import { MAX_ROWS, MAX_WEIGHT, isoSec, newUuid, type PlanRow, type RowType, type SetDoc, type TemplateItem } from '@common/docs.ts'
 import { defaultBarWeightFor, round2, type Measure } from '@common/domain.ts'
 import { suggestedGlyph } from '@common/glyph.ts'
 import { blankItem, joinSuperset, leaveSuperset, removeItem, replaceItem, summarizeRows } from '@common/plan.ts'
@@ -70,7 +70,8 @@ export function weightCodec(ex: Ex) {
 	return {
 		mode, bar, unit: u,
 		toField: (kg: number): number => { const v = toUnit(kg, u); return side ? Math.max(0, round2((v - bar) / 2)) : rel ? Math.max(0, round2(v - bar)) : v },
-		toKg: (v: number): number => fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v, u),
+		// oltre MAX_WEIGHT il server scarta l'intero documento: un tasto di troppo terrebbe l'allenamento solo qui
+		toKg: (v: number): number => Math.min(MAX_WEIGHT, fromUnit(side ? round2(v * 2 + bar) : rel ? round2(v + bar) : v, u)),
 	}
 }
 

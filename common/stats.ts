@@ -156,16 +156,18 @@ export function endPause(s: PauseState, now: number): PauseState {
 
 /**
  * Cambia a mano l'inizio e/o la durata. Prima l'inizio, poi la durata: in un allenamento concluso la durata sposta la fine,
- * in uno in corso sposta l'inizio (la fine è adesso). Le pause restano com'erano.
+ * in uno in corso sposta l'inizio (la fine è adesso). Le pause restano com'erano. Un inizio dopo la fine sposta anche la fine
+ * (stessa durata), e la fine non va mai nel futuro.
  */
 export function editTimes(w: TimeSpan, edit: { date?: number; seconds?: number }, now: number): { date: number; endedAt: number | null } {
   let date = edit.date ?? w.date
   const ended = w.endedAt != null
   const extra = (w.paused ?? 0) * 1000 + (!ended && w.pausedAt != null ? Math.max(0, now - w.pausedAt) : 0)
   if (edit.seconds !== undefined) {
-    if (ended) return { date, endedAt: date + edit.seconds * 1000 + (w.paused ?? 0) * 1000 }
+    if (ended) return { date, endedAt: Math.max(date, Math.min(now, date + edit.seconds * 1000 + (w.paused ?? 0) * 1000)) }
     date = now - edit.seconds * 1000 - extra
   }
+  if (ended && date >= w.endedAt!) return { date, endedAt: Math.max(date, Math.min(now, date + w.endedAt! - w.date)) }
   return { date, endedAt: ended ? w.endedAt! : null }
 }
 

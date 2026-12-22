@@ -4,6 +4,7 @@
 		import { patchExercise } from '../lib/actions.ts'
 	import { exMatches } from '../lib/catalog.ts'
 	import { deltaOf, warmupFor } from '../lib/derive.ts'
+	import { setText } from '../lib/exstats.ts'
 	import { GROUP_NAMES, W, delta, relDay, unitOf } from '../lib/fmt.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -86,7 +87,7 @@
 						</div>
 						{#if ex.best}
 							<div style="text-align:right">
-								<div class="num" style="font-weight:800;font-size:19px">{W(ex.best.weight, false, unitOf(ex))} <span class="small muted" style="font-weight:600">{unitOf(ex)} × {ex.best.reps}</span></div>
+								<div class="num" style="font-weight:800;font-size:19px">{#if ex.measure}{setText(ex, ex.best)}{:else}{W(ex.best.weight, false, unitOf(ex))} <span class="small muted" style="font-weight:600">{unitOf(ex)} × {ex.best.reps}</span>{/if}</div>
 								{#if deltaOf(ex) !== null}<span class="badge pos">{delta(deltaOf(ex)!)}</span>{/if}
 							</div>
 						{/if}

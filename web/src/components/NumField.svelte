@@ -4,7 +4,7 @@
 
 	/**
 	 * Un numero scritto dentro la riga: tastiera decimale, virgola e punto valgono uguale, un tocco seleziona tutto e il valore
-	 * si registra quando si esce dal campo o si preme Invio (mai a ogni tasto). `time`: «1:30» o i secondi; vuoto = nessun valore.
+	 * si registra quando si esce dal campo o si preme Invio (mai a ogni tasto). `time`: «1:05:00», «1:30» o i secondi; vuoto = nessun valore.
 	 * Il grigio (`placeholder`) è ciò che si userebbe spuntando a campo vuoto.
 	 */
 	let { value, placeholder = '', kind = 'decimal', label, tone = '', max = 1e6, dataKey = '', oncommit, el = $bindable() }: {
@@ -22,8 +22,8 @@
 		const s = raw.trim()
 		if (!s) return null
 		if (kind === 'time' && s.includes(':')) {
-			const [m, sec] = s.split(':').map((x) => Number(x.replace(',', '.')))
-			return Number.isFinite(m) && Number.isFinite(sec) && m! >= 0 && sec! >= 0 ? Math.min(max, Math.round(m! * 60 + sec!)) : undefined
+			const p = s.split(':').map((x) => Number(x.replace(',', '.')))
+			return p.length <= 3 && p.every((x) => Number.isFinite(x) && x >= 0) ? Math.min(max, Math.round(p.reduce((n, x) => n * 60 + x, 0))) : undefined
 		}
 		const n = Number(s.replace(',', '.'))
 		if (!Number.isFinite(n) || n < 0) return undefined

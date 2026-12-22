@@ -48,11 +48,19 @@ enum ExerciseText {
     static func set(_ exercise: Exercise, weight: Double, reps: Int, seconds sec: Int?, distance: Double?, singleArm: Bool, unit: WeightUnit) -> String {
         // il peso sul bilanciere si legge senza la sbarra se il macchinario è impostato così
         if exercise.measure == .weightReps, exercise.weightDisplay == "relative", !exercise.perSide, exercise.barWeight > 0 {
-            let line = Fmt.setLine(weight: max(0, weight - exercise.barWeight), reps: reps, unit: unit, singleArm: singleArm, group: exercise.muscleGroup)
+            let line = Fmt.setLine(weight: Swift.max(0, weight - exercise.barWeight), reps: reps, unit: unit, singleArm: singleArm, group: exercise.muscleGroup)
             return "\(line) (\("tot.".tr) \(Fmt.weight(weight, unit: unit)))"
         }
         return set(exercise.measure, group: exercise.muscleGroup, weight: weight, reps: reps, seconds: sec, distance: distance, singleArm: singleArm, unit: unit)
     }
+
+    /// Un massimale in una riga, come una serie.
+    static func max(_ exercise: Exercise, _ r: MaxRecord, unit: WeightUnit) -> String {
+        set(exercise, weight: r.weight, reps: r.reps, seconds: r.seconds, distance: r.distance, singleArm: r.isOneLimbLine, unit: unit)
+    }
+
+    /// Un massimale si scrive a mano solo dove conta il peso: il documento `record` non ha secondi né metri. Come `manualMax` del web.
+    static func manualMax(_ exercise: Exercise) -> Bool { [.weightReps, .weighted, .assisted].contains(exercise.measure) }
 
     /// Una serie senza l'esercizio (quella di un amico): bastano tipo di misura e gruppo.
     static func set(_ measure: Measure, group: MuscleGroup, weight: Double, reps: Int, seconds sec: Int?, distance: Double?, singleArm: Bool, unit: WeightUnit) -> String {

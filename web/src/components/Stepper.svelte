@@ -17,8 +17,9 @@
 
 	function commit(e: Event) {
 		editing = false
-		const n = Number(String((e.target as HTMLInputElement).value).replace(',', '.'))
-		if (Number.isFinite(n)) set(n)
+		const s = (e.target as HTMLInputElement).value.trim().replace(',', '.')
+		const n = Number(s)
+		if (s && Number.isFinite(n)) set(n) // vuoto o illeggibile: resta il valore di prima
 	}
 </script>
 

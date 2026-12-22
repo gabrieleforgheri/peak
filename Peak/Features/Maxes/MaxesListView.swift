@@ -270,7 +270,9 @@ private struct ExerciseRow: View {
                 Spacer(minLength: 8)
 
                 VStack(alignment: .trailing, spacing: 4) {
-                    if let best {
+                    if let best, exercise.measure != .weightReps {
+                        Text(verbatim: ExerciseText.max(exercise, best, unit: unit)).font(Theme.Text.headline).foregroundStyle(Theme.textPrimary)
+                    } else if let best {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text(Fmt.weightValue(best.weight, unit: unit))
                                 .font(Theme.display(21))

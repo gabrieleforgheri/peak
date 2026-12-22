@@ -50,13 +50,16 @@ enum SessionNumber {
         value.formatted(.number.precision(.fractionLength(0...2)).grouping(.never))
     }
 
-    /// «1:30» o «90» (secondi).
+    /// «1:05:00», «1:30» o «90» (secondi).
     static func parseTime(_ text: String) -> Int? {
         let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ":", omittingEmptySubsequences: false)
-        guard !parts.isEmpty, parts.count <= 2, let last = parts.last.flatMap({ Int($0) }), last >= 0 else { return nil }
-        if parts.count == 1 { return last }
-        guard let minutes = Int(parts[0]), minutes >= 0 else { return nil }
-        return minutes * 60 + last
+        guard parts.count <= 3 else { return nil }
+        var total = 0
+        for part in parts {
+            guard let n = Int(part), (0...86400).contains(n) else { return nil }
+            total = total * 60 + n
+        }
+        return total
     }
 
     static func clock(_ seconds: Int) -> String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
@@ -103,11 +106,13 @@ struct SessionWeight {
     }
 
     func kilograms(_ value: Double) -> Double {
-        switch mode {
-        case .side: return unit.toKilograms(round2(value * 2 + bar))
-        case .relative: return unit.toKilograms(round2(value + bar))
-        case .total: return unit.toKilograms(value)
+        let total = switch mode {
+        case .side: round2(value * 2 + bar)
+        case .relative: round2(value + bar)
+        case .total: value
         }
+        // oltre 2000 kg (MAX_WEIGHT in common/docs.ts) il server scarta l'intero documento
+        return min(2000, unit.toKilograms(total))
     }
 
     var tag: String { mode == .side ? "/lato" : mode == .relative ? "dischi" : "" }

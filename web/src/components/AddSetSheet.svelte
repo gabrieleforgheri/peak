@@ -182,7 +182,7 @@
 		<!-- CARD RIPETIZIONI -->
 		<div class="card">
 			<div class="sec-title" style="margin-top:0">{t('Ripetizioni')}</div>
-			<Stepper bind:value={reps} step={1} min={1} max={50} integer />
+			<Stepper bind:value={reps} step={1} min={1} max={1000} integer />
 			<div class="chips" style="margin-top:8px">
 				{#each [1, 3, 5, 8, 10, 12] as q}<button class="chip" class:on={reps === q} onclick={() => (reps = q)}>{q}</button>{/each}
 			</div>

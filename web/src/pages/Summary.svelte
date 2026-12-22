@@ -3,7 +3,9 @@
 	import { itemsFromWorkout, saveWorkout, setSetting, templateChanges, updateTemplateFromWorkout } from '../lib/actions.ts'
 	import { liftComparison, weekStart, weeklyGoal, weeklyStreak } from '@common/stats.ts'
 	import { dayKey } from '@common/statistics.ts'
-	import { V, dateLong, dateTime, duration, setLine, unitOf, wkSeconds } from '../lib/fmt.ts'
+	import { setText } from '../lib/exstats.ts'
+	import { V, dateLong, dateTime, duration, setLine, wkSeconds } from '../lib/fmt.ts'
+	import type { SetItem } from '../lib/types.ts'
 	import { MEDAL, TIERS, fmtMedal, medalsAt } from '../lib/medalinfo.ts'
 	import { locale, t, tn } from '../lib/i18n.ts'
 	import { go } from '../lib/router.svelte.ts'
@@ -88,10 +90,11 @@
 		{ value: String(wk.workingSets), label: t('Serie') }, { value: String(exCount), label: t('Esercizi') },
 	] : [])
 	const compareText = $derived(compare ? LIFT_NAMES[compare.object](compare.count) : '')
+	const prText = (s: SetItem) => { const ex = m.exById.get(s.exercise ?? ''); return ex ? setText(ex, s) : setLine(s.weight, s.reps, s.singleArm) }
 	function share(kind: 'records' | 'week' | 'muscles' | 'exercises' | 'compare') {
 		if (!wk) return
 		const title = t('Il tuo {0}° allenamento', nth)
-		sharing = kind === 'records' ? { title: t('Record di oggi'), subtitle: sub, stats: [{ value: String(prs.length), label: t('Record') }], list: prs.map((s) => ({ label: m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso'), value: setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? ''))) })) }
+		sharing = kind === 'records' ? { title: t('Record di oggi'), subtitle: sub, stats: [{ value: String(prs.length), label: t('Record') }], list: prs.map((s) => ({ label: m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso'), value: prText(s) })) }
 			: kind === 'week' ? { title: t('Ultimi 7 giorni'), subtitle: sub, stats: [{ value: String(last7.count), label: t('Allenamenti') }, { value: V(last7.volume), label: t('Volume') }, { value: String(last7.sets), label: t('Serie') }] }
 			: kind === 'muscles' ? { title, subtitle: sub, stats: numbers, listTitle: t('Muscoli lavorati'), list: percent.slice(0, 6).map((x) => ({ label: x.name, value: `${x.pct}%` })) }
 			: kind === 'exercises' ? { title, subtitle: sub, listTitle: t('Esercizi'), list: byEx.map((e) => ({ label: e.ex!.name, value: bestSetText(e.ex!, e.sets) })) }
@@ -228,7 +231,7 @@
 					<header><b>{t('Record di oggi')}</b><button class="icon-btn" onclick={() => share('records')} aria-label={t('Condividi questa scheda')}><Icon name="share" size={18} /></button></header>
 					<div class="list">
 						{#each prs as s (s.uuid)}
-							<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{setLine(s.weight, s.reps, s.singleArm, m.exById.get(s.exercise ?? '')?.muscleGroup, unitOf(m.exById.get(s.exercise ?? '')))}</span><span class="badge pos">PR</span></div>
+							<div class="item"><div class="grow"><b>{m.exById.get(s.exercise ?? '')?.name ?? t('Esercizio rimosso')}</b></div><span class="num">{prText(s)}</span><span class="badge pos">PR</span></div>
 						{/each}
 					</div>
 				</section>

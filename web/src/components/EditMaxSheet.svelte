@@ -48,7 +48,7 @@
 			</div>
 			<Stepper bind:value={weight} {step} min={0} max={maxShown} unit={unit()} />
 			<div class="sec-title">{t('Ripetizioni')}</div>
-			<Stepper bind:value={reps} step={1} min={1} max={50} integer />
+			<Stepper bind:value={reps} step={1} min={1} max={1000} integer />
 		</div>
 		<div class="card">
 			<div class="row between">

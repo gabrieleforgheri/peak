@@ -202,7 +202,11 @@ struct ExerciseDetailView: View {
 
                         if let best = exercise.bestRecord {
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                if exercise.measure != .weightReps {
+                                    Text(verbatim: ExerciseText.max(exercise, best, unit: unit))
+                                        .font(Theme.display(34))
+                                        .foregroundStyle(Theme.textPrimary)
+                                } else { HStack(alignment: .firstTextBaseline, spacing: 6) {
                                     CountText(value: best.weight) { Fmt.weightValue($0, unit: unit) }
                                         .font(Theme.display(52))
                                         .foregroundStyle(Theme.textPrimary)
@@ -212,7 +216,7 @@ struct ExerciseDetailView: View {
                                     Text("× \(best.reps)")
                                         .font(Theme.rounded(18, .semibold))
                                         .foregroundStyle(Theme.textSecondary)
-                                }
+                                } }
                                 HStack(spacing: 8) {
                                     Text("Massimale attuale · \(Fmt.date(best.date))")
                                         .font(Theme.rounded(12, .medium))
@@ -273,12 +277,14 @@ struct ExerciseDetailView: View {
                     }
                 }
 
-                Button {
-                    showingNewRecord = true
-                } label: {
-                    Label("Aggiorna massimale", systemImage: "arrow.up.circle.fill")
+                if ExerciseText.manualMax(exercise) {
+                    Button {
+                        showingNewRecord = true
+                    } label: {
+                        Label("Aggiorna massimale", systemImage: "arrow.up.circle.fill")
+                    }
+                    .buttonStyle(PrimaryButtonStyle(tint: tint))
                 }
-                .buttonStyle(PrimaryButtonStyle(tint: tint))
             }
             .background {
                 ExerciseCardBackground(exercise: exercise)
@@ -354,7 +360,7 @@ struct ExerciseDetailView: View {
                             .frame(width: 8, height: 8)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(Fmt.setLine(weight: record.weight, reps: record.reps, unit: unit, singleArm: record.isOneLimbLine, group: exercise.muscleGroup))
+                            Text(ExerciseText.max(exercise, record, unit: unit))
                                 .font(Theme.rounded(14, .semibold))
                                 .foregroundStyle(Theme.textPrimary)
                             Text(Fmt.date(record.date) + (record.isEstimated ? " · da allenamento".tr : ""))

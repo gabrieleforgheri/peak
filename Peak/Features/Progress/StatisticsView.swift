@@ -58,7 +58,7 @@ struct StatisticsView: View {
                                     Text(Fmt.relativeDay(pair.record.date)).font(Theme.Text.caption).foregroundStyle(Theme.textTertiary)
                                 }
                                 Spacer(minLength: Theme.Space.s)
-                                Text(Fmt.setLine(weight: pair.record.weight, reps: pair.record.reps, unit: settings.unit)).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
+                                Text(ExerciseText.max(pair.exercise, pair.record, unit: settings.unit(for: pair.exercise))).font(Theme.Text.subhead).foregroundStyle(Theme.textPrimary)
                             }
                             .accessibilityElement(children: .combine)
                         }

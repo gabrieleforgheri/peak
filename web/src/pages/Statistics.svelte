@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { setText } from '../lib/exstats.ts'
 	import { MUSCLE_GROUPS } from '@common/docs.ts'
 	import { MUSCLES, MUSCLE_INFO, type Muscle } from '@common/muscle-info.ts'
 	import {
@@ -91,7 +92,7 @@
 	let allProgress = $state(false)
 
 	// ---- record recenti (stavano in «Me») ----
-	const latest = $derived(m.exercises.flatMap((e) => e.records.map((r) => ({ ...r, name: e.name }))).sort((a, b) => b.date - a.date).slice(0, 4))
+	const latest = $derived(m.exercises.flatMap((e) => e.records.map((r) => ({ ...r, name: e.name, text: setText(e, r) }))).sort((a, b) => b.date - a.date).slice(0, 4))
 </script>
 
 <main class="screen no-tabs wide page" use:stagger>
@@ -254,7 +255,7 @@
 				<div class="sec-title">{t('Record recenti')}</div>
 				<div class="card list">
 					{#each latest as r (r.uuid)}
-						<div class="item"><span class="trophy"><Icon name="trophy" size={18} /></span><div class="grow ellipsis"><b>{r.name}</b><div class="small muted">{relDay(r.date)}</div></div><b class="num">{W(r.weight)} × {r.reps}</b></div>
+						<div class="item"><span class="trophy"><Icon name="trophy" size={18} /></span><div class="grow ellipsis"><b>{r.name}</b><div class="small muted">{relDay(r.date)}</div></div><b class="num">{r.text}</b></div>
 					{/each}
 				</div>
 			</div>

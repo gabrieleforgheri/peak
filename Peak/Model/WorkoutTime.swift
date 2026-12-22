@@ -39,15 +39,17 @@ enum WorkoutTime {
     }
 
     /// Cambia a mano l'inizio e/o la durata: prima l'inizio, poi la durata. In un allenamento concluso la durata sposta la fine, in uno in
-    /// corso sposta l'inizio (la fine è adesso). Le pause restano com'erano.
+    /// corso sposta l'inizio (la fine è adesso). Le pause restano com'erano. Un inizio dopo la fine sposta anche la fine (stessa durata),
+    /// e la fine non va mai nel futuro.
     static func editTimes(date: Date, endedAt: Date?, paused: Int, pausedAt: Date?, newDate: Date?, newSeconds: Int?, now: Date) -> (date: Date, endedAt: Date?) {
         var start = newDate ?? date
         let ended = endedAt != nil
         let extra = Double(paused) + (!ended ? pausedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0 : 0)
         if let secs = newSeconds {
-            if ended { return (start, start.addingTimeInterval(Double(secs) + Double(paused))) }
+            if ended { return (start, max(start, min(now, start.addingTimeInterval(Double(secs) + Double(paused))))) }
             start = now.addingTimeInterval(-(Double(secs) + extra))
         }
+        if let end = endedAt, start >= end { return (start, max(start, min(now, start.addingTimeInterval(end.timeIntervalSince(date))))) }
         return (start, endedAt)
     }
 }

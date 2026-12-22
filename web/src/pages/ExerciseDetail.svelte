@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { hasOneRm, oneRepMax } from '@common/domain.ts'
+	import { manualMax, setText } from '../lib/exstats.ts'
 	import { GROUP_NAMES, W, dateLong, delta, toUnit, unitOf } from '../lib/fmt.ts'
 	import { deltaOf } from '../lib/derive.ts'
 	import { locale, t } from '../lib/i18n.ts'
@@ -77,7 +78,7 @@
 								{#if ex.best?.isAuto}<span class="badge">{t('da allenamento')}</span>{/if}
 							</div>
 							{#if ex.best}
-								<div class="big num" style="margin-top:6px">{W(ex.best.weight, false, unitOf(ex))}<span class="mid muted"> {unitOf(ex)} × {ex.best.reps}</span></div>
+								<div class="big num" style="margin-top:6px">{#if ex.measure}{setText(ex, ex.best)}{:else}{W(ex.best.weight, false, unitOf(ex))}<span class="mid muted"> {unitOf(ex)} × {ex.best.reps}</span>{/if}</div>
 								<div class="small muted">{dateLong(ex.best.date)}
 									{#if deltaOf(ex) !== null}<span class="badge pos" style="margin-left:6px">{delta(deltaOf(ex)!)}</span>{/if}
 								</div>
@@ -104,7 +105,7 @@
 							</button>
 						{/if}
 					</div>
-					<button class="btn primary block" style="margin-top:14px" onclick={() => (updating = true)}>{t('Aggiorna massimale')}</button>
+					{#if manualMax(ex)}<button class="btn primary block" style="margin-top:14px" onclick={() => (updating = true)}>{t('Aggiorna massimale')}</button>{/if}
 				</div>
 			</div>
 		

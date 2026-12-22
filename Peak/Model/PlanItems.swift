@@ -200,7 +200,7 @@ enum Plan {
     }
 
     static func removing(_ list: [TemplateItem], _ exercise: UUID) -> [TemplateItem] {
-        list.filter { $0.exercise != exercise }
+        droppingLoneSupersets(list.filter { $0.exercise != exercise }) // il compagno rimasto da solo perde il numero
     }
 
     /// Al posto di `from` mette `to`: stesse serie e ripetizioni, il peso torna «ultimo usato» (era per l'altro macchinario), anche nelle serie previste.
