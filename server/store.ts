@@ -70,7 +70,7 @@ INSERT OR IGNORE INTO rev_counter (id, rev) SELECT 1, COALESCE(MAX(rev), 0) FROM
 export const SESSION_USER_SQL = 'SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?'
 export const DEVICE_USER_SQL = 'SELECT u.*, d.id AS device_id, d.used_at AS used_at FROM devices d JOIN users u ON u.id = d.user_id WHERE d.token_hash = ?'
 
-export interface User { id: number; sub: string; email: string; username: string; name: string; consent_at?: number | null }
+export interface User { id: number; sub: string; email: string; username: string; name: string; consent_at?: number | null; created_at: number }
 /** Who is shown to others: the yG username, never the email. */
 export interface Person { id: number; username: string; name: string }
 export type FriendState = 'none' | 'friends' | 'sent' | 'received'
@@ -272,7 +272,7 @@ export function openStore(dataDir: string) {
       const found = q.userBySub.get(sub) as unknown as User | undefined
       if (found) { q.updateUser.run(email, username, name, found.id); return { ...found, email, username, name } }
       const id = Number(q.insertUser.run(sub, email, username, name, now).lastInsertRowid)
-      return { id, sub, email, username, name }
+      return { id, sub, email, username, name, created_at: now }
     },
     setConsent: (userId: number, version: string, now = Date.now()) => void db.prepare('UPDATE users SET consent_at = ?, consent_version = ? WHERE id = ?').run(now, version, userId),
     /** The person and everything they have: account deleted on yrb4g.com, or consent withdrawn. Likes, comments, shares and `notif_seen` cascade. */
@@ -302,7 +302,7 @@ export function openStore(dataDir: string) {
       const r = q.deviceUser.get(hash(token)) as unknown as (User & { device_id: number; used_at: number | null }) | undefined
       if (!r) return undefined
       if (!r.used_at || now - r.used_at > 60_000) q.touchDevice.run(now, r.device_id)
-      return { user: { id: r.id, sub: r.sub, email: r.email, username: r.username, name: r.name, consent_at: r.consent_at }, deviceId: r.device_id }
+      return { user: { id: r.id, sub: r.sub, email: r.email, username: r.username, name: r.name, created_at: r.created_at, consent_at: r.consent_at }, deviceId: r.device_id }
     },
     listDevices: (userId: number) => q.listDevices.all(userId) as unknown as Device[],
     deleteDevice: (userId: number, id: number) => Number(q.delDevice.run(id, userId).changes) > 0,

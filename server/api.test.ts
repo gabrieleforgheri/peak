@@ -77,6 +77,7 @@ test('senza credenziali 401; il cookie vale solo same-origin; il Bearer vale ovu
   assert.equal((await call('/api/me', { h })).status, 200)
   assert.equal((await call('/api/me', { h: { cookie: h.cookie } })).status, 401, 'un link di un altro sito non deve usare la sessione')
   assert.equal((await call('/api/me', { h: { cookie: h.cookie, 'sec-fetch-site': 'cross-site' } })).status, 401)
+  assert.equal((await (await call('/api/me', { h })).json()).since, app.store.userById(user.id)!.created_at, 'lets a browser notice a deleted and recreated account')
   const token = app.store.createDevice(user.id, 'Peak · test')
   assert.equal((await call('/api/me', { h: { authorization: `Bearer ${token}` } })).status, 200)
   assert.equal((await call('/api/me', { h: { authorization: 'Bearer sbagliato' } })).status, 401)
@@ -292,7 +293,13 @@ test('login web: PKCE, nonce, gruppo; poi il cookie apre la pagina', async () =>
   const flow = start.headers.getSetCookie().find((c) => c.startsWith('peak_flow='))!.split(';')[0]
   // state sbagliato → si riparte dal login, senza sessione
   const wrong = await call('/auth/callback?code=c&state=sbagliato', { h: { cookie: flow } })
-  assert.equal(wrong.headers.get('location'), '/auth/login')
+  assert.equal(wrong.headers.get('location'), '/auth/login?again=1')
+  // cookies refused: the restarted sign-in comes back without its own, and the loop stops on a page that says so
+  const noCookies = await call('/auth/callback?code=x&state=again.whatever')
+  assert.equal(noCookies.status, 400)
+  assert.match(await noCookies.text(), /cookie/i)
+  const empty = await call('/auth/app/token', { method: 'POST', body: 'null' })
+  assert.equal(empty.status, 400)
   // the first time: no session before the consent to the health data
   const ask = await call(`/auth/callback?code=c&state=${auth.searchParams.get('state')}`, { h: { cookie: flow } })
   assert.equal(ask.status, 200)

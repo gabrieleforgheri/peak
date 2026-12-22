@@ -37,6 +37,8 @@ const FLOW = 'peak_flow'
 const HOME = 'https://yrb4g.com/account'
 const APP_CALLBACK = 'peak://login'
 const CODE_MS = 60_000
+/** Start of the `state` of a sign-in restarted by the callback: if its cookie is missing too, the browser refuses cookies. */
+const AGAIN = 'again.'
 /** The text of the consent: change the date when its meaning changes, the database keeps which one the person saw. */
 const CONSENT_VERSION = '2026-12-15'
 /** iPhones linked before the consent existed keep working until here; then they get a 401 and, linking again, the question. */
@@ -47,6 +49,7 @@ const T = {
   it: {
     notConfigured: ['Il login non è configurato', 'Mancano le credenziali del login di yrb4g.com.'],
     down: ['Il login non risponde', 'Il servizio di accesso di yrb4g.com non risponde. Riprova fra qualche minuto.'],
+    invalid: 'La risposta del login non è valida o è scaduta. Riprova.', cookies: 'Il browser non salva i cookie, e senza Peak non può farti entrare. Attivali per questo sito e riprova.',
     failed: 'Accesso non riuscito', retry: 'Riprova', back: 'Torna a yrb4g.com', cancel: 'Annulla',
     noGroup: ['Peak non è attivo per te', 'Il tuo account yrb4g.com non ha ancora Peak. Chiedi all\'amministratore di attivarlo.'],
     confirm: 'Collegare questo iPhone?', connect: 'Collega',
@@ -65,6 +68,7 @@ const T = {
   en: {
     notConfigured: ['Sign-in is not configured', 'The yrb4g.com sign-in credentials are missing.'],
     down: ['Sign-in is not responding', 'The yrb4g.com sign-in service is not responding. Try again in a few minutes.'],
+    invalid: 'The sign-in reply is not valid or has expired. Try again.', cookies: 'Your browser is not saving cookies, and Peak cannot sign you in without them. Allow them for this site and try again.',
     failed: 'Sign-in failed', retry: 'Try again', back: 'Back to yrb4g.com', cancel: 'Cancel',
     noGroup: ['Peak is not enabled for you', 'Your yrb4g.com account does not have Peak yet. Ask the administrator to enable it.'],
     confirm: 'Connect this iPhone?', connect: 'Connect',
@@ -83,6 +87,7 @@ const T = {
   es: {
     notConfigured: ['El inicio de sesión no está configurado', 'Faltan las credenciales de inicio de sesión de yrb4g.com.'],
     down: ['El inicio de sesión no responde', 'El servicio de acceso de yrb4g.com no responde. Inténtalo de nuevo en unos minutos.'],
+    invalid: 'La respuesta del inicio de sesión no es válida o ha caducado. Inténtalo de nuevo.', cookies: 'El navegador no guarda las cookies y sin ellas Peak no puede dejarte entrar. Actívalas para este sitio e inténtalo de nuevo.',
     failed: 'No se ha podido iniciar sesión', retry: 'Reintentar', back: 'Volver a yrb4g.com', cancel: 'Cancelar',
     noGroup: ['Peak no está activo para ti', 'Tu cuenta de yrb4g.com todavía no tiene Peak. Pide al administrador que lo active.'],
     confirm: '¿Conectar este iPhone?', connect: 'Conectar',
@@ -231,7 +236,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       }
       try {
         const d = await discover()
-        const flow: Flow = { state: b64(randomBytes(16)), nonce: b64(randomBytes(16)), verifier: b64(randomBytes(32)), exp: Date.now() + 10 * 60_000 }
+        const flow: Flow = { state: (query.has('again') ? AGAIN : '') + b64(randomBytes(16)), nonce: b64(randomBytes(16)), verifier: b64(randomBytes(32)), exp: Date.now() + 10 * 60_000 }
         const app = query.get('app')
         if (challengeOk(app)) { flow.app = app; flow.name = deviceName(query.get('name')) }
         if (query.get('then') === 'consent') flow.consent = true
@@ -250,11 +255,14 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       const clear = cookie(FLOW, '', '/auth', 0)
       const fail = (text: string, status = 400) => {
         res.setHeader('set-cookie', clear)
-        page(req, res, status, t.failed, text, [['/auth/login', t.retry], [HOME, t.back]])
+        // from the iPhone the retry must still link the app, not open the web
+        const retry = flow?.app ? `/auth/login?app=${flow.app}&name=${encodeURIComponent(flow.name ?? '')}` : '/auth/login'
+        page(req, res, status, t.failed, text, [[retry, t.retry], [HOME, t.back]])
       }
       if (!cfg) { redirect(res, '/auth/login', [clear]); return true }
       // back from a sign-in left halfway in another tab: start again
-      if (!flow || query.get('state') !== flow.state) { redirect(res, '/auth/login', [clear]); return true }
+      if (!flow && query.get('state')?.startsWith(AGAIN)) { fail(t.cookies); return true }
+      if (!flow || query.get('state') !== flow.state) { redirect(res, '/auth/login?again=1', [clear]); return true }
       if (query.get('error')) { fail(query.get('error_description') ?? query.get('error') ?? '', 403); return true }
       const again = flow.app ? answered.get(flow.state) : undefined
       const pending = again ? codes.get(again) : undefined
@@ -289,7 +297,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
         redirect(res, flow.consent ? '/auth/consent' : '/', [clear, cookie(SESSION, token, '/', Math.round(cfg.sessionDays * 86_400))])
       } catch (err) {
         // not 502: Cloudflare would show its own page instead of ours
-        fail(err instanceof OidcError ? err.message : t.down[1], err instanceof OidcError ? 400 : 503)
+        fail(err instanceof OidcError ? t.invalid : t.down[1], err instanceof OidcError ? 400 : 503)
       }
       return true
     }
@@ -309,6 +317,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
       if (form.has('withdraw')) {
         if (me) store.deleteUser(me.id)
         res.setHeader('set-cookie', cookie(SESSION, '', '/', 0))
+        res.setHeader('clear-site-data', '"storage"') // the copy kept by this browser goes too
         page(req, res, 200, t.withdrawn, t.withdrawnText, [[HOME, t.back]])
         return true
       }
@@ -340,7 +349,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
 
     if (path === '/auth/app/token' && method === 'POST') {
       let body: Record<string, unknown> = {}
-      try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')) } catch { /* empty: wrong code */ }
+      try { body = JSON.parse((await readBody(req, 4096)).toString('utf8')) ?? {} } catch { /* empty: wrong code */ }
       const code = typeof body.code === 'string' ? body.code : ''
       const verifier = typeof body.verifier === 'string' ? body.verifier : ''
       const entry = codes.get(code)
@@ -385,7 +394,7 @@ export function createAuth(store: Store, cfg: AuthConfig | null, dataDir: string
     return user && (!cfg || user.consent_at) ? { user, via: 'cookie' } : null
   }
 
-  return { handle, userOf, configured: !!cfg, cookie }
+  return { handle, userOf, configured: !!cfg, cookie, page }
 }
 
 export type Auth = ReturnType<typeof createAuth>

@@ -38,7 +38,7 @@ export function createApi(store: Store, auth: Auth, push: Push, commit: () => st
     const { user } = who
 
     if (path === '/api/me' && method === 'GET') {
-      sendJson(res, 200, { sub: user.sub, name: user.name || user.username, username: user.username, vapid: push.publicKey })
+      sendJson(res, 200, { sub: user.sub, name: user.name || user.username, username: user.username, vapid: push.publicKey, since: user.created_at })
       return true
     }
 

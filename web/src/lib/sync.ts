@@ -1,6 +1,7 @@
 // Sincronizzazione: prima le foto in coda, poi i documenti modificati, poi la pull. Mai due giri insieme.
 // Se non c'è rete o la sessione è scaduta la coda resta com'è e si riprova al prossimo segnale.
 
+import { ONBOARDING_KEY } from './onboarding.ts'
 import { FORMAT, kindsNewerThan, type Kind, type MeasurementDoc } from '@common/docs.ts'
 import { forWire, keepLocalPhoto } from '@common/measurements.ts'
 import * as idb from './idb.ts'
@@ -134,6 +135,7 @@ export function syncNow(): Promise<void> {
 		S.online = true
 		S.auth = 'ok'
 		S.error = ''
+		S.lastSync = Date.now()
 		return Promise.resolve()
 	}
 	S.syncing = true
@@ -287,7 +289,7 @@ async function seedDevData() {
 export async function boot() {
 	onWrite(schedule)
 	let sub = localStorage.getItem('peak.sub')
-	let info: { sub: string; name: string; username: string; vapid: string } | null = null
+	let info: { sub: string; name: string; username: string; vapid: string; since?: number } | null = null
 	try {
 		const res = await fetch('/api/me', { credentials: 'same-origin', signal: AbortSignal.timeout(10_000) }) // oltre, si apre la copia locale
 		if (res.status === 401) {
@@ -296,6 +298,7 @@ export async function boot() {
 			if (!sub && !import.meta.env.DEV) { location.href = '/auth/login'; return }
 		} else if (res.ok) info = await res.json()
 	} catch { S.online = false }
+	if (info && sub && info.sub !== sub) localStorage.removeItem(ONBOARDING_KEY) // un'altra persona su questo browser
 	if (info) { sub = info.sub; localStorage.setItem('peak.sub', sub); S.user = info }
 	if (!sub && import.meta.env.DEV) {
 		sub = 'dev'
@@ -305,6 +308,10 @@ export async function boot() {
 	}
 	if (!sub) { S.error = 'offline'; S.ready = true; return }
 	await load(sub)
+	// l'account è stato eliminato e poi rifatto (consenso ritirato da un altro dispositivo): questa copia è di quello vecchio
+	const since = await idb.getMeta<number>('since')
+	if (info?.since && since && since !== info.since) await wipeLocal()
+	if (info?.since) await idb.setMeta('since', info.since)
 	cursor = (await idb.getMeta<number>('cursor')) ?? 0
 	fullPull = cursor > 0 && kindsNewerThan((await idb.getMeta<number>('formato')) ?? 0).length > 0
 	S.synced = (await idb.getMeta<boolean>('synced')) ?? (import.meta.env.DEV ? true : false)
