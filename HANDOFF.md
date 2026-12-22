@@ -6,6 +6,7 @@
 - **Altro corretto**: doppio tocco su «Salva il programma» (Esplora, allenatore, scheda condivisa), backup rotto riconosciuto come non valido, link di invito tagliati, etichette tradotte delle icone, nome cercato nel catalogo riportato nel macchinario personalizzato (web e iPhone), numero tagliato sul podio basso.
 - **Provato senza difetti**: login con yG spento e lento, commenti e mi piace (raffica, senza rete, eliminazione), avvisi silenziati, confronto, schede condivise e revocate, calendario, report e immagini, pesate, foto, timer di recupero, «Stai ancora allenandoti?», allenatore rifatto, nomi lunghi a 320 px in spagnolo, 1280 px.
 - **Non provato**: niente su un iPhone vero ne' nel simulatore; Watch, Salute, notifiche push reali, pagina «Accessi di Peak» (sta su yrb4g.com).
+- **Rilascio**: `main` = `0a2b34b`, backup `pre-release-20261222-105515.db` in `/root/peak-backups/` e `~/Backups/peak/`, blue aggiornata e attiva, green resta su `11ec8e8` per tornare indietro. App iPhone: tag `v3.5.1`.
 - **Prossimo passo**: provare sull'iPhone vero i link `peak://`, la ripresa del primo avvio e il peso chiesto una volta sola: l'app esce senza essere stata provata su un telefono.
 
 # Radar e selettore delle gambe (18 dicembre 2026) — in produzione
